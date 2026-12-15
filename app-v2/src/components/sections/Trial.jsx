@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Section from '../ui/Section.jsx';
 import Reveal from '../ui/Reveal.jsx';
 import Turnstile, { TURNSTILE_SITE_KEY } from '../ui/Turnstile.jsx';
@@ -40,6 +40,20 @@ export default function Trial() {
   const turnstileRef = useRef(null);
 
   const strength = useMemo(() => passwordStrength(password), [password]);
+
+  // El hero puede traer el correo ya escrito (evento bims:trial-email). Se
+  // rellena aquí y el foco pasa al nombre, para seguir sin volver a escribirlo.
+  const nameRef = useRef(null);
+  useEffect(() => {
+    function recibir(e) {
+      if (typeof e.detail !== 'string') return;
+      setEmail(e.detail);
+      // Tras el desplazamiento suave; preventScroll para no dar un salto.
+      setTimeout(() => nameRef.current?.focus({ preventScroll: true }), 600);
+    }
+    window.addEventListener('bims:trial-email', recibir);
+    return () => window.removeEventListener('bims:trial-email', recibir);
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -125,7 +139,7 @@ export default function Trial() {
 
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-300">{tr.nameLabel}</label>
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr.namePlaceholder} autoComplete="name" maxLength={80} className={inputCls} />
+                <input ref={nameRef} type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr.namePlaceholder} autoComplete="name" maxLength={80} className={inputCls} />
               </div>
 
               <div>

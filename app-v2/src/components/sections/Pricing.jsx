@@ -139,13 +139,22 @@ export default function Pricing() {
                 }`}
               >
                 {txt.ribbon && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-amber-400 to-amber-500 px-4 py-1 text-xs font-extrabold uppercase tracking-wide text-ink-950">
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-violet-500 px-4 py-1 text-xs font-extrabold uppercase tracking-wide text-white shadow-glow">
                     {txt.ribbon}
                   </span>
                 )}
                 <span className={`text-xs font-bold uppercase tracking-wider ${a.text}`}>{txt.badge}</span>
                 <h3 className="mt-2 font-display text-xl font-extrabold text-white">{txt.name}</h3>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-400">{txt.desc}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-400">{txt.desc}</p>
+                {/* Qué incluye, en la tarjeta: se decide sin bajar a la tabla. */}
+                <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-300">
+                  {(txt.features || []).map((f) => (
+                    <li key={f} className="flex items-start gap-2">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 flex-none fill-current ${a.text}`}><path d="M7.7 14.3 3.4 10l1.4-1.4 2.9 2.9 7.5-7.5 1.4 1.4z" /></svg>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
 
                 <div className="mt-5">
                   {c.priceFrom != null ? (

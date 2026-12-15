@@ -1,5 +1,5 @@
-import WindowFrame from '../ui/WindowFrame.jsx';
 import AppStoreBadge from '../ui/AppStoreBadge.jsx';
+import { useState } from 'react';
 import { track } from '../../lib/track.js';
 import { useLang } from '../../i18n/LanguageProvider.jsx';
 
@@ -13,6 +13,19 @@ const REVIT_VERSIONS = ['Revit 2024', 'Revit 2025', 'Revit 2026', 'Revit 2027'];
 export default function Hero() {
   const { t } = useLang();
   const h = t.hero;
+  const [email, setEmail] = useState('');
+
+  function irAPrueba(e) {
+    e.preventDefault();
+    const correo = email.trim();
+    track('hero_cta_click', { cta: 'trial', con_email: correo ? 1 : 0 });
+    if (correo) window.dispatchEvent(new CustomEvent('bims:trial-email', { detail: correo }));
+    const destino = document.getElementById('trial');
+    if (!destino) return;
+    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    destino.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
+    if (window.history?.replaceState) window.history.replaceState(null, '', '#trial');
+  }
   return (
     <header id="inicio" className="relative overflow-hidden">
       {/* Grid de ingeniería de fondo */}
@@ -34,8 +47,9 @@ export default function Hero() {
           <h1
             className="anim-entrada mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl" style={escalon(1)}
           >
-            {h.title.pre}<span className="text-gradient">{h.title.h1}</span>{h.title.mid}
-            <br className="hidden sm:block" /> {h.title.post}<span className="text-gradient">{h.title.h2}</span>
+            {/* Sin <br> forzado: partía el título en «de 6 / horas / a 22
+                minutos». Las cifras no se cortan por dentro (nowrap). */}
+            {h.title.pre}<span className="whitespace-nowrap text-gradient">{h.title.h1}</span>{h.title.mid} {h.title.post}<span className="whitespace-nowrap text-gradient">{h.title.h2}</span>
           </h1>
 
           <p className="anim-entrada mt-6 max-w-xl text-lg leading-relaxed text-slate-400" style={escalon(2)}>
@@ -50,15 +64,30 @@ export default function Hero() {
             ))}
           </div>
 
-          <div className="anim-entrada mt-8 flex flex-wrap items-center gap-3" style={escalon(4)}>
-            <a
-              href="#trial"
-              onClick={() => track('hero_cta_click', { cta: 'trial' })}
-              className="btn-primary animate-pulse-ring text-base"
-            >
+          {/* Captura de email en el hero. No registra nada: lleva el correo al
+              formulario de prueba (#trial), lo rellena y pone el foco en el
+              siguiente campo. Así el primer paso cuesta una tecla y un clic.
+              Sin JS (antes de hidratar) el formulario sigue llevando a #trial. */}
+          <form
+            action="#trial"
+            onSubmit={irAPrueba}
+            className="anim-entrada mt-8 flex w-full max-w-xl flex-col gap-2 sm:flex-row" style={escalon(4)}
+          >
+            <label htmlFor="hero-email" className="sr-only">{h.emailLabel}</label>
+            <input
+              id="hero-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={h.emailPlaceholder}
+              className="min-w-0 flex-1 rounded-full border border-white/15 bg-ink-900/80 px-5 py-3.5 text-base text-white placeholder:text-slate-500 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+            />
+            <button type="submit" className="btn-primary animate-pulse-ring justify-center whitespace-nowrap text-base">
               {h.cta}
-            </a>
-          </div>
+            </button>
+          </form>
 
           <p className="anim-entrada mt-4 text-sm text-slate-500" style={escalon(5)}>
             {h.subNote}
@@ -73,59 +102,36 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Columna mockup — es un enlace real a la demo. Antes el ribbon simulaba
-            botones "clicables" (efecto hover por tarjeta) que no hacían nada: era
-            la fuente principal de dead-clicks en la primera pantalla (Clarity ~33%).
-            Ahora todo el mockup es un único destino → #video-demo, y las tarjetas
-            del ribbon ya NO fingen ser botones individuales. */}
-        {/* El mockup entra con su propio recorrido (escala + desplazamiento,
-            0,3 s después que el texto): .anim-mockup en index.css. */}
+        {/* Columna imagen: captura REAL de BIMS en Revit 2025 (comando
+            «Encofrado Automatizado» generando paneles), no un mockup dibujado.
+            Es un enlace a la demo en vídeo. En móvil se sirve un recorte
+            vertical más ligero (vista 3D + diálogo) para que se lea bien. */}
         <div className="anim-mockup relative">
           <a
             href="#video-demo"
             onClick={() => track('hero_mockup_click', { target: 'video-demo' })}
-            aria-label={h.mockup.hint}
-            className="group block cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+            aria-label={h.shot.cta}
+            className="group relative block overflow-hidden rounded-2xl border border-white/10 bg-ink-900 shadow-[0_30px_80px_-20px_rgba(45,125,255,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
           >
-            <div className="animate-floaty">
-              <WindowFrame title={h.mockup.title}>
-                {/* Ribbon de comandos BIMS (decorativo, no interactivo por tarjeta) */}
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
-                  {h.mockup.ribbon.map((c) => (
-                    <div
-                      key={c.label}
-                      className="flex flex-col items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-3 text-center transition-colors group-hover:border-brand-500/30"
-                    >
-                      <span className="text-xl">{c.icon}</span>
-                      <span className="text-[0.66rem] font-medium leading-tight text-slate-400">{c.label}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Consola simulada */}
-                <div className="mt-3 rounded-lg border border-white/10 bg-ink-950/80 p-3 font-mono text-[0.72rem] leading-relaxed">
-                  <p className="text-slate-500">{h.mockup.console[0]}</p>
-                  <p className="text-brand-300">{h.mockup.console[1]}</p>
-                  <p className="text-accent-green">{h.mockup.console[2]}</p>
-                  <p className="text-slate-500">{h.mockup.console[3]}</p>
-                  <p className="text-accent-green">{h.mockup.console[4]}</p>
-                </div>
-              </WindowFrame>
-            </div>
-
-            {/* Pista de "reproducir demo" que aparece al pasar el cursor sobre el mockup */}
-            <span className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center opacity-0 transition-opacity duration-300 group-hover:opacity-100">
-              <span className="rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white shadow-glow">
-                {h.mockup.hint}
-              </span>
+            <picture>
+              <source media="(max-width: 639px)" srcSet="/img/hero-encofrado-m.webp" width="720" height="459" />
+              <img
+                src="/img/hero-encofrado.webp"
+                width="1280"
+                height="650"
+                alt={h.shot.alt}
+                fetchpriority="high"
+                className="block h-auto w-full transition-transform duration-500 group-hover:scale-[1.02]"
+              />
+            </picture>
+            {/* Velo inferior para que el botón se lea sobre cualquier zona de la captura */}
+            <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink-950/80 to-transparent" />
+            <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white shadow-glow transition-colors group-hover:bg-brand-400 sm:bottom-4 sm:left-4">
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M8 5v14l11-7z" /></svg>
+              {h.shot.cta}
             </span>
           </a>
-
-          {/* Badge flotante */}
-          <div className="pointer-events-none absolute -bottom-4 -left-4 hidden rounded-xl border border-white/10 bg-ink-800/90 px-4 py-3 shadow-glow backdrop-blur-xl sm:block">
-            <p className="font-display text-2xl font-extrabold text-accent-green">{h.mockup.badgeValue}</p>
-            <p className="text-[0.7rem] text-slate-400">{h.mockup.badgeLabel}</p>
-          </div>
+          <p className="mt-3 text-center text-xs text-slate-500">{h.shot.caption}</p>
         </div>
       </div>
     </header>
