@@ -18,7 +18,9 @@ function LangToggle({ className = '' }) {
       title={t.langSwitch.toGo}
       className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-bold text-slate-200 transition-colors hover:border-brand-500/40 hover:text-white ${className}`}
     >
-      <span aria-hidden="true">🌐</span>
+      {/* El globo se oculta por debajo de 400 px para dejar sitio al botón
+          de prueba de la barra móvil sin desbordar la fila. */}
+      <span aria-hidden="true" className="hidden min-[400px]:inline">🌐</span>
       {t.langSwitch.label}
     </button>
   );
@@ -117,6 +119,20 @@ export default function Navbar() {
 
         {/* Toggle de idioma + hamburguesa (hasta `lg`, ver el bloque de arriba) */}
         <div className="ml-auto flex items-center gap-2 lg:hidden">
+          {/* Botón de prueba SIEMPRE visible en móvil. Antes, por debajo de
+              1024 px la única llamada a la acción de la barra estaba dentro de
+              la hamburguesa: quien bajaba por la página en el móvil —la mayoría
+              de las visitas que llegan de anuncios— no tenía a la vista cómo
+              empezar la prueba. Por debajo de 360 px no cabe sin desbordar la
+              fila (y con ella el scroll horizontal de toda la página), así que
+              ahí se queda solo en el menú, como antes. */}
+          <a
+            href="#trial"
+            onClick={(e) => { track('nav_cta_click', { where: 'mobile_bar' }); irAlAncla(e, '#trial'); }}
+            className="hidden whitespace-nowrap rounded-full bg-brand-500 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-400 min-[360px]:inline-flex"
+          >
+            {t.nav.ctaShort}
+          </a>
           <LangToggle />
           <button
             className="flex h-10 w-10 flex-col items-center justify-center gap-1.5"

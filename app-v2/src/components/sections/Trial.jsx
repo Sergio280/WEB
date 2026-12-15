@@ -30,10 +30,8 @@ export default function Trial() {
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [password, setPassword] = useState('');
-  const [password2, setPassword2] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [showPw1, setShowPw1] = useState(false);
-  const [showPw2, setShowPw2] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type, msg }
   const [submitting, setSubmitting] = useState(false);
   // Token de Turnstile. Vacío mientras no haya widget (si no está configurada
@@ -42,7 +40,6 @@ export default function Trial() {
   const turnstileRef = useRef(null);
 
   const strength = useMemo(() => passwordStrength(password), [password]);
-  const match = password2 ? password === password2 : null;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -54,10 +51,6 @@ export default function Trial() {
     }
     if (password.length < 8) {
       setFeedback({ type: 'err', msg: tr.errPwLen });
-      return;
-    }
-    if (password !== password2) {
-      setFeedback({ type: 'err', msg: tr.errPwMatch });
       return;
     }
     // Solo se exige si hay widget: sin clave pública configurada, el servidor
@@ -167,27 +160,11 @@ export default function Trial() {
                 {password && <p className="mt-1 text-xs font-semibold" style={{ color: strength.color }}>{tr.strength[strength.score]}</p>}
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-slate-300">{tr.pw2Label}</label>
-                <div className="relative">
-                  <input
-                    type={showPw2 ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    value={password2}
-                    onChange={(e) => setPassword2(e.target.value)}
-                    placeholder={tr.pw2Placeholder}
-                    autoComplete="new-password"
-                    className={`${inputCls} pr-16`}
-                  />
-                  <button type="button" tabIndex={-1} onClick={() => setShowPw2((v) => !v)} className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-semibold text-brand-300">
-                    {showPw2 ? tr.hide : tr.show}
-                  </button>
-                </div>
-                {match === true && <p className="mt-1 text-xs font-semibold text-accent-green">{tr.pwMatch}</p>}
-                {match === false && <p className="mt-1 text-xs font-semibold text-rose-400">{tr.pwNoMatch}</p>}
-              </div>
+              {/* Sin campo de «Confirma contraseña»: cada campo de más en el
+                  formulario de prueba es gente que se va sin registrarse, y aquí
+                  ese campo no protege de nada — el botón «Ver» deja comprobar lo
+                  escrito, y quien se equivoque entra igual con el código que le
+                  llega al correo (inicio de sesión sin contraseña, /api/send-otp). */}
 
               {/* Honeypot — invisible para humanos */}
               <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden opacity-0">
