@@ -167,7 +167,7 @@ export const translations = {
       desc: 'Si BIMS no te ahorra tiempo, no pagas nada. Y si compras y cambias de idea, te devolvemos el dinero.',
       items: [
         { t: '14 días gratis, sin tarjeta', d: 'Usas todos los paneles en tu proyecto real antes de pagar.' },
-        { t: 'Garantía de 7 días', d: 'Si compras y no te convence, te devolvemos el 100 % por email o WhatsApp.' },
+        { t: 'Garantía de 7 días', d: 'Si compras y no te convence, te devolvemos el 100\u00a0% por email o WhatsApp.' },
         { t: 'Tus proyectos quedan intactos', d: 'Al terminar la prueba BIMS deja de ejecutar comandos, pero tus modelos no cambian.' },
       ],
       cta: 'Empezar mi prueba gratis →',
@@ -964,7 +964,7 @@ export const translations = {
       desc: 'If BIMS doesn’t save you time, you pay nothing. And if you buy and change your mind, we refund you.',
       items: [
         { t: '14 days free, no card', d: 'Use every panel on your real project before you pay.' },
-        { t: '7-day guarantee', d: 'If you buy and it doesn’t convince you, we refund 100 % by email or WhatsApp.' },
+        { t: '7-day guarantee', d: 'If you buy and it doesn’t convince you, we refund 100% by email or WhatsApp.' },
         { t: 'Your projects stay untouched', d: 'When the trial ends BIMS stops running commands, but your models don’t change.' },
       ],
       cta: 'Start my free trial →',
