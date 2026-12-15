@@ -7,7 +7,8 @@ import { precioDesde, PRECIOS_USD } from '../../data/pricing.js';
 // Fórmula EXACTA de la home actual:
 //   horasAhorradas = round(proyectos * horas * 0.80)
 //   dinero = horasAhorradas * tarifa
-//   diasPayback = max(0.1, precioMensual / (tarifa * 8)).toFixed(1)
+//   retorno = precioMensual / tarifa, en HORAS de trabajo (antes en días con
+//   un decimal: salía «≈ 0.1 días», que no se entiende a la primera).
 //
 // El precio mensual SALE DE pricing.js, no escrito a mano: antes había aquí un
 // `const PRECIO_MES = 60` que era una copia más del precio. Si se cambiaba la
@@ -63,12 +64,12 @@ export default function RoiCalculator() {
   const [hrs, setHrs] = useState(20);
   const [rate, setRate] = useState(35);
 
-  const { horasAhorradas, dinero, diasPayback } = useMemo(() => {
+  const { horasAhorradas, dinero, horasPayback } = useMemo(() => {
     const h = Math.round(proj * hrs * AHORRO);
     return {
       horasAhorradas: h,
       dinero: (h * rate).toLocaleString(r.locale),
-      diasPayback: Math.max(0.1, precioMes / (rate * 8)).toFixed(1),
+      horasPayback: precioMes / rate,
     };
   }, [proj, hrs, rate, r.locale, precioMes]);
 
@@ -99,7 +100,7 @@ export default function RoiCalculator() {
               {r.moneyPre}<span className="font-bold text-white">{curSym} {dinero}</span>{r.moneyPost}
             </p>
             <div className="mt-5 rounded-xl border border-accent-green/30 bg-accent-green/10 p-4 text-sm text-slate-300">
-              {r.paybackPre}<strong className="text-accent-green">{r.paybackBold.replace('{d}', diasPayback)}</strong>{r.paybackPost}
+              {r.paybackPre}<strong className="text-accent-green">{horasPayback <= 1 ? r.paybackUnderHour : r.paybackBold.replace('{h}', Math.ceil(horasPayback))}</strong>{r.paybackPost}
             </div>
             <a href="#trial" className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-accent-emerald px-5 py-3 font-bold text-white transition-transform hover:-translate-y-0.5">
               {r.cta}
