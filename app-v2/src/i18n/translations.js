@@ -30,22 +30,20 @@ export const translations = {
     },
 
     announce: {
-      gift: '🎁',
-      free: '14 días GRATIS',
-      desc: ' — Prueba BIMS sin tarjeta · Revit 2024/2025/2026/2027',
-      cta: 'Empezar trial →',
-      version: 'Ya disponible la versión 1.2.9',
-      versionDetail: 'Importar IFC con uniones de acero de Tekla y Advance Steel · Despiece de acero · Metrado de encofrado',
+      free: 'Prueba BIMS 14 días gratis',
+      desc: ', sin tarjeta',
+      cta: 'Empezar →',
+      version: 'Nuevo: versión 1.2.9',
+      versionDetail: 'importa IFC con uniones de Tekla y Advance Steel',
     },
 
     nav: {
       links: [
         { href: '#video-demo', label: 'Demo' },
-        { href: '#casos', label: 'Casos de uso' },
+        { href: '#casos', label: 'Funciones' },
         { href: '#efectividad', label: 'Resultados' },
         { href: '#precios', label: 'Precios' },
-        { href: '#faq', label: 'FAQ' },
-        { href: '#contacto', label: 'Contacto' },
+        { href: '#faq', label: 'Preguntas' },
       ],
       cta: 'Prueba gratis →',
       ctaShort: 'Prueba gratis',
@@ -79,30 +77,17 @@ export const translations = {
       descPre: 'Eliges un comando en la cinta de Revit y BIMS hace el trabajo repetitivo por ti: ',
       descStrong: 'encofrado, acero de refuerzo, metrados y planos DWG',
       descPost: '. Más de 30 herramientas, en tu propio proyecto.',
-      cta: 'Empezar prueba gratis de 14 días →',
+      cta: 'Probar 14 días gratis →',
+      emailLabel: 'Tu email',
+      emailPlaceholder: 'tu@email.com',
       subNote: 'Sin tarjeta de crédito · Activación instantánea · ',
       subNoteLink: 'Ver demo de menos de 2 min',
       guarantee: 'Garantía de devolución del 100% en 7 días si no te convence',
-      mockup: {
-        title: 'Proyecto-Estructural.rvt — Autodesk Revit 2027',
-        ribbon: [
-          { icon: '🏗️', label: 'Encofrado' },
-          { icon: '🔩', label: 'Acero' },
-          { icon: '🎨', label: 'Tarrajeo' },
-          { icon: '📐', label: 'DWG → NWC' },
-          { icon: '📤', label: 'Exportar DWG' },
-          { icon: '🧰', label: 'Utilidades' },
-        ],
-        console: [
-          '> Ejecutando Encofrado…',
-          '→ 142 elementos analizados',
-          '✓ Paneles generados en 22 s',
-          '> Exportar Planos a DWG…',
-          '✓ 10 láminas · imágenes embebidas (OLE)',
-        ],
-        badgeValue: '−80%',
-        badgeLabel: 'tiempo en tareas repetitivas',
-        hint: '▶ Ver BIMS en acción',
+      // Captura real de BIMS (Revit 2025, comando Encofrado Automatizado).
+      shot: {
+        alt: 'BIMS en Revit 2025: el comando Encofrado Automatizado generando paneles sobre un edificio, elemento 134 de 178',
+        cta: 'Ver demo · menos de 2 min',
+        caption: 'Captura real: BIMS generando encofrado en Revit 2025',
       },
     },
 
@@ -548,8 +533,8 @@ export const translations = {
 
     pricing: {
       eyebrow: 'Planes y precios',
-      title: 'Activa BIMS al instante',
-      subtitle: 'Paga seguro con tarjeta a través de Culqi y recibe tu clave por email en minutos.',
+      title: 'Elige tu plan. Empieza gratis.',
+      subtitle: 'Prueba 14 días sin tarjeta. Cuando compres, pagas seguro con tarjeta y recibes tu clave por email en minutos.',
       guaranteeStrong: 'Garantía de 7 días.',
       guaranteeRest: ' Si BIMS no te convence, escríbenos dentro de los 7 días siguientes a tu compra y te devolvemos el 100% de tu dinero. Sin preguntas.',
       priceFrom: 'desde ', // el símbolo de moneda (S/ o $) lo añade Pricing según la región de pago
@@ -558,7 +543,7 @@ export const translations = {
       contactSales: 'Contactar ventas',
       contactNote: 'Cotización a medida · Respuesta el mismo día',
       buy: 'Comprar ',
-      buyNote: 'Pago seguro con Culqi · Clave por email en minutos',
+      buyNote: 'Pago seguro con tarjeta · Clave por email en minutos',
       orTrial: 'o prueba 14 días gratis →',
       footnotePre: 'Al comprar eliges la duración: ',
       footnoteDurations: '1, 3, 6 o 12 meses',
@@ -587,9 +572,24 @@ export const translations = {
       regionAskPe: '¿Pagas desde fuera de Perú? Ver precios en dólares',
       tableHead: 'Qué incluye',
       catalog: {
-        individual: { badge: 'Individual', name: 'BIMS Individual', desc: 'Plugin completo para Revit, todos los paneles desbloqueados. Licencia para 1 equipo. Ideal para profesionales independientes.' },
-        profesional: { badge: 'Profesional', name: 'BIMS Profesional', desc: 'Todo lo de Individual, para hasta 3 equipos. Soporte prioritario 24 h y acceso anticipado a funciones beta.', ribbon: '★ Más elegido' },
-        empresa: { badge: 'Empresa', name: 'BIMS Empresa', desc: 'Licencias para todo tu equipo, facturación a nombre de la empresa y capacitación incluida.' },
+        // features: lo mismo que la tabla comparativa de abajo, resumido en la
+        // tarjeta para que se pueda decidir sin bajar a la tabla.
+        individual: {
+          badge: 'Individual', name: 'BIMS Individual',
+          desc: 'Para profesionales independientes.',
+          features: ['Todos los paneles BIMS desbloqueados', '1 equipo (PC)', 'Soporte por email en 48 h'],
+        },
+        profesional: {
+          badge: 'Profesional', name: 'BIMS Profesional',
+          desc: 'Para oficinas técnicas y equipos pequeños.',
+          features: ['Todo lo de Individual', 'Hasta 3 equipos', 'Soporte prioritario en 24 h', 'Acceso anticipado a funciones beta, como importar IFC', 'Factura a nombre de tu empresa'],
+          ribbon: 'Recomendado',
+        },
+        empresa: {
+          badge: 'Empresa', name: 'BIMS Empresa',
+          desc: 'Para constructoras y empresas con varios usuarios.',
+          features: ['Equipos ilimitados', 'Soporte dedicado', 'Capacitación incluida', 'Factura a nombre de tu empresa'],
+        },
       },
       compare: {
         cols: ['Individual', 'Profesional ⭐', 'Empresa'],
@@ -833,22 +833,20 @@ export const translations = {
     },
 
     announce: {
-      gift: '🎁',
-      free: '14 days FREE',
-      desc: ' — Try BIMS, no card required · Revit 2024/2025/2026/2027',
-      cta: 'Start trial →',
-      version: 'Version 1.2.9 now available',
-      versionDetail: 'IFC import with Tekla and Advance Steel steel connections · Rebar cutting list · Formwork quantities',
+      free: 'Try BIMS free for 14 days',
+      desc: ', no card required',
+      cta: 'Start →',
+      version: 'New: version 1.2.9',
+      versionDetail: 'imports IFC with Tekla and Advance Steel connections',
     },
 
     nav: {
       links: [
         { href: '#video-demo', label: 'Demo' },
-        { href: '#casos', label: 'Use cases' },
+        { href: '#casos', label: 'Features' },
         { href: '#efectividad', label: 'Results' },
         { href: '#precios', label: 'Pricing' },
         { href: '#faq', label: 'FAQ' },
-        { href: '#contacto', label: 'Contact' },
       ],
       cta: 'Free trial →',
       ctaShort: 'Free trial',
@@ -877,30 +875,16 @@ export const translations = {
       descPre: 'Pick a command on the Revit ribbon and BIMS does the repetitive work for you: ',
       descStrong: 'formwork, rebar, quantity takeoffs and DWG sheets',
       descPost: '. 30+ tools, on your own project.',
-      cta: 'Start your 14-day free trial →',
+      cta: 'Try free for 14 days →',
+      emailLabel: 'Your email',
+      emailPlaceholder: 'you@email.com',
       subNote: 'No credit card · Instant activation · ',
       subNoteLink: 'Watch the under-2-min demo',
       guarantee: '100% money-back guarantee within 7 days if you’re not convinced',
-      mockup: {
-        title: 'Structural-Project.rvt — Autodesk Revit 2027',
-        ribbon: [
-          { icon: '🏗️', label: 'Formwork' },
-          { icon: '🔩', label: 'Rebar' },
-          { icon: '🎨', label: 'Plastering' },
-          { icon: '📐', label: 'DWG → NWC' },
-          { icon: '📤', label: 'Export DWG' },
-          { icon: '🧰', label: 'Utilities' },
-        ],
-        console: [
-          '> Running Formwork…',
-          '→ 142 elements analyzed',
-          '✓ Panels generated in 22 s',
-          '> Export Sheets to DWG…',
-          '✓ 10 sheets · embedded images (OLE)',
-        ],
-        badgeValue: '−80%',
-        badgeLabel: 'time on repetitive tasks',
-        hint: '▶ See BIMS in action',
+      shot: {
+        alt: 'BIMS in Revit 2025: the Automated Formwork command generating panels on a building, element 134 of 178',
+        cta: 'Watch demo · under 2 min',
+        caption: 'Real screenshot: BIMS generating formwork in Revit 2025',
       },
     },
 
@@ -1345,8 +1329,8 @@ export const translations = {
 
     pricing: {
       eyebrow: 'Plans and pricing',
-      title: 'Activate BIMS instantly',
-      subtitle: 'Pay securely by card through Culqi and receive your key by email in minutes.',
+      title: 'Pick your plan. Start free.',
+      subtitle: 'Try it for 14 days with no card. When you buy, you pay securely by card and get your key by email in minutes.',
       guaranteeStrong: '7-day guarantee.',
       guaranteeRest: ' If BIMS doesn’t convince you, write to us within 7 days of your purchase and we’ll refund 100% of your money. No questions asked.',
       priceFrom: 'from ', // el símbolo de moneda (S/ o $) lo añade Pricing según la región de pago
@@ -1355,7 +1339,7 @@ export const translations = {
       contactSales: 'Contact sales',
       contactNote: 'Custom quote · Same-day response',
       buy: 'Buy ',
-      buyNote: 'Secure payment with Culqi · Key by email in minutes',
+      buyNote: 'Secure card payment · Key by email in minutes',
       orTrial: 'or try 14 days free →',
       footnotePre: 'When you buy you choose the duration: ',
       footnoteDurations: '1, 3, 6 or 12 months',
@@ -1378,9 +1362,22 @@ export const translations = {
       regionAskPe: 'Paying from outside Peru? See prices in USD',
       tableHead: 'What’s included',
       catalog: {
-        individual: { badge: 'Individual', name: 'BIMS Individual', desc: 'Complete Revit plugin, every panel unlocked. License for 1 machine. Ideal for independent professionals.' },
-        profesional: { badge: 'Professional', name: 'BIMS Professional', desc: 'Everything in Individual, for up to 3 machines. Priority 24h support and early access to beta features.', ribbon: '★ Most chosen' },
-        empresa: { badge: 'Enterprise', name: 'BIMS Enterprise', desc: 'Licenses for your whole team, invoicing in the company’s name and training included.' },
+        individual: {
+          badge: 'Individual', name: 'BIMS Individual',
+          desc: 'For independent professionals.',
+          features: ['Every BIMS panel unlocked', '1 machine (PC)', 'Email support within 48 h'],
+        },
+        profesional: {
+          badge: 'Professional', name: 'BIMS Professional',
+          desc: 'For engineering offices and small teams.',
+          features: ['Everything in Individual', 'Up to 3 machines', 'Priority support within 24 h', 'Early access to beta features, such as IFC import', 'Invoice in your company’s name'],
+          ribbon: 'Recommended',
+        },
+        empresa: {
+          badge: 'Enterprise', name: 'BIMS Enterprise',
+          desc: 'For contractors and companies with several users.',
+          features: ['Unlimited machines', 'Dedicated support', 'Training included', 'Invoice in your company’s name'],
+        },
       },
       compare: {
         cols: ['Individual', 'Professional ⭐', 'Enterprise'],
