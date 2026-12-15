@@ -5,6 +5,11 @@ export default {
     extend: {
       colors: {
         // Paleta dark premium con acentos azul corporativo BIMS
+        // slate-500 más claro que el de Tailwind (#64748b): sobre el fondo
+        // ink-950 daba 4,2:1, por debajo del 4,5:1 que pide WCAG AA para texto
+        // pequeño, y es el color de casi todas las notas bajo los botones.
+        // Con #7f8ca3 queda en ~5,6:1. El resto de tonos de slate no cambia.
+        slate: { 500: '#7f8ca3' },
         ink: {
           950: '#060a14', // fondo base
           900: '#0a0f1c',

@@ -145,18 +145,10 @@ export default function Pricing() {
                 )}
                 <span className={`text-xs font-bold uppercase tracking-wider ${a.text}`}>{txt.badge}</span>
                 <h3 className="mt-2 font-display text-xl font-extrabold text-white">{txt.name}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-400">{txt.desc}</p>
-                {/* Qué incluye, en la tarjeta: se decide sin bajar a la tabla. */}
-                <ul className="mt-4 flex-1 space-y-2 text-sm text-slate-300">
-                  {(txt.features || []).map((f) => (
-                    <li key={f} className="flex items-start gap-2">
-                      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 flex-none fill-current ${a.text}`}><path d="M7.7 14.3 3.4 10l1.4-1.4 2.9 2.9 7.5-7.5 1.4 1.4z" /></svg>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-5">
+                <p className="mt-1 text-sm leading-relaxed text-slate-400 md:min-h-[2.75rem]">{txt.desc}</p>
+                {/* Alto mínimo para que precio y botón queden a la misma altura en
+                    las tres tarjetas (Empresa no tiene tachado ni rótulo). */}
+                <div className="mt-5 flex flex-col justify-end md:min-h-[6rem]">
                   {c.priceFrom != null ? (
                     <>
                       {/* Sin promoción, el PRECIO DE LISTA tachado va en su propia
@@ -222,6 +214,18 @@ export default function Pricing() {
                     </a>
                   </>
                 )}
+                {/* Qué incluye, en la tarjeta: se decide sin bajar a la tabla. Va bajo
+                    el botón (orden habitual: plan → precio → botón → qué incluye)
+                    para que el precio y el botón queden alineados entre tarjetas. */}
+                <ul className="mt-6 space-y-2.5 border-t border-white/10 pt-5 text-sm text-slate-300">
+                  {(txt.features || []).map((f) => (
+                    <li key={f} className="flex items-start gap-2">
+                      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 flex-none fill-current ${a.text}`}><path d="M7.7 14.3 3.4 10l1.4-1.4 2.9 2.9 7.5-7.5 1.4 1.4z" /></svg>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+
               </div>
             </Reveal>
           );
