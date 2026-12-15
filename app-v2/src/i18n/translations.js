@@ -74,9 +74,11 @@ export const translations = {
       // la misma que se enseña en «Resultados». Antes decía «4 horas → 4
       // minutos», un número que no aparecía en ninguna otra parte de la web.
       title: { pre: 'Encofrado de un nivel en Revit: de ', h1: '6 horas', mid: '', post: 'a ', h2: '22 minutos' },
-      descPre: 'Add-in con ',
-      descStrong: '30+ herramientas',
-      descPost: ' para estructura, refuerzo, encofrado y exportación de planos a DWG con imágenes embebidas — único en su categoría.',
+      // Resultado primero y en palabras sencillas: qué haces tú (elegir un
+      // comando) y qué hace BIMS por ti. Las funciones concretas van debajo.
+      descPre: 'Eliges un comando en la cinta de Revit y BIMS hace el trabajo repetitivo por ti: ',
+      descStrong: 'encofrado, acero de refuerzo, metrados y planos DWG',
+      descPost: '. Más de 30 herramientas, en tu propio proyecto.',
       cta: 'Empezar prueba gratis de 14 días →',
       subNote: 'Sin tarjeta de crédito · Activación instantánea · ',
       subNoteLink: 'Ver demo de menos de 2 min',
@@ -120,6 +122,57 @@ export const translations = {
       desc: 'Encofrado, refuerzo, tarrajeo y planos DWG — automatizados. Pruébalo gratis 14 días, sin tarjeta.',
       cta: 'Empezar prueba gratis →',
       note: 'Garantía de 7 días · Activación instantánea',
+    },
+
+    // Secciones del rediseño de ventas. Todo lo que se afirma sale de lo que
+    // ya documentan Bento, Casos de uso, Prueba gratis y las preguntas
+    // frecuentes: no hay cifras ni clientes nuevos.
+    clientes: {
+      title: 'Equipos que ya trabajan con BIMS',
+    },
+
+    problema: {
+      eyebrow: 'El problema',
+      title: 'Revit es potente. Lo lento es todo lo que sigues haciendo a mano.',
+      desc: 'Cada hora en una tarea repetitiva es una hora que no dedicas a la ingeniería. Así cambia tu día con BIMS.',
+      sin: 'Sin BIMS',
+      con: 'Con BIMS',
+      filas: [
+        { tema: 'Encofrado', sin: 'Lo dibujas elemento por elemento.', con: 'BIMS lo genera para la estructura que elijas, con los recortes entre elementos.' },
+        { tema: 'Metrado', sin: 'Pasas áreas a un Excel que se desfasa con cada cambio del modelo.', con: 'Sale en tablas dentro de Revit, del propio modelo.' },
+        { tema: 'Acero', sin: 'Colocas barra por barra y revisas la norma a mano.', con: 'BIMS calcula y coloca la armadura con la E.060 (marco ACI 318).' },
+        { tema: 'Despiece', sin: 'Armas la planilla de corte a mano, en una hoja aparte.', con: 'Un Excel con los patrones de corte para el fierrero y la menor chatarra posible.' },
+        { tema: 'Planos DWG', sin: 'Envías el DWG y las imágenes se pierden por el camino.', con: 'Las imágenes viajan dentro del DWG (OLE).' },
+        { tema: 'IFC', sin: 'Vinculas el IFC y solo sirve para mirar.', con: 'Columnas, vigas, losas y muros nativos y editables (beta, planes Profesional y Empresa).' },
+      ],
+      cta: 'Pruébalo gratis en tu proyecto →',
+      ctaNote: '14 días · Sin tarjeta · Revit 2024 a 2027',
+    },
+
+    pasos: {
+      eyebrow: 'Cómo empezar',
+      title: 'Empieza hoy, en 3 pasos',
+      steps: [
+        { t: 'Crea tu cuenta gratis', d: 'Solo email y contraseña. Sin tarjeta y sin email de verificación: la cuenta queda activa al instante.', time: '30 segundos' },
+        { t: 'Instala BIMS', d: 'Descarga el instalador y ejecútalo. Funciona en Revit 2024, 2025, 2026 y 2027, con Windows 10 y 11.', time: 'Menos de 1 minuto' },
+        { t: 'Úsalo en tu proyecto', d: 'Abre Revit, inicia sesión con tu cuenta y lanza los comandos desde la pestaña de BIMS en la cinta.', time: '14 días gratis' },
+      ],
+      cta: 'Crear mi cuenta gratis →',
+      note: 'Al terminar la prueba, tus proyectos quedan intactos.',
+    },
+
+    cierre: {
+      eyebrow: 'Sin riesgo',
+      title: 'Pruébalo en tu propio proyecto. El riesgo lo asumimos nosotros.',
+      desc: 'Si BIMS no te ahorra tiempo, no pagas nada. Y si compras y cambias de idea, te devolvemos el dinero.',
+      items: [
+        { t: '14 días gratis, sin tarjeta', d: 'Usas todos los paneles en tu proyecto real antes de pagar.' },
+        { t: 'Garantía de 7 días', d: 'Si compras y no te convence, te devolvemos el 100 % por email o WhatsApp.' },
+        { t: 'Tus proyectos quedan intactos', d: 'Al terminar la prueba BIMS deja de ejecutar comandos, pero tus modelos no cambian.' },
+      ],
+      cta: 'Empezar mi prueba gratis →',
+      whatsapp: '💬 ¿Dudas? Escríbenos por WhatsApp',
+      whatsappText: 'Hola%2C%20tengo%20una%20consulta%20sobre%20BIMS',
     },
 
     videoDemo: {
@@ -821,9 +874,9 @@ export const translations = {
     hero: {
       eyebrow: 'Add-in for Autodesk Revit',
       title: { pre: 'Formwork for one level in Revit: from ', h1: '6 hours', mid: '', post: 'to ', h2: '22 minutes' },
-      descPre: 'An add-in with ',
-      descStrong: '30+ tools',
-      descPost: ' for structure, rebar, formwork and sheet-to-DWG export with embedded images — one of a kind.',
+      descPre: 'Pick a command on the Revit ribbon and BIMS does the repetitive work for you: ',
+      descStrong: 'formwork, rebar, quantity takeoffs and DWG sheets',
+      descPost: '. 30+ tools, on your own project.',
       cta: 'Start your 14-day free trial →',
       subNote: 'No credit card · Instant activation · ',
       subNoteLink: 'Watch the under-2-min demo',
@@ -867,6 +920,56 @@ export const translations = {
       desc: 'Formwork, rebar, plastering and DWG sheets — automated. Try it free for 14 days, no card.',
       cta: 'Start free trial →',
       note: '7-day guarantee · Instant activation',
+    },
+
+    // Sales-redesign sections. Every claim comes from what Bento, Use cases,
+    // the trial form and the FAQ already document: no new figures or clients.
+    clientes: {
+      title: 'Teams already working with BIMS',
+    },
+
+    problema: {
+      eyebrow: 'The problem',
+      title: 'Revit is powerful. What slows you down is everything you still do by hand.',
+      desc: 'Every hour on a repetitive task is an hour you don’t spend on engineering. Here’s how your day changes with BIMS.',
+      sin: 'Without BIMS',
+      con: 'With BIMS',
+      filas: [
+        { tema: 'Formwork', sin: 'You draw it element by element.', con: 'BIMS generates it for the structure you pick, with the cut-outs between elements.' },
+        { tema: 'Takeoff', sin: 'You copy areas into a spreadsheet that drifts with every model change.', con: 'It comes out as schedules inside Revit, straight from the model.' },
+        { tema: 'Rebar', sin: 'You place bar by bar and check the code by hand.', con: 'BIMS calculates and places the rebar with E.060 (ACI 318 framework).' },
+        { tema: 'Bar cutting', sin: 'You build the cutting list by hand, in a separate sheet.', con: 'An Excel file with cutting patterns for the rebar crew and as little scrap as possible.' },
+        { tema: 'DWG sheets', sin: 'You send the DWG and the images get lost on the way.', con: 'Images travel inside the DWG (OLE).' },
+        { tema: 'IFC', sin: 'You link the IFC and it’s only good for looking at.', con: 'Native, editable columns, beams, slabs and walls (beta, Professional and Enterprise plans).' },
+      ],
+      cta: 'Try it free on your project →',
+      ctaNote: '14 days · No card · Revit 2024 to 2027',
+    },
+
+    pasos: {
+      eyebrow: 'How to start',
+      title: 'Start today, in 3 steps',
+      steps: [
+        { t: 'Create your free account', d: 'Just an email and a password. No card and no verification email: your account is active right away.', time: '30 seconds' },
+        { t: 'Install BIMS', d: 'Download the installer and run it. Works with Revit 2024, 2025, 2026 and 2027, on Windows 10 and 11.', time: 'Under 1 minute' },
+        { t: 'Use it on your project', d: 'Open Revit, sign in with your account and run the commands from the BIMS tab on the ribbon.', time: '14 days free' },
+      ],
+      cta: 'Create my free account →',
+      note: 'When the trial ends, your projects stay untouched.',
+    },
+
+    cierre: {
+      eyebrow: 'No risk',
+      title: 'Try it on your own project. We take the risk.',
+      desc: 'If BIMS doesn’t save you time, you pay nothing. And if you buy and change your mind, we refund you.',
+      items: [
+        { t: '14 days free, no card', d: 'Use every panel on your real project before you pay.' },
+        { t: '7-day guarantee', d: 'If you buy and it doesn’t convince you, we refund 100 % by email or WhatsApp.' },
+        { t: 'Your projects stay untouched', d: 'When the trial ends BIMS stops running commands, but your models don’t change.' },
+      ],
+      cta: 'Start my free trial →',
+      whatsapp: '💬 Questions? Message us on WhatsApp',
+      whatsappText: 'Hi%2C%20I%20have%20a%20question%20about%20BIMS',
     },
 
     videoDemo: {

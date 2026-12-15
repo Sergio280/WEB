@@ -19,6 +19,10 @@ import Trial from './components/sections/Trial.jsx';
 import Testimonials from './components/sections/Testimonials.jsx';
 import Faq from './components/sections/Faq.jsx';
 import Download from './components/sections/Download.jsx';
+import Clientes from './components/sections/Clientes.jsx';
+import Problema from './components/sections/Problema.jsx';
+import Pasos from './components/sections/Pasos.jsx';
+import Cierre from './components/sections/Cierre.jsx';
 import Footer from './components/sections/Footer.jsx';
 import BackToTop from './components/ui/BackToTop.jsx';
 
@@ -120,25 +124,34 @@ export default function App() {
       <AnnounceBar />
       <Navbar />
       <main>
+        {/* Orden de venta: promesa (Hero) → el visitante reconoce su problema
+            (Problema) → ve el producto resolverlo (Recorrido, Demo) → sabe que
+            empezar es fácil (Pasos) → detalle y casos → pruebas con números
+            (Resultados, ROI) → reseñas → precio → prueba gratis → dudas →
+            cierre sin riesgo. */}
         <Hero />
         <MarqueeStrip />
-        {/* El recorrido va justo después del hero: es lo primero que se
-            ve al empezar a bajar, y enseña el producto en vez de contarlo. */}
+        {/* Logos de clientes: no se pinta mientras data/clientes.js esté vacío. */}
+        <Clientes />
+        <Problema />
         <Recorrido />
         <VideoDemo />
-        <Clips />
+        <Pasos />
         <Bento />
+        <Clips />
         <UseCases />
-        <MidCta />
         <Metrics />
         <RoiCalculator />
-        <Trial />
-        {/* Las reseñas van ANTES de los precios, no después: la prueba social
-            hace su trabajo justo antes de pedir la decisión. Detrás de Precios
-            solo la leía quien ya se había decidido. */}
+        <MidCta />
+        {/* Las reseñas van justo ANTES de los precios: la prueba social hace su
+            trabajo antes de pedir la decisión. */}
         <Testimonials />
         <Pricing />
+        {/* La prueba gratis va tras los precios: quien ve el precio y duda tiene
+            ahí mismo la salida sin riesgo. Los CTA de arriba saltan a #trial. */}
+        <Trial />
         <Faq />
+        <Cierre />
         <Download />
       </main>
       <Footer />
