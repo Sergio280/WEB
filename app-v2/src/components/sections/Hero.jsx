@@ -8,8 +8,6 @@ import { useLang } from '../../i18n/LanguageProvider.jsx';
 // (.anim-entrada) más el retardo en una variable. Mismos tiempos y misma curva.
 const escalon = (i) => ({ '--anim-delay': `${i * 0.1}s` });
 
-const REVIT_VERSIONS = ['Revit 2024', 'Revit 2025', 'Revit 2026', 'Revit 2027'];
-
 export default function Hero() {
   const { t } = useLang();
   const h = t.hero;
@@ -32,20 +30,13 @@ export default function Hero() {
       <div className="eng-grid eng-grid-fade pointer-events-none absolute inset-0" />
       <div className="pointer-events-none absolute left-1/2 top-0 h-[40rem] w-[40rem] -translate-x-1/2 rounded-full bg-brand-500/10 blur-[120px]" />
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-20 pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:pt-24">
+      <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pb-16 pt-10 lg:grid-cols-[1fr_1.08fr] lg:pb-20 lg:pt-14">
         {/* Columna texto */}
         <div>
-          {/* La valoración vive AQUÍ, en la fila del eyebrow, y no abajo con la
-              garantía: el hero es alto, y más abajo quedaba fuera del pliegue en
-              cualquier portátil de 720-800 px y en móvil. Aquí se ve siempre, en
-              hueco que estaba vacío, sin empujar nada. */}
-          <div className="anim-entrada flex flex-wrap items-center gap-3" style={escalon(0)}>
-            <span className="eyebrow">{h.eyebrow}</span>
-            <AppStoreBadge />
-          </div>
+          <span className="anim-entrada eyebrow" style={escalon(0)}>{h.eyebrow}</span>
 
           <h1
-            className="anim-entrada mt-5 font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl" style={escalon(1)}
+            className="anim-entrada mt-5 font-display text-[2.35rem] font-extrabold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.4rem]" style={escalon(1)}
           >
             {/* Sin <br> forzado: partía el título en «de 6 / horas / a 22
                 minutos». Las cifras no se cortan por dentro (nowrap). */}
@@ -56,14 +47,6 @@ export default function Hero() {
             {h.descPre}<strong className="text-slate-200">{h.descStrong}</strong>{h.descPost}
           </p>
 
-          <div className="anim-entrada mt-7 flex flex-wrap items-center gap-2" style={escalon(3)}>
-            {REVIT_VERSIONS.map((v) => (
-              <span key={v} className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300">
-                {v}
-              </span>
-            ))}
-          </div>
-
           {/* Captura de email en el hero. No registra nada: lleva el correo al
               formulario de prueba (#trial), lo rellena y pone el foco en el
               siguiente campo. Así el primer paso cuesta una tecla y un clic.
@@ -71,7 +54,7 @@ export default function Hero() {
           <form
             action="#trial"
             onSubmit={irAPrueba}
-            className="anim-entrada mt-8 flex w-full max-w-xl flex-col gap-2 sm:flex-row" style={escalon(4)}
+            className="anim-entrada mt-7 flex w-full max-w-xl flex-col gap-2 sm:flex-row" style={escalon(4)}
           >
             <label htmlFor="hero-email" className="sr-only">{h.emailLabel}</label>
             <input
@@ -96,9 +79,15 @@ export default function Hero() {
             </a>
           </p>
 
-          <div className="anim-entrada mt-5 flex items-center gap-2 text-sm text-slate-400" style={escalon(6)}>
-            <span className="font-bold text-accent-green">✓</span>
-            {h.guarantee}
+          {/* Prueba social y garantía, juntas y bajo el botón: es justo donde
+              se decide el clic. Con el título más compacto, esta fila entra en
+              la primera pantalla de un portátil de 768 px de alto. */}
+          <div className="anim-entrada mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-slate-400" style={escalon(6)}>
+            <AppStoreBadge />
+            <span className="flex items-center gap-2">
+              <span className="font-bold text-accent-green">✓</span>
+              {h.guarantee}
+            </span>
           </div>
         </div>
 
