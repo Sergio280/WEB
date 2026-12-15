@@ -80,9 +80,9 @@ export const translations = {
       cta: 'Probar 14 días gratis →',
       emailLabel: 'Tu email',
       emailPlaceholder: 'tu@email.com',
-      subNote: 'Sin tarjeta de crédito · Activación instantánea · ',
-      subNoteLink: 'Ver demo de menos de 2 min',
-      guarantee: 'Garantía de devolución del 100% en 7 días si no te convence',
+      subNote: 'Revit 2024 a 2027 · Sin tarjeta · Activación al instante · ',
+      subNoteLink: 'Ver demo',
+      guarantee: 'Garantía de devolución de 7 días',
       // Captura real de BIMS (Revit 2025, comando Encofrado Automatizado).
       shot: {
         alt: 'BIMS en Revit 2025: el comando Encofrado Automatizado generando paneles sobre un edificio, elemento 134 de 178',
@@ -489,10 +489,10 @@ export const translations = {
     },
 
     metrics: {
-      eyebrow: 'Eficiencia cuantificada',
-      title: 'BIMS vs. procesos manuales',
-      subtitle: 'Cifras ancladas a tareas específicas, según el chart de tiempos comparados.',
-      quickCaption: 'según chart de tiempos comparados',
+      eyebrow: 'Resultados medidos',
+      title: 'Horas de trabajo repetitivo, hechas en minutos',
+      subtitle: 'Tiempos de tareas concretas hechas a mano y con BIMS, según la comparativa de abajo.',
+      quickCaption: 'a mano → con BIMS',
       quickLabels: [
         'Asignar rejillas a 1000 elementos',
         'Encofrado de 1 nivel estructural',
@@ -878,9 +878,9 @@ export const translations = {
       cta: 'Try free for 14 days →',
       emailLabel: 'Your email',
       emailPlaceholder: 'you@email.com',
-      subNote: 'No credit card · Instant activation · ',
-      subNoteLink: 'Watch the under-2-min demo',
-      guarantee: '100% money-back guarantee within 7 days if you’re not convinced',
+      subNote: 'Revit 2024 to 2027 · No card · Instant activation · ',
+      subNoteLink: 'Watch demo',
+      guarantee: '7-day money-back guarantee',
       shot: {
         alt: 'BIMS in Revit 2025: the Automated Formwork command generating panels on a building, element 134 of 178',
         cta: 'Watch demo · under 2 min',
@@ -1285,10 +1285,10 @@ export const translations = {
     },
 
     metrics: {
-      eyebrow: 'Quantified efficiency',
-      title: 'BIMS vs. manual processes',
-      subtitle: 'Figures tied to specific tasks, based on the time-comparison chart.',
-      quickCaption: 'from the time-comparison chart',
+      eyebrow: 'Measured results',
+      title: 'Hours of repetitive work, done in minutes',
+      subtitle: 'Times for specific tasks done by hand and with BIMS, from the comparison below.',
+      quickCaption: 'by hand → with BIMS',
       quickLabels: [
         'Assign grids to 1000 elements',
         'Formwork for 1 structural level',
