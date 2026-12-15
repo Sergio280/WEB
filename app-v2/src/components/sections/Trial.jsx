@@ -127,7 +127,7 @@ export default function Trial() {
 
         {/* Formulario */}
         <Reveal delay={0.1}>
-          <form onSubmit={handleSubmit} autoComplete="on" noValidate className="rounded-2xl border border-white/10 glass p-6 sm:p-8">
+          <form id="trial-form" onSubmit={handleSubmit} autoComplete="on" noValidate className="scroll-mt-24 rounded-2xl border border-white/10 glass p-6 sm:p-8">
             <h3 className="font-display text-xl font-bold text-white">{tr.formTitle}</h3>
             <p className="mt-1 text-sm text-slate-400">{tr.formSub}</p>
 
