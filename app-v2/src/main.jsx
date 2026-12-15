@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App.jsx';
 import { LanguageProvider } from './i18n/LanguageProvider.jsx';
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx';
@@ -33,7 +33,7 @@ const PaginaCaida = (
 // navegue). Se lee al enviar el formulario de trial.
 captureGclid();
 
-createRoot(document.getElementById('root')).render(
+const arbol = (
   <StrictMode>
     <ErrorBoundary fallback={PaginaCaida}>
       <LanguageProvider>
@@ -42,3 +42,30 @@ createRoot(document.getElementById('root')).render(
     </ErrorBoundary>
   </StrictMode>
 );
+
+const contenedor = document.getElementById('root');
+
+// El HTML de la página ya trae la landing pintada (scripts/prerender.mjs la
+// genera al compilar), así que React se ENGANCHA a ese HTML en vez de borrarlo
+// y volver a pintarlo: el visitante ve el contenido antes y sin parpadeo.
+//
+// Si #root llega vacío —`npm run dev`, o un despliegue en el que el
+// prerenderizado falló y se publicó la versión de siempre— se pinta desde cero,
+// exactamente como antes. Cualquier diferencia entre el HTML generado y el
+// primer render la corrige React solo, repintando: nunca deja la página rota.
+if (contenedor.firstElementChild) {
+  hydrateRoot(contenedor, arbol, {
+    onRecoverableError(error) {
+      // Se repintó por una diferencia con el HTML generado. La página funciona
+      // igual; se avisa a Clarity para poder detectarlo si se repite.
+      try {
+        if (typeof window.clarity === 'function') window.clarity('event', 'hydration_recovered');
+      } catch {
+        /* la analítica nunca puede romper la página */
+      }
+      if (import.meta.env.DEV) console.warn(error);
+    },
+  });
+} else {
+  createRoot(contenedor).render(arbol);
+}
