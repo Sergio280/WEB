@@ -19,3 +19,6 @@ dist/
 usuarios.json
 users*.json
 usage*.json
+
+# Bundle temporal del prerenderizado (scripts/prerender.mjs lo crea y lo borra)
+app-v2/.ssr/

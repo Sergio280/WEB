@@ -160,6 +160,12 @@
          el script — cobros caídos sin ningún cambio por nuestra parte. SRI sirve
          para recursos estáticos versionados, no para SDKs de pasarela en vivo. -->
     <script defer src="https://checkout.culqi.com/js/v4"></script>
+
+    <!-- ── Sin JavaScript ──
+         La página llega ya pintada (scripts/prerender.mjs), pero las secciones
+         que aparecen al hacer scroll (.reveal) empiezan transparentes y las
+         enciende JavaScript. Sin él se quedarían invisibles para siempre. -->
+    <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 </head>
 <body>
     <div id="root"></div>

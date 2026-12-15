@@ -73,6 +73,9 @@ function savedRegionOverride() {
 
 // Idioma que impone la URL. El inglés vive en /en/ como página propia.
 export function langDeLaRuta() {
+  // En el prerenderizado (Node, al compilar) no hay `window`: ahí el idioma lo
+  // pasa scripts/prerender.mjs por la prop `lang` del proveedor.
+  if (typeof window === 'undefined') return null;
   return /^\/en(\/|$)/.test(window.location.pathname) ? 'en' : null;
 }
 
@@ -96,19 +99,35 @@ function initialLang() {
   return langDeLaRuta() || 'es';
 }
 
-export function LanguageProvider({ children }) {
+// `lang` (opcional) solo lo usa el prerenderizado de scripts/prerender.mjs, que
+// genera el HTML de "/" y de "/en/" en Node, donde no hay URL que leer. En el
+// navegador no se pasa y manda la ruta, como siempre.
+export function LanguageProvider({ children, lang: langForzado }) {
   // No hay setter: el idioma solo cambia navegando a la otra landing, así que
   // dentro de una misma página es un valor fijo desde el primer render.
-  const [lang] = useState(initialLang);
+  const [lang] = useState(() => (langForzado === 'en' || langForzado === 'es' ? langForzado : initialLang()));
   // Idioma que el visitante eligió alguna vez. Ya NO decide qué se pinta (eso
   // lo hace la ruta); sirve para saber si ofrecerle la otra landing y para no
   // repetirle una oferta que ya aceptó.
-  const [idiomaGuardado] = useState(savedLang);
+  //
+  // ⚠️ PRERENDERIZADO: el primer render del navegador tiene que pintar
+  // EXACTAMENTE lo mismo que el HTML generado al compilar, o React no puede
+  // engancharse a ese HTML (hidratación) y lo repinta entero. Por eso lo que
+  // solo sabe el navegador —lo guardado en localStorage— NO se lee al iniciar
+  // el estado, sino justo después de montar (useEffect de abajo). La diferencia
+  // es de un fotograma y el visitante no la ve.
+  const [idiomaGuardado, setIdiomaGuardado] = useState(null);
   // País real del visitante (ISO alpha-2). Vacío hasta que resuelve la geo.
   // Solo alimenta la región de pago y el aviso de idioma; NO cambia el idioma.
   const [country, setCountry] = useState('');
-  // Corrección manual del usuario, si la usó (ver savedRegionOverride).
-  const [regionOverride, setRegionOverrideState] = useState(savedRegionOverride);
+  // Corrección manual del usuario, si la usó (ver savedRegionOverride). Mismo
+  // motivo que arriba: se lee tras montar.
+  const [regionOverride, setRegionOverrideState] = useState(null);
+
+  useEffect(() => {
+    setIdiomaGuardado(savedLang());
+    setRegionOverrideState(savedRegionOverride());
+  }, []);
 
   // Geolocalización por IP. Alimenta la REGIÓN DE PAGO (soles/Culqi frente a
   // dólares/Lemon Squeezy) y el aviso de idioma. NO toca el idioma: ver la
