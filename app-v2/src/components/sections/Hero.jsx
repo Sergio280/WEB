@@ -18,7 +18,9 @@ export default function Hero() {
     const correo = email.trim();
     track('hero_cta_click', { cta: 'trial', con_email: correo ? 1 : 0 });
     if (correo) window.dispatchEvent(new CustomEvent('bims:trial-email', { detail: correo }));
-    const destino = document.getElementById('trial');
+    // Con el correo ya escrito se baja directo al formulario (en móvil queda
+    // debajo de la lista de ventajas); sin correo, al inicio de la sección.
+    const destino = (correo && document.getElementById('trial-form')) || document.getElementById('trial');
     if (!destino) return;
     const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     destino.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' });
