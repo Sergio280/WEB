@@ -39,9 +39,6 @@ const auth = admin.auth();
 
 const PLAN_MAX_DEVICES = { individual: 1, profesional: 3 };
 
-// Margen tras una renovación fallida. Lemon Squeezy reintenta el cobro 4 veces
-// a lo largo de dos semanas: el cliente conserva el acceso mientras tanto.
-const DIAS_GRACIA = 14;
 const DIA_MS = 86400 * 1000;
 
 // ¿Llegó este evento DESPUÉS de otro más nuevo? LS reintenta webhooks con el
@@ -263,35 +260,35 @@ async function provisionLicense(email, info) {
 }
 
 // ── Renovación fallida (past_due) ─────────────────────────────────────────────
-// LS adelanta `renews_at` un período aunque el cobro falle, así que esa fecha NO
-// prueba un pago. Se dan DIAS_GRACIA desde el PRIMER fallo; los reintentos
-// fallidos posteriores no alargan el margen.
+// Sin pago no hay acceso: la licencia termina donde acabó el período pagado, sin
+// margen. LS adelanta `renews_at` aunque el cobro falle, así que esa fecha NO
+// prueba un pago; si ya se había escrito, se recorta a este momento.
+// LS sigue reintentando el cobro unas dos semanas. Si uno entra, la suscripción
+// vuelve a «active» y provisionLicense reactiva la licencia sola.
 async function markPastDue(email, { subscriptionId, eventAt } = {}) {
     const r = await leerLicenciaLs(email, subscriptionId);
     if (!r || esEventoViejo(r.sub, eventAt)) return;
-    if (r.sub.status === 'refunded') return; // reembolsado: sin margen
+    if (r.sub.status === 'refunded') return;
 
-    const desde  = r.sub.pastDueSince || new Date().toISOString();
-    const gracia = new Date(Date.parse(desde) + DIAS_GRACIA * DIA_MS).toISOString();
+    const ahora = new Date().toISOString();
     const cambios = {
         'subscription/status':       'past_due',
-        'subscription/pastDueSince': desde,
-        'subscription/graceUntil':   gracia,
+        'subscription/pastDueSince': r.sub.pastDueSince || ahora,
         'subscription/lastEventAt':  eventAt || r.sub.lastEventAt || null,
-        updatedAt:                   new Date().toISOString(),
+        updatedAt:                   ahora,
     };
-    if (fechaPuestaPorSuscripcion(r.lic)) {
-        cambios.expirationDate = gracia;
-        cambios['subscription/licenseUntil'] = gracia;
+    if (fechaPuestaPorSuscripcion(r.lic) && Date.parse(r.lic.expirationDate) > Date.now()) {
+        cambios.expirationDate = ahora;
+        cambios['subscription/licenseUntil'] = ahora;
     }
     await r.ref.update(cambios);
-    console.warn(`[provision] renovación fallida: ${email} | margen hasta ${gracia}`);
+    console.warn(`[provision] renovación fallida: ${email} | sin acceso hasta que se cobre`);
 }
 
 // ── Cambio de estado sin pago: canceled | paused | unpaid | expired ───────────
 // canceled/paused: conserva el acceso ya pagado, sin extenderlo.
-// unpaid/expired:  ya no habrá cobro; la licencia no puede pasar del margen (o
-//                  del fin de la suscripción, si no hubo fallo de cobro).
+// unpaid/expired:  ya no habrá cobro; la licencia no puede pasar del fin de la
+//                  suscripción.
 async function closeSubscription(email, { subscriptionId, status, endsAt, eventAt } = {}) {
     const r = await leerLicenciaLs(email, subscriptionId);
     if (!r || esEventoViejo(r.sub, eventAt)) return;
@@ -302,7 +299,7 @@ async function closeSubscription(email, { subscriptionId, status, endsAt, eventA
         updatedAt:                  new Date().toISOString(),
     };
     if (['unpaid', 'expired'].includes(status) && fechaPuestaPorSuscripcion(r.lic)) {
-        const tope = Date.parse(r.sub.graceUntil || endsAt || '') || Date.now();
+        const tope = Date.parse(endsAt || '') || Date.now();
         if (Date.parse(r.lic.expirationDate) > tope) {
             const iso = new Date(tope).toISOString();
             cambios.expirationDate = iso;

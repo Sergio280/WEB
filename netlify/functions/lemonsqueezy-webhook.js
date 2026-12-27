@@ -116,7 +116,7 @@ exports.handler = async function (event) {
                 return { statusCode: 200, body: 'unknown variant' };
             }
 
-            // Cobro fallido: margen fijo, sin extender el período
+            // Cobro fallido: sin acceso hasta que un reintento se cobre
             if (attrs.status === 'past_due') {
                 await markPastDue(attrs.user_email, ref);
                 return { statusCode: 200, body: 'past due' };

@@ -52,7 +52,6 @@ async function enviar(evento, attributes, id = '100') {
 }
 const en = (dias) => new Date(Date.now() + dias * DIA).toISOString();
 const sub = (status, renews_at, extra) => enviar('subscription_updated', { status, renews_at, variant_id: 1890938, ...extra });
-const diasRestantes = () => Math.round((Date.parse(user.expirationDate) - Date.now()) / DIA);
 
 // Cliente cuyo mes pagado acaba de terminar, con el formato que ya hay en producción.
 test.beforeEach(() => {
@@ -81,35 +80,47 @@ test('renovación pagada: extiende hasta renews_at', async () => {
     assert.equal(user.expirationDate, fin);
 });
 
-test('renovación fallida: 14 días de margen, no 31', async () => {
+const sinAcceso = () => Date.parse(user.expirationDate) <= Date.now();
+
+test('renovación fallida: sin acceso y sin mover la fecha pagada', async () => {
+    const pagado = user.expirationDate;
     await sub('past_due', en(31));
-    assert.equal(diasRestantes(), 14);
+    assert.equal(user.expirationDate, pagado);
+    assert.ok(sinAcceso());
     assert.equal(user.subscription.status, 'past_due');
 });
 
-test('«active» adelantado y «past_due» segundos después: queda en 14 días', async () => {
+test('«active» adelantado y «past_due» segundos después: sin acceso', async () => {
     await sub('active', en(31), { updated_at: en(-0.002) });
     await sub('past_due', en(31), { updated_at: en(-0.001) });
-    assert.equal(diasRestantes(), 14);
+    assert.ok(sinAcceso());
 });
 
-test('licencia ya extendida por el fallo antiguo: el siguiente aviso la recorta', async () => {
+test('licencia ya extendida por el fallo antiguo: el siguiente aviso la corta', async () => {
     user.expirationDate = user.subscription.nextBilling = en(31);
     await sub('past_due', en(31));
-    assert.equal(diasRestantes(), 14);
+    assert.ok(sinAcceso());
 });
 
-test('los reintentos fallidos no alargan el margen', async () => {
+test('los reintentos fallidos no devuelven el acceso', async () => {
     await sub('past_due', en(31));
-    const desde = en(-5);
-    const hasta = en(9);
-    Object.assign(user.subscription, { pastDueSince: desde, graceUntil: hasta, licenseUntil: hasta });
-    user.expirationDate = hasta;
+    const fecha = user.expirationDate;
     await sub('past_due', en(31));
-    assert.equal(user.expirationDate, new Date(Date.parse(desde) + 14 * DIA).toISOString());
+    assert.equal(user.expirationDate, fecha);
 });
 
-test('cobro recuperado minutos después: extiende y limpia la mora', async () => {
+test('fecha cortada a mano en el panel: un fallo no la reabre y el pago sí', async () => {
+    const fin = en(31);
+    user.subscription.nextBilling = fin;
+    const corte = user.expirationDate = en(-1);
+    await sub('past_due', fin);
+    assert.equal(user.expirationDate, corte);
+    await sub('active', fin);
+    assert.equal(user.expirationDate, fin);
+    assert.equal(user.isActive, true);
+});
+
+test('cobro recuperado minutos después: reactiva y limpia la mora', async () => {
     const fin = en(31);
     await sub('past_due', fin);
     await sub('active', fin);
@@ -121,15 +132,15 @@ test('cobro recuperado minutos después: extiende y limpia la mora', async () =>
 test('un «active» atrasado no deshace un «past_due» más nuevo', async () => {
     await sub('past_due', en(31), { updated_at: en(0) });
     await sub('active', en(31), { updated_at: en(-1) });
-    assert.equal(diasRestantes(), 14);
+    assert.ok(sinAcceso());
 });
 
-test('reintentos agotados: no pasa del margen', async () => {
+test('reintentos agotados: sigue sin acceso', async () => {
     await sub('past_due', en(31));
-    const margen = user.expirationDate;
+    const fecha = user.expirationDate;
     await sub('unpaid', en(31));
     await enviar('subscription_expired', { status: 'expired', ends_at: en(31) });
-    assert.equal(user.expirationDate, margen);
+    assert.equal(user.expirationDate, fecha);
     assert.equal(user.subscription.status, 'expired');
 });
 
