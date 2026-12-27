@@ -39,6 +39,48 @@ const auth = admin.auth();
 
 const PLAN_MAX_DEVICES = { individual: 1, profesional: 3 };
 
+// Margen tras una renovación fallida. Lemon Squeezy reintenta el cobro 4 veces
+// a lo largo de dos semanas: el cliente conserva el acceso mientras tanto.
+const DIAS_GRACIA = 14;
+const DIA_MS = 86400 * 1000;
+
+// ¿Llegó este evento DESPUÉS de otro más nuevo? LS reintenta webhooks con el
+// contenido original, así que un «active» viejo puede entrar tras un «past_due».
+function esEventoViejo(sub, eventAt) {
+    return !!(eventAt && sub?.lastEventAt && Date.parse(eventAt) < Date.parse(sub.lastEventAt));
+}
+
+// ¿La fecha de la licencia la puso esta suscripción? Si no coincide, la cambió
+// un admin u otra pasarela, y no nos toca recortarla ni alargarla. Los registros
+// anteriores a `licenseUntil` guardaban la misma fecha en `nextBilling`.
+function fechaPuestaPorSuscripcion(lic) {
+    const puesta = lic.subscription?.licenseUntil || lic.subscription?.nextBilling;
+    return !!(puesta && lic.expirationDate && Date.parse(puesta) === Date.parse(lic.expirationDate));
+}
+
+// Licencia del correo, solo si su suscripción vigente es de Lemon Squeezy y (si
+// se indica) es esa misma. Así una suscripción antigua no toca la nueva.
+async function leerLicenciaLs(email, subscriptionId) {
+    if (!email) return null;
+    let uid;
+    try {
+        uid = (await auth.getUserByEmail(email)).uid;
+    } catch (err) {
+        if (err?.code !== 'auth/user-not-found') throw err; // fallo temporal → 500 → LS reintenta
+        console.warn(`[provision] sin cuenta para ${email}`);
+        return null;
+    }
+    const ref = db.ref(`users_v2/${uid}`);
+    const lic = (await ref.once('value')).val();
+    const sub = lic?.subscription;
+    if (sub?.gateway !== 'lemonsqueezy') return null;
+    if (subscriptionId && String(sub.subscriptionId) !== String(subscriptionId)) {
+        console.log(`[provision] sub ${subscriptionId} no es la vigente de ${email} — ignorado`);
+        return null;
+    }
+    return { ref, lic, sub };
+}
+
 // ── Provisiona / extiende una licencia ────────────────────────────────────────
 // email: correo del comprador (viene del payload de la pasarela).
 // info: {
@@ -51,6 +93,7 @@ const PLAN_MAX_DEVICES = { individual: 1, profesional: 3 };
 //   subscriptionId: id de la suscripción (nodo subscription) [opcional]
 //   expiresAt:      ISO exacto del vencimiento (ej. renews_at de LS) [opcional]
 //   months:         nº de meses a sumar si NO se pasa expiresAt   [opcional]
+//   eventAt:        ISO `updated_at` del evento, para descartar atrasados [opcional]
 //   amount, currency
 // }
 async function provisionLicense(email, info) {
@@ -86,12 +129,25 @@ async function provisionLicense(email, info) {
         }
     }
     if (info.subscriptionId && !info.externalId) {
-        // Sin externalId (ej. evento de suscripción sin invoice): dedup por tiempo.
         const subSnap = await db.ref(`users_v2/${uid}/subscription`).once('value');
         const subData = subSnap.val();
-        if (subData?.subscriptionId === String(info.subscriptionId) && subData?.lastWebhookAt) {
-            const diffMs = now - new Date(subData.lastWebhookAt);
-            if (diffMs < 5 * 60 * 1000) {
+        if (subData?.subscriptionId === String(info.subscriptionId)) {
+            if (esEventoViejo(subData, info.eventAt)) {
+                console.log(`[provision] sub ${info.subscriptionId}: evento atrasado — ignorado`);
+                return;
+            }
+            const mismoPeriodo = !!info.expiresAt
+                && Date.parse(subData.nextBilling) === Date.parse(info.expiresAt);
+            // Reembolsar no cancela la suscripción en LS: sigue «active» y sus
+            // avisos devolverían la licencia. Solo un período nuevo la reactiva.
+            if (subData.status === 'refunded' && mismoPeriodo) {
+                console.log(`[provision] sub ${info.subscriptionId}: período reembolsado — ignorado`);
+                return;
+            }
+            // Dedup por tiempo, solo si no cambia nada: un cobro recuperado
+            // minutos después de fallar SÍ tiene que procesarse.
+            const diffMs = now - new Date(subData.lastWebhookAt || 0);
+            if (subData.status === 'active' && (mismoPeriodo || !info.expiresAt) && diffMs < 5 * 60 * 1000) {
                 console.log(`[provision] sub ${info.subscriptionId} procesada hace ${Math.round(diffMs/1000)}s — ignorado (dup)`);
                 return;
             }
@@ -165,6 +221,8 @@ async function provisionLicense(email, info) {
             lastRenewal:    now.toISOString(),
             lastWebhookAt:  now.toISOString(),
             nextBilling:    newExpDate,
+            licenseUntil:   newExpDate, // fecha que ESTA suscripción puso en la licencia
+            lastEventAt:    info.eventAt || null,
         });
     }
 
@@ -204,19 +262,83 @@ async function provisionLicense(email, info) {
     console.log(`✅ [provision] licencia ${info.gateway}: ${email} | ${info.licenseType} | vence ${newExpDate}`);
 }
 
-// ── Cancelar / desactivar una suscripción ─────────────────────────────────────
-async function cancelSubscription(email) {
-    if (!email) return;
-    try {
-        const uid = (await auth.getUserByEmail(email)).uid;
-        await db.ref(`users_v2/${uid}/subscription/status`).set('canceled');
-        // No desactivamos isActive de inmediato: el usuario conserva acceso hasta
-        // el vencimiento ya pagado (expirationDate). LS deja de renovar y la
-        // licencia caduca sola en verify-license por fecha.
-        console.log(`[provision] suscripción marcada cancelada: ${email}`);
-    } catch (err) {
-        console.warn('[provision] cancelSubscription:', err?.message);
+// ── Renovación fallida (past_due) ─────────────────────────────────────────────
+// LS adelanta `renews_at` un período aunque el cobro falle, así que esa fecha NO
+// prueba un pago. Se dan DIAS_GRACIA desde el PRIMER fallo; los reintentos
+// fallidos posteriores no alargan el margen.
+async function markPastDue(email, { subscriptionId, eventAt } = {}) {
+    const r = await leerLicenciaLs(email, subscriptionId);
+    if (!r || esEventoViejo(r.sub, eventAt)) return;
+    if (r.sub.status === 'refunded') return; // reembolsado: sin margen
+
+    const desde  = r.sub.pastDueSince || new Date().toISOString();
+    const gracia = new Date(Date.parse(desde) + DIAS_GRACIA * DIA_MS).toISOString();
+    const cambios = {
+        'subscription/status':       'past_due',
+        'subscription/pastDueSince': desde,
+        'subscription/graceUntil':   gracia,
+        'subscription/lastEventAt':  eventAt || r.sub.lastEventAt || null,
+        updatedAt:                   new Date().toISOString(),
+    };
+    if (fechaPuestaPorSuscripcion(r.lic)) {
+        cambios.expirationDate = gracia;
+        cambios['subscription/licenseUntil'] = gracia;
     }
+    await r.ref.update(cambios);
+    console.warn(`[provision] renovación fallida: ${email} | margen hasta ${gracia}`);
+}
+
+// ── Cambio de estado sin pago: canceled | paused | unpaid | expired ───────────
+// canceled/paused: conserva el acceso ya pagado, sin extenderlo.
+// unpaid/expired:  ya no habrá cobro; la licencia no puede pasar del margen (o
+//                  del fin de la suscripción, si no hubo fallo de cobro).
+async function closeSubscription(email, { subscriptionId, status, endsAt, eventAt } = {}) {
+    const r = await leerLicenciaLs(email, subscriptionId);
+    if (!r || esEventoViejo(r.sub, eventAt)) return;
+
+    const cambios = {
+        'subscription/status':      status,
+        'subscription/lastEventAt': eventAt || r.sub.lastEventAt || null,
+        updatedAt:                  new Date().toISOString(),
+    };
+    if (['unpaid', 'expired'].includes(status) && fechaPuestaPorSuscripcion(r.lic)) {
+        const tope = Date.parse(r.sub.graceUntil || endsAt || '') || Date.now();
+        if (Date.parse(r.lic.expirationDate) > tope) {
+            const iso = new Date(tope).toISOString();
+            cambios.expirationDate = iso;
+            cambios['subscription/licenseUntil'] = iso;
+        }
+    }
+    await r.ref.update(cambios);
+    console.log(`[provision] suscripción ${status}: ${email}`);
+}
+
+// ── Reembolso total ───────────────────────────────────────────────────────────
+// Retira la licencia si lo devuelto es el cobro del período vigente. Devolver un
+// mes antiguo no debe quitar el mes actual, que sí está pagado.
+async function revokeRefunded(email, { subscriptionId, paidAt } = {}) {
+    const r = await leerLicenciaLs(email, subscriptionId);
+    if (!r || r.sub.status === 'refunded') return;
+
+    const meses  = r.lic.licenseType === 'Annual' ? 12 : 1;
+    const inicio = sumarMeses(new Date(r.sub.nextBilling), -meses).getTime();
+    // 3 días de holgura: sumar meses recorta el día a fin de mes (31 → 28).
+    if (!paidAt || !(Date.parse(paidAt) >= inicio - 3 * DIA_MS)) {
+        console.warn(`[provision] reembolso de otro período: ${email} — licencia sin cambios`);
+        return;
+    }
+    const ahora = new Date().toISOString();
+    const cambios = { 'subscription/status': 'refunded', 'subscription/refundedAt': ahora, updatedAt: ahora };
+    if (fechaPuestaPorSuscripcion(r.lic)) {
+        if (Date.parse(r.lic.expirationDate) > Date.now()) {
+            cambios.expirationDate = ahora;
+            cambios['subscription/licenseUntil'] = ahora;
+        }
+    } else {
+        console.warn(`[provision] reembolso de ${email}: fecha puesta a mano, revisar en el panel`);
+    }
+    await r.ref.update(cambios);
+    console.log(`[provision] reembolso aplicado: ${email}`);
 }
 
 // ── Email de activación (password reset vía Identity Toolkit) ─────────────────
@@ -239,4 +361,4 @@ async function sendActivationEmail(email) {
     }
 }
 
-module.exports = { provisionLicense, cancelSubscription };
+module.exports = { provisionLicense, markPastDue, closeSubscription, revokeRefunded };

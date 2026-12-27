@@ -10,11 +10,27 @@
 // Modelo: todos los planes son SUSCRIPCIÓN. El vencimiento de la licencia se fija
 // en `renews_at` (fecha exacta del próximo cobro), así la licencia sigue la
 // facturación real de LS en alta y renovaciones. Ver [[provision-license]].
+//
+// SOLO los estados «active» y «on_trial» extienden la licencia: LS adelanta
+// `renews_at` aunque el cobro falle (past_due), y esa fecha no prueba un pago.
+//
+// Eventos que deben estar marcados en LS → Settings → Webhooks:
+//   subscription_created, subscription_updated, subscription_resumed,
+//   subscription_cancelled, subscription_expired,
+//   order_refunded, subscription_payment_refunded
 // ─────────────────────────────────────────────────────────────────────────────
 
 const crypto = require('crypto');
-const { provisionLicense, cancelSubscription } = require('./_lib/provision-license');
+const { provisionLicense, markPastDue, closeSubscription, revokeRefunded } = require('./_lib/provision-license');
 const { planForVariant } = require('./_lib/ls-plans');
+
+// Un reembolso PARCIAL (descuento, cortesía) no quita la licencia.
+function esReembolsoTotal(attrs) {
+    if (attrs.status === 'partial_refund') return false;
+    if (attrs.status === 'refunded') return true;
+    if (!attrs.refunded) return false;
+    return attrs.refunded_amount == null || attrs.refunded_amount >= attrs.total;
+}
 
 exports.handler = async function (event) {
     if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
@@ -64,9 +80,26 @@ exports.handler = async function (event) {
     }
 
     try {
+        // ── Reembolsos ───────────────────────────────────────────────────────
+        // order_refunded: la compra inicial (trae un pedido).
+        // subscription_payment_refunded: una factura (trae subscription_id).
+        if (eventName === 'order_refunded' || eventName === 'subscription_payment_refunded') {
+            if (!esReembolsoTotal(attrs)) return { statusCode: 200, body: 'ignored (partial refund)' };
+            const variant = attrs.first_order_item?.variant_id;
+            if (variant && !planForVariant(variant)) return { statusCode: 200, body: 'unknown variant' };
+            await revokeRefunded(attrs.user_email, {
+                subscriptionId: attrs.subscription_id,
+                paidAt:         attrs.created_at,
+            });
+            return { statusCode: 200, body: 'ok' };
+        }
+
+        const ref = { subscriptionId: data.id, endsAt: attrs.ends_at, eventAt: attrs.updated_at };
+
         // ── Cancelación / expiración ─────────────────────────────────────────
         if (eventName === 'subscription_cancelled' || eventName === 'subscription_expired') {
-            await cancelSubscription(attrs.user_email);
+            const status = eventName === 'subscription_expired' ? 'expired' : 'canceled';
+            await closeSubscription(attrs.user_email, { ...ref, status });
             return { statusCode: 200, body: 'ok' };
         }
 
@@ -83,9 +116,20 @@ exports.handler = async function (event) {
                 return { statusCode: 200, body: 'unknown variant' };
             }
 
-            // Estados no vigentes → desactivar (no reactivar por un update tardío)
-            if (['cancelled', 'expired', 'unpaid'].includes(attrs.status)) {
-                await cancelSubscription(attrs.user_email);
+            // Cobro fallido: margen fijo, sin extender el período
+            if (attrs.status === 'past_due') {
+                await markPastDue(attrs.user_email, ref);
+                return { statusCode: 200, body: 'past due' };
+            }
+
+            // Cualquier otro estado que no sea vigente no extiende la licencia
+            if (!['active', 'on_trial'].includes(attrs.status)) {
+                const status = attrs.status === 'cancelled' ? 'canceled' : attrs.status;
+                if (!['canceled', 'expired', 'unpaid', 'paused'].includes(status)) {
+                    console.warn(`[ls-webhook] estado desconocido: ${attrs.status} — skip`);
+                    return { statusCode: 200, body: 'unknown status' };
+                }
+                await closeSubscription(attrs.user_email, { ...ref, status });
                 return { statusCode: 200, body: 'inactive status' };
             }
 
@@ -99,6 +143,7 @@ exports.handler = async function (event) {
                 expiresAt:      attrs.renews_at || attrs.ends_at || null, // fecha exacta del próximo cobro
                 months:         map.duration === 'yearly' ? 12 : 1,       // fallback si faltara renews_at
                 currency:       'USD',
+                eventAt:        attrs.updated_at,
             });
             return { statusCode: 200, body: 'ok' };
         }
