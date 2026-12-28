@@ -15,6 +15,8 @@
 const crypto = require('crypto');
 const admin  = require('firebase-admin');
 const { sendEmail }        = require('./_lib/mailer');
+const { getTrialEmail }    = require('./_lib/trial-emails');
+const { resolveLang, countryFromHeaders } = require('./_lib/spanish-countries');
 const { isCorporateDomain } = require('./_lib/personal-email-domains');
 const { emailNormHash, checkIpRateLimit, rollbackRateLimit, writeNormalizedIndex } = require('./_lib/trial-abuse');
 
@@ -67,6 +69,16 @@ async function avisarCorporativo(email, isNew) {
 </body></html>`,
         replyTo: email,
     }).catch(e => console.warn('[otp:verify] aviso corporativo falló:', e.message));
+}
+
+// Bienvenida a quien se registra desde el plugin. Ya lo tiene instalado, así que
+// el correo dice por dónde empezar. Nunca lanza: el acceso no depende de esto.
+async function enviarBienvenida(uid, email, name, lang) {
+    try {
+        const mail = getTrialEmail('welcomePlugin', lang, { name });
+        const sent = await sendEmail({ to: email, subject: mail.subject, html: mail.html, replyTo: 'soporte@bimsaddin.com' });
+        if (sent && sent.ok) await db.ref(`users_v2/${uid}/trialMeta/nurture/welcome`).set(new Date().toISOString());
+    } catch (e) { console.warn('[otp:verify] bienvenida falló:', e.message); }
 }
 
 exports.handler = async (event) => {
@@ -154,6 +166,10 @@ exports.handler = async (event) => {
             uid = newUser.uid;
             isNewUser = true;
             const now = new Date();
+            // El plugin no manda idioma ni país: se deducen de la red. Sin esto,
+            // un cliente de India recibía los correos de seguimiento en español.
+            const country = countryFromHeaders(event.headers);
+            const lang    = resolveLang('', country);
             const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 86400 * 1000);
             await db.ref(`users_v2/${uid}`).set({
                 email,
@@ -164,9 +180,14 @@ exports.handler = async (event) => {
                 maxActivations: 1,
                 createdAt:    now.toISOString(),
                 createdVia:   'otp',
+                trialMeta: {
+                    name: name || '', lang, source: 'plugin', createdAt: now.toISOString(),
+                    ...(country ? { country } : {}),
+                },
             });
             // Índice normalizado: impide farmear con alias en el futuro.
             await writeNormalizedIndex(db, email, uid);
+            await enviarBienvenida(uid, email, name, lang);
         } catch (e2) {
             console.error('[otp:verify] createUser falló:', e2.code || e2.message);
             await rollbackRateLimit(rl.ipRef);   // no penalizar la IP si no se creó

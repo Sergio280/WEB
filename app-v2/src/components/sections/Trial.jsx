@@ -4,6 +4,7 @@ import Reveal from '../ui/Reveal.jsx';
 import Turnstile, { TURNSTILE_SITE_KEY } from '../ui/Turnstile.jsx';
 import { track, trackYNavegar } from '../../lib/track.js';
 import { getStoredGclid } from '../../lib/gclid.js';
+import { getOrigen } from '../../lib/origen.js';
 import { useLang } from '../../i18n/LanguageProvider.jsx';
 
 // Medidor de fortaleza — réplica exacta de passwordStrength() de la home.
@@ -79,7 +80,7 @@ export default function Trial() {
       const r = await fetch('/api/trial', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), name: name.trim(), company: company.trim(), password, honeypot, turnstileToken, gclid: getStoredGclid(), lang, country }),
+        body: JSON.stringify({ email: email.trim(), name: name.trim(), company: company.trim(), password, honeypot, turnstileToken, gclid: getStoredGclid(), origen: getOrigen(), lang, country }),
       });
       const data = await r.json();
       if (r.ok && data.success) {

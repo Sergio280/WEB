@@ -45,4 +45,14 @@ function resolveLang(rawLang, country) {
     return SPANISH_COUNTRIES.has(country) ? 'es' : 'en';
 }
 
-module.exports = { SPANISH_COUNTRIES, resolveLang };
+// País del visitante según Netlify (cabecera x-nf-geo, no falsificable). '' si no
+// se puede determinar.
+function countryFromHeaders(headers) {
+    try {
+        const geo = JSON.parse(Buffer.from(headers['x-nf-geo'], 'base64').toString('utf8'));
+        const cc = String(geo?.country?.code || '').toUpperCase();
+        return /^[A-Z]{2}$/.test(cc) ? cc : '';
+    } catch { return ''; }
+}
+
+module.exports = { SPANISH_COUNTRIES, resolveLang, countryFromHeaders };

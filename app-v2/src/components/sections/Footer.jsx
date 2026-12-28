@@ -1,15 +1,18 @@
 import { EMAIL, WHATSAPP_URL, PLUGIN_VERSION } from '../../data/nav.js';
 import AppStoreBadge from '../ui/AppStoreBadge.jsx';
 import { useLang } from '../../i18n/LanguageProvider.jsx';
-import { precioDesde } from '../../data/pricing.js';
+import { precioDesde, PRECIOS_USD } from '../../data/pricing.js';
+import { PAGINAS, rutaPagina } from '../../data/paginas.js';
 
 export default function Footer() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const f = t.footer;
   // El enlace "Desde S/60/mes" traía el precio escrito a mano en cada idioma.
   // Ahora la traducción lleva el marcador {price} y el número sale de
   // pricing.js, la fuente única. Las etiquetas sin marcador no se ven afectadas.
-  const conPrecio = (label) => label.replace('{price}', precioDesde('individual'));
+  const conPrecio = (label) => label
+    .replace('{price}', precioDesde('individual'))
+    .replace('{usd}', PRECIOS_USD.individual.monthly.toFixed(2));
   return (
     <footer id="contacto" className="border-t border-white/10 bg-ink-900/60">
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 sm:grid-cols-2 lg:grid-cols-5">
@@ -28,6 +31,9 @@ export default function Footer() {
           <ul className="mt-3 space-y-2 text-sm">
             {f.product.map((l) => (
               <li key={l.label}><a href={l.href} className="text-slate-400 hover:text-white">{l.label}</a></li>
+            ))}
+            {PAGINAS.map((p) => (
+              <li key={p.caso}><a href={rutaPagina(p, lang)} className="text-slate-400 hover:text-white">{p[lang].menu}</a></li>
             ))}
           </ul>
         </div>

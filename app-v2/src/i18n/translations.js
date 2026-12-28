@@ -1599,7 +1599,7 @@ export const translations = {
         { href: '#efectividad', label: 'Results' },
       ],
       pricing: [
-        { href: '#precios', label: 'From S/{price}/mo' }, // {price} lo rellena Footer desde pricing.js
+        { href: '#precios', label: 'From ${usd}/mo' }, // {usd} lo rellena Footer desde pricing.js
         { href: '#precios', label: 'Professional plan' },
       ],
       pricingEnterprise: 'Enterprise — Inquire',

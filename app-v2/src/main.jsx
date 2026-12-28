@@ -5,6 +5,7 @@ import { LanguageProvider } from './i18n/LanguageProvider.jsx';
 import ErrorBoundary from './components/ui/ErrorBoundary.jsx';
 import './index.css';
 import { captureGclid } from './lib/gclid.js';
+import { captureOrigen } from './lib/origen.js';
 
 // Último recurso: si algo revienta en el render y no lo atrapa ninguna frontera
 // más cercana, React vacía #root y el visitante ve una página EN BLANCO sin
@@ -32,6 +33,7 @@ const PaginaCaida = (
 // Captura el gclid del anuncio apenas carga la app (antes de que el usuario
 // navegue). Se lee al enviar el formulario de trial.
 captureGclid();
+captureOrigen();
 
 const arbol = (
   <StrictMode>

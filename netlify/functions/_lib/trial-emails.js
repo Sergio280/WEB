@@ -114,6 +114,18 @@ const T = {
                 sign('Sergio, BIMS'),
                 T.es.footer),
         }),
+        // Quien se registra DESDE el plugin: ya lo tiene instalado.
+        welcomePlugin: (n) => ({
+            subject: 'Tu prueba de BIMS está activa: por dónde empezar',
+            html: shell(
+                p(`Hola ${n},`) +
+                p(`Tu prueba gratis de <strong style="color:${C.head};">14 días</strong> ya está activa. Para ver un resultado en tu propio modelo, empieza por <strong style="color:${C.head};">Encofrado automático</strong>: selecciona unas pocas columnas, vigas y losas y ejecútalo.`) +
+                p(`Elige una zona pequeña: la prueba tiene un tope de elementos, y así también te alcanza para probar tarrajeo y acero.`) +
+                `<p style="margin:6px 0 22px;">${btn(SITE + '/#clips', 'Ver los videos')}</p>` +
+                p(`Si algo falla o no hace lo que esperabas, respóndeme con una captura. Lo leo yo.`) +
+                sign('Sergio, BIMS'),
+                T.es.footer),
+        }),
         day3: (n) => ({
             subject: 'El comando que te ahorra la tarde entera en Revit',
             html: shell(
@@ -165,6 +177,18 @@ const T = {
                 ]) +
                 p(`Without this step Windows blocks the install — it's the #1 reason people never get to try BIMS.`, `color:${C.muted};font-size:14px;`) +
                 p(`Stuck on anything? Reply to this email or message me on <a href="${WHATSAPP}" style="color:${C.brandSoft};text-decoration:none;">WhatsApp</a> — I'll help in minutes.`) +
+                sign('Sergio, BIMS'),
+                T.en.footer),
+        }),
+        // Registro desde el plugin (ver la versión en español).
+        welcomePlugin: (n) => ({
+            subject: 'Your BIMS trial is active: where to start',
+            html: shell(
+                p(`Hi ${n},`) +
+                p(`Your <strong style="color:${C.head};">14-day</strong> free trial is active. To see a result on your own model, start with <strong style="color:${C.head};">Automatic formwork</strong>: select a few columns, beams and slabs and run it.`) +
+                p(`Pick a small area: the trial has an element limit, and that way you can also try plastering and rebar.`) +
+                `<p style="margin:6px 0 22px;">${btn(SITE + '/en/#clips', 'Watch the videos')}</p>` +
+                p(`If something fails or does not do what you expected, reply with a screenshot. I read every message myself.`) +
                 sign('Sergio, BIMS'),
                 T.en.footer),
         }),

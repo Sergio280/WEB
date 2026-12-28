@@ -119,6 +119,15 @@ function sanitizeGclid(str) {
     return /^[A-Za-z0-9._-]+$/.test(clean) ? clean : '';
 }
 
+// Canal de llegada (app-v2/src/lib/origen.js): utm, dominio de procedencia y
+// página de entrada. Lo manda el navegador: solo sirve para estadística.
+function sanitizeOrigen(o) {
+    if (!o || typeof o !== 'object') return null;
+    const campo = (v) => sanitize(v, 80).replace(/[^\w./:+-]/g, '');
+    const r = { source: campo(o.s), medium: campo(o.m), campaign: campo(o.c), referrer: campo(o.r), landing: campo(o.p) };
+    return Object.values(r).some(Boolean) ? r : null;
+}
+
 function hashIp(ip) {
     const salt = process.env.IP_SALT || 'bims-trial-default-salt';
     return crypto.createHash('sha256').update(ip + salt).digest('hex').slice(0, 24);
@@ -265,7 +274,7 @@ exports.handler = async function (event) {
     try { body = JSON.parse(event.body || '{}'); }
     catch { return resp(400, { error: 'Body inválido' }, origin); }
 
-    const { email: rawEmail, name: rawName, company: rawCompany, password: rawPassword, honeypot, turnstileToken, gclid: rawGclid, lang: rawLang, country: rawCountry } = body;
+    const { email: rawEmail, name: rawName, company: rawCompany, password: rawPassword, honeypot, turnstileToken, gclid: rawGclid, origen: rawOrigen, lang: rawLang, country: rawCountry } = body;
 
     // País del visitante (ISO alpha-2) para medir conversión por país (plan LatAm)
     // y para deducir el idioma cuando el cliente no lo envía. Autoritativo desde el
@@ -394,6 +403,7 @@ exports.handler = async function (event) {
     const name    = sanitize(rawName, MAX_NAME_LENGTH);
     const company = sanitize(rawCompany, MAX_COMPANY_LENGTH);
     const gclid   = sanitizeGclid(rawGclid);
+    const origen  = sanitizeOrigen(rawOrigen);
 
     let uid;
     try {
@@ -479,6 +489,7 @@ quién hay detrás.</p>
             // para atribuir la ACTIVACIÓN real como conversión offline. Solo se
             // guarda si existe, para no ensuciar el registro del tráfico orgánico.
             ...(gclid ? { gclid } : {}),
+            ...(origen ? { origen } : {}),
         },
     };
 
