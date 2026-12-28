@@ -8,7 +8,9 @@
 // licencia de años para cualquier correo.
 //
 // SIN COBRO NO HAY LICENCIA: cada mes de suscripción exige un cargo aprobado, y
-// cada cargo cuenta UNA sola vez (se registra en users_v2/{uid}/payments/{cargo}).
+// cada cargo cuenta UNA sola vez. El registro está en culqi_cargos/{cargo}, fuera
+// de la cuenta: si dependiera de ella, bastaría cambiar el correo o borrar la
+// cuenta para volver a usar un cargo ya contado.
 //
 // Eventos a marcar en CulqiPanel → Eventos → Webhooks:
 //   charge.creation.succeeded, charge.capture.succeeded,
@@ -50,8 +52,12 @@ const auth = admin.auth();
 
 const DIA_MS = 86400 * 1000;
 
-// Un cargo de suscripción más antiguo que esto no activa nada: ya se consumió.
+// Un cargo más antiguo que esto no activa nada: ya se consumió.
 const ANTIGUEDAD_MAX_MS = 40 * DIA_MS;
+function esCargoAntiguo(cargo) {
+    const fecha = culqi.aMilisegundos(cargo.creation_date);
+    return !!fecha && Date.now() - fecha > ANTIGUEDAD_MAX_MS;
+}
 
 // Un cargo reservado y sin terminar pasado este tiempo se puede retomar (la
 // función se cortó a medias). La licencia y el pago se escriben juntos, así que
@@ -117,6 +123,8 @@ async function procesarCargo(chargeId) {
         return;
     }
 
+    if (esCargoAntiguo(cargo)) { console.warn(`[culqi-webhook] ${chargeId} demasiado antiguo — descartado`); return; }
+
     // La metadata la escribió culqi-charge.js con la llave secreta. Meses y
     // equipos salen de la tabla de precios, no de lo que diga la metadata.
     const meta  = cargo.metadata || {};
@@ -177,8 +185,7 @@ async function procesarSuscripcion(subId, cargosDelAviso, tipo, body) {
         const cargo = await culqi.obtenerCargo(chargeId);
         if (!cargo || !culqi.cargoPagado(cargo)) continue;
         if (cargo.metadata?.duration) continue; // pago único: va por su evento
-        const fecha = culqi.aMilisegundos(cargo.creation_date);
-        if (fecha && Date.now() - fecha > ANTIGUEDAD_MAX_MS) continue;
+        if (esCargoAntiguo(cargo)) continue;
         // Un cargo que solo aparece en el aviso tiene que cuadrar con la suscripción.
         if (!propios.includes(chargeId)) {
             const mismoCorreo = String(cargo.email || '').toLowerCase() === String(sub.customer?.email || email).toLowerCase();
@@ -230,25 +237,36 @@ async function procesarDevolucion(refundId) {
     if (!cargo) { console.warn(`[culqi-webhook] ${refundId} no existe en Culqi — descartado`); return; }
     if (!culqi.devueltoPorCompleto(cargo)) { console.log(`[culqi-webhook] ${refundId}: devolución parcial — sin cambios`); return; }
 
-    const uid = await buscarUid(cargo.metadata?.email || cargo.email);
-    if (!uid) return;
-    const ref  = db.ref(`users_v2/${uid}`);
-    const lic  = (await ref.once('value')).val();
-    const pago = lic?.payments?.[chargeId];
-    if (!pago || pago.refundedAt) return;
+    // La cuenta se toma del registro del cargo: el correo pudo cambiar después.
+    const registroRef = db.ref(`culqi_cargos/${chargeId}`);
+    const registro    = (await registroRef.once('value')).val();
+    if (registro?.estado !== 'aplicado') return;
 
-    const ahora   = new Date().toISOString();
-    const cambios = { [`payments/${chargeId}/refundedAt`]: ahora, updatedAt: ahora };
-    if (pago.licenseUntil && pago.licenseUntil === lic.expirationDate) {
-        // Vuelve a donde estaba antes de este pago (conserva lo pagado antes).
-        cambios.expirationDate = pago.licenseFrom;
-        if (pago.subscriptionId && pago.subscriptionId === lic.subscription?.subscriptionId)
-            cambios['subscription/status'] = 'refunded';
-    } else {
-        console.error(`[culqi-webhook] Devolución de ${chargeId}: la fecha cambió después de ese pago, revisar en el panel`);
+    const ahora = new Date().toISOString();
+    const marca = await db.ref(`culqi_cargos/${chargeId}/refundedAt`).transaction((v) => (v ? undefined : ahora));
+    if (!marca.committed) return; // ya aplicada
+
+    try {
+        const ref  = db.ref(`users_v2/${registro.uid}`);
+        const lic  = (await ref.once('value')).val();
+        const pago = lic?.payments?.[chargeId];
+        if (!pago) { console.error(`[culqi-webhook] Devolución de ${chargeId}: la cuenta ya no existe`); return; }
+
+        // Se resta justo el tiempo que compró ese pago, aunque después haya otros.
+        const tramo   = Date.parse(pago.licenseUntil) - Date.parse(pago.licenseFrom);
+        const cambios = {
+            [`payments/${chargeId}/refundedAt`]: ahora,
+            expirationDate: new Date(Date.parse(lic.expirationDate) - tramo).toISOString(),
+            updatedAt: ahora,
+        };
+        if (pago.subscriptionId && pago.subscriptionId === lic.subscription?.subscriptionId
+            && pago.licenseUntil === lic.expirationDate) cambios['subscription/status'] = 'refunded';
+        await ref.update(cambios);
+        console.log(`[culqi-webhook] Devolución aplicada: ${chargeId}`);
+    } catch (err) {
+        await db.ref(`culqi_cargos/${chargeId}/refundedAt`).remove().catch(() => {});
+        throw err;
     }
-    await ref.update(cambios);
-    console.log(`[culqi-webhook] Devolución aplicada: ${chargeId}`);
 }
 
 async function buscarUid(email) {
@@ -263,23 +281,10 @@ async function buscarUid(email) {
 // ── Activar / extender licencia en Firebase ───────────────────────────────────
 // Devuelve true si este cargo sumó tiempo y false si ya estaba contado.
 async function activateLicense(email, info) {
-    let uid = await buscarUid(email), isNewUser = false;
-    if (!uid) {
-        const newUser = await auth.createUser({
-            email,
-            password:      crypto.randomBytes(14).toString('base64url'),
-            emailVerified: false,
-            displayName:   email.split('@')[0],
-        });
-        uid = newUser.uid;
-        isNewUser = true;
-        console.log(`[culqi-webhook] Usuario creado: ${email} | uid: ${uid}`);
-    }
-
-    // Reserva atómica del cargo: Culqi manda varios avisos del mismo cobro
-    // (cargo y suscripción) y pueden llegar a la vez.
-    const pagoRef = db.ref(`users_v2/${uid}/payments/${info.chargeId}`);
-    const reserva = await pagoRef.transaction((actual) => {
+    // Reserva atómica del cargo, ANTES de buscar o crear la cuenta: Culqi manda
+    // varios avisos del mismo cobro y pueden llegar a la vez.
+    const cargoRef = db.ref(`culqi_cargos/${info.chargeId}`);
+    const reserva = await cargoRef.transaction((actual) => {
         if (actual && !(actual.estado === 'procesando' && Date.now() - actual.reservadoAt > RESERVA_MS)) return undefined;
         return { estado: 'procesando', reservadoAt: Date.now() };
     });
@@ -288,9 +293,27 @@ async function activateLicense(email, info) {
         return false;
     }
 
-    let currentExp, existingLicType;
+    let uid, isNewUser = false, currentExp, existingLicType;
     try {
+        uid = await buscarUid(email);
+        if (!uid) {
+            const newUser = await auth.createUser({
+                email,
+                password:      crypto.randomBytes(14).toString('base64url'),
+                emailVerified: false,
+                displayName:   email.split('@')[0],
+            });
+            uid = newUser.uid;
+            isNewUser = true;
+            console.log(`[culqi-webhook] Usuario creado: ${email} | uid: ${uid}`);
+        }
+
         const now = new Date();
+        // Pagos contados antes de existir culqi_cargos: se anotan y no suman.
+        if ((await db.ref(`users_v2/${uid}/payments/${info.chargeId}`).once('value')).val()) {
+            await cargoRef.set({ estado: 'aplicado', uid, fecha: now.toISOString() });
+            return false;
+        }
         currentExp      = (await db.ref(`users_v2/${uid}/expirationDate`).once('value')).val();
         existingLicType = (await db.ref(`users_v2/${uid}/licenseType`).once('value')).val();
 
@@ -302,7 +325,7 @@ async function activateLicense(email, info) {
         const newExpDate = sumarMeses(baseDate, info.months).toISOString();
 
         // Todo en UNA escritura: o queda la licencia con su pago, o no queda nada.
-        await db.ref(`users_v2/${uid}`).update({
+        const licencia = {
             userId:         uid,
             email,
             isActive:       true,
@@ -347,10 +370,14 @@ async function activateLicense(email, info) {
                     comprobante:    info.comprobante ?? null,
                 },
             }),
+        };
+        await db.ref().update({
+            ...Object.fromEntries(Object.entries(licencia).map(([k, v]) => [`users_v2/${uid}/${k}`, v])),
+            [`culqi_cargos/${info.chargeId}`]: { estado: 'aplicado', uid, fecha: now.toISOString() },
         });
         console.log(`✅ Licencia activada: ${email} | ${info.licenseType} | vence: ${newExpDate}`);
     } catch (err) {
-        await pagoRef.remove().catch(() => {}); // suelta la reserva para el reintento
+        await cargoRef.remove().catch(() => {}); // suelta la reserva para el reintento
         throw err;
     }
 

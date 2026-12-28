@@ -21,13 +21,13 @@ function escribir(r, v) {
     let o = DB; for (const k of p) o = o[k] ??= {};
     if (v === null) delete o[fin]; else o[fin] = structuredClone(v);
 }
-const fakeDb = { ref: (r) => ({
+const fakeDb = { ref: (r = '') => ({
     once:   async () => ({ val: () => structuredClone(leer(r)) }),
     set:    async (v) => escribir(r, v),
     remove: async () => escribir(r, null),
     update: async (c) => {
         if (fallaEscritura) throw new Error('Firebase caído');
-        for (const [k, v] of Object.entries(c)) escribir(`${r}/${k}`, v);
+        for (const [k, v] of Object.entries(c)) escribir(r ? `${r}/${k}` : k, v);
     },
     transaction: async (f) => {
         const v = f(structuredClone(leer(r)));
@@ -207,6 +207,34 @@ test('devolución total: deshace ese pago y conserva lo anterior', async () => {
     assert.equal(DB.users_v2.ana.expirationDate, previo);
     await avisar({ type: 'charge.creation.succeeded', data: { id: 'chr_live_1' } });
     assert.equal(DB.users_v2.ana.expirationDate, previo);
+});
+
+test('cambiar el correo o borrar la cuenta no permite reutilizar un cargo', async () => {
+    api['charges/chr_live_1'] = compra('chr_live_1');
+    const a = { type: 'charge.creation.succeeded', data: { id: 'chr_live_1' } };
+    await avisar(a);
+    DB.users_v2.otra = DB.users_v2.ana; delete DB.users_v2.ana; // correo cambiado
+    await avisar(a);
+    assert.equal(DB.users_v2.ana, undefined);
+    unMes(dias('otra'));
+});
+
+test('pago único antiguo: no activa', async () => {
+    api['charges/chr_live_1'] = compra('chr_live_1', { creation_date: Date.now() - 90 * DIA });
+    await avisar({ type: 'charge.creation.succeeded', data: { id: 'chr_live_1' } });
+    assert.deepEqual(DB.users_v2, {});
+});
+
+test('devolver un pago que no es el último resta solo su tiempo', async () => {
+    for (const n of [1, 2]) {
+        api[`charges/chr_live_${n}`] = compra(`chr_live_${n}`);
+        await avisar({ type: 'charge.creation.succeeded', data: { id: `chr_live_${n}` } });
+    }
+    api['refunds/ref_live_1'] = { id: 'ref_live_1', charge_id: 'chr_live_1' };
+    api['charges/chr_live_1'].amount_refunded = 6000;
+    const refund = { type: 'refund.creation.succeeded', data: { id: 'ref_live_1' } };
+    await Promise.all([avisar(refund), avisar(refund)]);
+    unMes(dias('ana'));
 });
 
 test('fallo temporal de Culqi o Firebase: 500 y el reintento sí activa', async () => {
