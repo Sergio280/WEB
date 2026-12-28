@@ -33,7 +33,7 @@ export const translations = {
       free: 'Prueba BIMS 14 días gratis',
       desc: ', sin tarjeta',
       cta: 'Empezar →',
-      version: 'Nuevo: versión 1.2.9',
+      version: 'Nuevo: versión 1.3.2',
       versionDetail: 'importa IFC con uniones de Tekla y Advance Steel',
     },
 
@@ -840,7 +840,7 @@ export const translations = {
       free: 'Try BIMS free for 14 days',
       desc: ', no card required',
       cta: 'Start →',
-      version: 'New: version 1.2.9',
+      version: 'New: version 1.3.2',
       versionDetail: 'imports IFC with Tekla and Advance Steel connections',
     },
 
