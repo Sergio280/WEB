@@ -129,7 +129,10 @@ async function provisionLicense(email, info) {
         const subSnap = await db.ref(`users_v2/${uid}/subscription`).once('value');
         const subData = subSnap.val();
         if (subData?.subscriptionId === String(info.subscriptionId)) {
-            if (esEventoViejo(subData, info.eventAt)) {
+            // LS fecha con precisión de segundos: ante un empate manda el fallo.
+            const empateConFallo = subData.status === 'past_due' && !!info.eventAt
+                && Date.parse(info.eventAt) === Date.parse(subData.lastEventAt);
+            if (esEventoViejo(subData, info.eventAt) || empateConFallo) {
                 console.log(`[provision] sub ${info.subscriptionId}: evento atrasado — ignorado`);
                 return;
             }

@@ -1,23 +1,33 @@
 // ── culqi-webhook.js ──────────────────────────────────────────────────────────
-// Recibe y procesa eventos webhook de Culqi.
-// Activa/renueva licencias en Firebase según el evento.
+// Recibe los avisos de Culqi y activa/renueva licencias en Firebase.
 //
-// VERIFICACIÓN: Culqi v2 NO firma webhooks con header de hash. La autenticidad
-// se valida consultando la API de Culqi con el chargeId/subscriptionId del
-// payload usando CULQI_SECRET_KEY (que sólo tu backend conoce). Si Culqi
-// confirma que el cargo existe y está exitoso, el webhook es legítimo.
+// REGLA DE ORO: Culqi no firma los avisos, así que el cuerpo NO es de fiar. Solo
+// se usan sus identificadores; correo, plan, meses e importe se leen de la API de
+// Culqi (ver _lib/culqi-api.js). Antes se comprobaba que el cargo existiera pero
+// se creía el resto del aviso: con un cargo propio de un mes se podía pedir una
+// licencia de años para cualquier correo.
+//
+// SIN COBRO NO HAY LICENCIA: cada mes de suscripción exige un cargo aprobado, y
+// cada cargo cuenta UNA sola vez (se registra en users_v2/{uid}/payments/{cargo}).
+//
+// Eventos a marcar en CulqiPanel → Eventos → Webhooks:
+//   charge.creation.succeeded, charge.capture.succeeded,
+//   subscription.creation.succeeded, subscription.charge.succeeded,
+//   subscription.charge.failed, subscription.cancel.succeeded,
+//   refund.creation.succeeded, refund.update.succeeded
 // ─────────────────────────────────────────────────────────────────────────────
 
 const crypto = require('crypto');
 const admin  = require('firebase-admin');
 
-// Desglose base imponible / IGV para el comprobante electrónico. Ver la fuente
-// única de precios del backend en _lib/pricing.js.
-const { desglosarIgv } = require('./_lib/pricing');
+// Precios, meses y equipos de cada plan, y desglose de IGV: fuente única.
+const { desglosarIgv, itemCobrable, PLAN_MAX_DEVICES } = require('./_lib/pricing');
 
 // Suma de meses que no desborda al mes siguiente cuando el día no existe en el
 // destino (31 de enero + 1 mes → 28 de febrero, no 3 de marzo).
 const { sumarMeses } = require('./_lib/fechas');
+
+const culqi = require('./_lib/culqi-api');
 
 // ── Firebase Admin (singleton) ────────────────────────────────────────────────
 if (!admin.apps.length) {
@@ -35,242 +45,222 @@ if (!admin.apps.length) {
 const db   = admin.database();
 const auth = admin.auth();
 
-const PLAN_MAX_DEVICES = { individual: 1, profesional: 3 };
+const DIA_MS = 86400 * 1000;
 
-const DURATION_MONTHS = {
-    '1m': 1, '3m': 3, '6m': 6, '12m': 12,
-};
+// Un cargo de suscripción más antiguo que esto no activa nada: ya se consumió.
+const ANTIGUEDAD_MAX_MS = 40 * DIA_MS;
+
+// Un cargo reservado y sin terminar pasado este tiempo se puede retomar (la
+// función se cortó a medias). La licencia y el pago se escriben juntos, así que
+// retomarlo nunca lo cuenta dos veces.
+const RESERVA_MS = 2 * 60 * 1000;
+
+const OK = { statusCode: 200, body: '' };
 
 // ── Handler principal ─────────────────────────────────────────────────────────
 exports.handler = async function (event) {
-    if (event.httpMethod !== 'POST') return { statusCode: 200, body: '' };
+    if (event.httpMethod !== 'POST') return OK;
 
     let body;
-    try { body = JSON.parse(event.body || '{}'); } catch { body = {}; }
+    try { body = JSON.parse(event.body || '{}'); } catch { return OK; }
 
-    // Culqi v2 puede enviar el objeto directamente (sin wrapper type/data)
-    // o con wrapper { type, data }
-    const type   = body.type || '';
-    let   object = body.data || {};
-    if (typeof object === 'string') {
-        try { object = JSON.parse(object); } catch { object = {}; }
-    }
-
-    // Si no hay wrapper, el body ES el objeto (charge o subscription)
-    const isDirectObject = !type && body.object;
-    const objectType     = isDirectObject ? body.object : null;
-    if (isDirectObject) object = body;
-
-    console.log(`[culqi-webhook] Evento: "${type}" | object: "${objectType}" | id: ${object.id} | email: ${object.email}`);
-
-    // ── Verificar autenticidad consultando la API de Culqi ────────────────────
-    // En lugar de validar un hash en headers (Culqi v2 no envía firma), validamos
-    // que el id existe en la API de Culqi usando CULQI_SECRET_KEY. Si la API
-    // confirma el objeto y su estado es válido, el webhook es legítimo.
-    if (!object.id) {
-        console.warn('[culqi-webhook] Webhook sin id en el body — descartado');
-        return { statusCode: 200, body: '' };
-    }
+    const tipo = String(body?.type || '');
+    const ids  = culqi.idsDelAviso(body);
+    console.log(`[culqi-webhook] Evento: "${tipo}" | ${JSON.stringify(ids)}`);
 
     if (!process.env.CULQI_SECRET_KEY) {
-        console.error('[culqi-webhook] CULQI_SECRET_KEY no configurado — no se puede verificar webhook');
-        return { statusCode: 200, body: '' };
+        console.error('[culqi-webhook] CULQI_SECRET_KEY no configurado — no se puede comprobar el aviso');
+        return { statusCode: 500, body: '' };
     }
-
-    const isCharge = type === 'charge.creation.succeeded'
-                  || type === 'charge.capture.succeeded'
-                  || objectType === 'charge'
-                  || (object.id && object.id.startsWith('chr_'));
-
-    const isSubEvent = type.startsWith('subscription.')
-                    || objectType === 'subscription'
-                    || (object.id && object.id.startsWith('sxn_'));
-
-    let verified = false;
-    if (isCharge)         verified = await verifyChargeWithCulqi(object.id);
-    else if (isSubEvent)  verified = await verifySubscriptionWithCulqi(object.id);
-    else                  console.warn(`[culqi-webhook] Tipo desconocido para verificar: id=${object.id}`);
-
-    if (!verified) {
-        console.warn(`[culqi-webhook] Verificación de Culqi API falló para id=${object.id} — descartado`);
-        return { statusCode: 200, body: '' };
-    }
-    console.log(`[culqi-webhook] ✓ Verificado contra API Culqi: ${object.id}`);
 
     try {
-        // Suscripciones activas/renovadas
-        const isSub = type === 'subscription.creation.succeeded'
-                   || type === 'subscription.update.succeeded'
-                   || (objectType === 'subscription' && object.status !== 'canceled');
-
-        // Cancelación
-        const isCancel = type === 'subscription.cancel.succeeded'
-                      || (objectType === 'subscription' && object.status === 'canceled');
-
-        if (isCharge)       await handleCharge(object);
-        else if (isCancel)  await handleCancellation(object);
-        else if (isSub)     await handleSubscription(object);
-        else                console.log(`[culqi-webhook] Evento no manejado: type="${type}" object="${objectType}"`);
-
+        if (ids.devoluciones.length)       for (const id of ids.devoluciones) await procesarDevolucion(id);
+        else if (ids.suscripciones.length) await procesarSuscripcion(ids.suscripciones[0], ids.cargos, tipo, body);
+        else if (ids.cargos.length)        await procesarCargo(ids.cargos[0]);
+        else console.warn(`[culqi-webhook] Aviso sin identificadores: type="${tipo}"`);
     } catch (err) {
-        console.error('[culqi-webhook] Error procesando evento:', err?.message || err);
+        // 500 y no 200: el pago puede ser real y no ha quedado registrado.
+        // Repetir el aviso es inofensivo, cada cargo cuenta una sola vez.
+        console.error('[culqi-webhook] Error procesando el aviso:', err?.message || err);
+        return { statusCode: 500, body: '' };
     }
-
-    return { statusCode: 200, body: '' };
+    return OK;
 };
 
-// ── Verificación contra API de Culqi ──────────────────────────────────────────
-// Si Culqi confirma el cargo con outcome venta_exitosa, el webhook es legítimo.
-async function verifyChargeWithCulqi(chargeId) {
-    if (!chargeId) return false;
-    try {
-        const response = await fetch(`https://api.culqi.com/v2/charges/${chargeId}`, {
-            headers: { 'Authorization': `Bearer ${process.env.CULQI_SECRET_KEY}` },
-        });
-        if (!response.ok) {
-            console.warn(`[culqi-webhook] Culqi API charge ${chargeId}: HTTP ${response.status}`);
-            return false;
-        }
-        const data = await response.json();
-        const outcomeType = data?.outcome?.type;
-        if (outcomeType !== 'venta_exitosa') {
-            console.warn(`[culqi-webhook] Charge ${chargeId} outcome no exitoso: ${outcomeType}`);
-            return false;
-        }
-        return true;
-    } catch (err) {
-        console.error('[culqi-webhook] verifyCharge exception:', err?.message || err);
-        return false;
-    }
+function leerComprobante(meta) {
+    // Un JSON corrupto NO impide activar: el cobro ya ocurrió y el comprobante
+    // se completa después a mano.
+    if (!meta?.comprobante) return null;
+    try { return JSON.parse(meta.comprobante); }
+    catch (e) { console.warn('[culqi-webhook] comprobante ilegible en metadata:', e?.message || e); return null; }
 }
 
-// Si Culqi confirma la suscripción, el webhook es legítimo. Aceptamos cualquier
-// estado (active/canceled) porque el handler decide qué hacer según el tipo.
-async function verifySubscriptionWithCulqi(subId) {
-    if (!subId) return false;
-    try {
-        const response = await fetch(`https://api.culqi.com/v2/subscriptions/${subId}`, {
-            headers: { 'Authorization': `Bearer ${process.env.CULQI_SECRET_KEY}` },
-        });
-        if (!response.ok) {
-            console.warn(`[culqi-webhook] Culqi API subscription ${subId}: HTTP ${response.status}`);
-            return false;
-        }
-        return true;
-    } catch (err) {
-        console.error('[culqi-webhook] verifySubscription exception:', err?.message || err);
-        return false;
-    }
+// Desglose base/IGV: se prefiere el congelado el día del cobro; si falta, se
+// recalcula desde el total, que YA incluye IGV.
+function leerDesglose(meta, centimos) {
+    const respaldo = desglosarIgv((centimos || 0) / 100);
+    return {
+        baseImponible: meta?.baseImponible != null ? Number(meta.baseImponible) : respaldo.base,
+        igv:           meta?.igv           != null ? Number(meta.igv)           : respaldo.igv,
+    };
 }
 
 // ── Cobro único ───────────────────────────────────────────────────────────────
-async function handleCharge(charge) {
-    const email    = charge.email;
-    const meta     = charge.metadata || {};
-    const plan     = meta.plan     || 'individual';
-    const duration = meta.duration || '1m';
-    const months   = parseInt(meta.months || DURATION_MONTHS[duration] || 1);
-    const maxDev   = parseInt(meta.maxDevices || PLAN_MAX_DEVICES[plan] || 1);
+async function procesarCargo(chargeId) {
+    const cargo = await culqi.obtenerCargo(chargeId);
+    if (!cargo) { console.warn(`[culqi-webhook] ${chargeId} no existe en Culqi — descartado`); return; }
+    if (!culqi.cargoPagado(cargo)) {
+        console.warn(`[culqi-webhook] ${chargeId} sin cobrar o devuelto (${cargo.outcome?.type}) — descartado`);
+        return;
+    }
 
-    if (!email) { console.warn('[culqi-webhook] Charge sin email'); return; }
-
-    // Desglose base imponible / IGV para el comprobante electrónico. Viene en la
-    // metadata que escribió culqi-charge.js al crear el cobro; si por alguna
-    // razón faltara (cobros anteriores al 2026-07-30, o creados fuera de ese
-    // flujo), se recalcula desde el total, que YA incluye IGV.
-    const totalSoles = (charge.amount || 0) / 100;
-    const respaldo   = desglosarIgv(totalSoles);
-    const base = meta.baseImponible != null ? Number(meta.baseImponible) : respaldo.base;
-    const igv  = meta.igv          != null ? Number(meta.igv)          : respaldo.igv;
-
-    // Datos fiscales del comprador (RUC/DNI + razón social). Viajan
-    // serializados en la metadata porque Culqi solo admite strings. Si vinieran
-    // corruptos NO se aborta: el cobro ya ocurrió y la licencia debe activarse
-    // igual; el comprobante se completa después a mano.
-    let comprobante = null;
-    if (meta.comprobante) {
-        try { comprobante = JSON.parse(meta.comprobante); }
-        catch (e) { console.warn('[culqi-webhook] comprobante ilegible en metadata:', e?.message || e); }
+    // La metadata la escribió culqi-charge.js con la llave secreta. Meses y
+    // equipos salen de la tabla de precios, no de lo que diga la metadata.
+    const meta  = cargo.metadata || {};
+    const item  = itemCobrable(meta.plan, meta.duration);
+    const email = meta.email || cargo.email;
+    if (!item || !email) {
+        // Renovación de suscripción (la cubre su propio evento) o un cobro hecho
+        // fuera de la web, por ejemplo un CulqiLink: ese se activa a mano.
+        console.error(`[culqi-webhook] ${chargeId} pagado pero sin plan de la web — no se activa licencia`);
+        return;
     }
 
     await activateLicense(email, {
-        licenseType: months >= 12 ? 'Annual' : 'Monthly',
-        months,
-        maxDevices:  maxDev,
-        chargeId:    charge.id,
-        plan, duration,
-        amount:      charge.amount,
-        baseImponible: base,
-        igv,
-        comprobante,
+        licenseType: item.months >= 12 ? 'Annual' : 'Monthly',
+        months:      item.months,
+        maxDevices:  item.maxDevices,
+        chargeId,
+        plan:        meta.plan,
+        duration:    meta.duration,
+        amount:      cargo.amount,
+        currency:    cargo.currency_code || 'PEN',
+        ...leerDesglose(meta, cargo.amount),
+        comprobante: leerComprobante(meta),
         paymentType: 'onetime',
     });
 }
 
-// ── Suscripción activa/renovada ───────────────────────────────────────────────
-async function handleSubscription(sub) {
-    const email  = sub.metadata?.email || sub.email;
-    const plan   = sub.metadata?.plan  || 'individual';
-    const maxDev = parseInt(sub.metadata?.maxDevices || PLAN_MAX_DEVICES[plan] || 1);
-
-    if (!email) { console.warn('[culqi-webhook] Subscription sin email'); return; }
-
-    // Desglose de IGV: se prefiere el que escribió culqi-subscription.js en la
-    // metadata al crear la suscripción, porque queda congelado con la tasa
-    // vigente ese día. Si no está (suscripciones anteriores al 2026-07-30), se
-    // recalcula desde el monto cobrado, que YA incluye IGV.
-    const meta       = sub.metadata || {};
-    const montoSoles = (sub.plan?.amount || 0) / 100;
-    const respaldo   = desglosarIgv(montoSoles);
-    const base = meta.baseImponible != null ? Number(meta.baseImponible) : respaldo.base;
-    const igv  = meta.igv          != null ? Number(meta.igv)          : respaldo.igv;
-
-    // Datos fiscales del comprador, para emitir el comprobante de cada
-    // renovación. Un JSON corrupto no debe impedir renovar la licencia.
-    let comprobante = null;
-    if (meta.comprobante) {
-        try { comprobante = JSON.parse(meta.comprobante); }
-        catch (e) { console.warn('[culqi-webhook] comprobante ilegible en suscripción:', e?.message || e); }
-    }
-
-    await activateLicense(email, {
-        licenseType:    'Monthly',
-        months:         1,
-        maxDevices:     maxDev,
-        subscriptionId: sub.id,
-        plan,
-        amount:         sub.plan?.amount || 0,
-        baseImponible:  base,
-        igv,
-        comprobante,
-        paymentType:    'subscription',
-    });
+// ── Suscripción: alta, renovación, cobro fallido y cancelación ────────────────
+function planDeSuscripcion(sub) {
+    const id = sub.plan?.plan_id || sub.plan?.id || sub.plan_id;
+    if (id && id === process.env.CULQI_PLAN_PROFESIONAL) return 'profesional';
+    if (id && id === process.env.CULQI_PLAN_INDIVIDUAL)  return 'individual';
+    return PLAN_MAX_DEVICES[sub.metadata?.plan] ? sub.metadata.plan : 'individual';
 }
 
-// ── Suscripción cancelada ─────────────────────────────────────────────────────
-async function handleCancellation(sub) {
-    const email = sub.metadata?.email || sub.email;
-    if (!email) return;
+async function procesarSuscripcion(subId, cargosDelAviso, tipo, body) {
+    const sub = await culqi.obtenerSuscripcion(subId);
+    if (!sub) {
+        // Culqi puede dejar de devolver una suscripción cancelada. El correo del
+        // aviso solo sirve para poner la etiqueta, y si el id coincide.
+        if (tipo === 'subscription.cancel.succeeded') {
+            let d = body.data;
+            if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = null; } }
+            await marcarSuscripcion(d?.metadata?.email || d?.customer?.email || d?.email, subId, 'canceled');
+        } else console.warn(`[culqi-webhook] ${subId} no existe en Culqi — descartado`);
+        return;
+    }
 
-    try {
-        const uid = (await auth.getUserByEmail(email)).uid;
-        await db.ref(`users_v2/${uid}/subscription/status`).set('canceled');
-        await db.ref(`users_v2/${uid}/isActive`).set(false);
-        console.log(`[culqi-webhook] Suscripción cancelada: ${email}`);
-    } catch (err) {
-        console.warn('[culqi-webhook] No se pudo cancelar:', err?.message);
+    const meta  = sub.metadata || {};
+    const email = meta.email || sub.customer?.email;
+    if (!email) { console.error(`[culqi-webhook] ${subId} sin correo — no se puede activar`); return; }
+
+    const plan    = planDeSuscripcion(sub);
+    const propios = culqi.cargosDeSuscripcion(sub);
+    let activados = 0;
+
+    for (const chargeId of new Set([...propios, ...cargosDelAviso])) {
+        const cargo = await culqi.obtenerCargo(chargeId);
+        if (!cargo || !culqi.cargoPagado(cargo)) continue;
+        if (cargo.metadata?.duration) continue; // pago único: va por su evento
+        const fecha = culqi.aMilisegundos(cargo.creation_date);
+        if (fecha && Date.now() - fecha > ANTIGUEDAD_MAX_MS) continue;
+        // Un cargo que solo aparece en el aviso tiene que cuadrar con la suscripción.
+        if (!propios.includes(chargeId)) {
+            const mismoCorreo = String(cargo.email || '').toLowerCase() === String(sub.customer?.email || email).toLowerCase();
+            if (!mismoCorreo || Number(cargo.amount) !== Number(sub.plan?.amount)) {
+                console.warn(`[culqi-webhook] ${chargeId} no corresponde a ${subId} — ignorado`);
+                continue;
+            }
+        }
+        const nuevo = await activateLicense(email, {
+            licenseType:    'Monthly',
+            months:         1,
+            maxDevices:     PLAN_MAX_DEVICES[plan] || 1,
+            chargeId,
+            subscriptionId: subId,
+            plan,
+            amount:         cargo.amount,
+            currency:       cargo.currency_code || 'PEN',
+            ...leerDesglose(meta, cargo.amount),
+            comprobante:    leerComprobante(meta),
+            paymentType:    'subscription',
+        });
+        if (nuevo) activados++;
+    }
+
+    if (culqi.SUB_CANCELADA.includes(sub.status))    await marcarSuscripcion(email, subId, 'canceled');
+    else if (culqi.SUB_VENCIDA.includes(sub.status)) await marcarSuscripcion(email, subId, 'expired');
+    else if (!activados && tipo === 'subscription.charge.failed') await marcarSuscripcion(email, subId, 'past_due');
+    else if (!activados) console.log(`[culqi-webhook] ${subId}: ningún cobro nuevo, licencia sin cambios`);
+}
+
+// Solo cambia la etiqueta. El acceso termina en el vencimiento ya pagado, como
+// prometen los términos («permanecerá activa hasta el final del período pagado»).
+async function marcarSuscripcion(email, subId, status) {
+    const uid = await buscarUid(email);
+    if (!uid) return;
+    const ref = db.ref(`users_v2/${uid}/subscription`);
+    const guardada = (await ref.once('value')).val();
+    if (guardada?.subscriptionId !== subId || guardada.status === status) return;
+    await ref.update({ status });
+    console.log(`[culqi-webhook] Suscripción ${status}: ${email}`);
+}
+
+// ── Devolución total ──────────────────────────────────────────────────────────
+async function procesarDevolucion(refundId) {
+    const devolucion = await culqi.obtenerDevolucion(refundId);
+    const chargeId   = devolucion?.charge_id;
+    const cargo      = chargeId && await culqi.obtenerCargo(chargeId);
+    if (!cargo) { console.warn(`[culqi-webhook] ${refundId} no existe en Culqi — descartado`); return; }
+    if (!culqi.devueltoPorCompleto(cargo)) { console.log(`[culqi-webhook] ${refundId}: devolución parcial — sin cambios`); return; }
+
+    const uid = await buscarUid(cargo.metadata?.email || cargo.email);
+    if (!uid) return;
+    const ref  = db.ref(`users_v2/${uid}`);
+    const lic  = (await ref.once('value')).val();
+    const pago = lic?.payments?.[chargeId];
+    if (!pago || pago.refundedAt) return;
+
+    const ahora   = new Date().toISOString();
+    const cambios = { [`payments/${chargeId}/refundedAt`]: ahora, updatedAt: ahora };
+    if (pago.licenseUntil && pago.licenseUntil === lic.expirationDate) {
+        // Vuelve a donde estaba antes de este pago (conserva lo pagado antes).
+        cambios.expirationDate = pago.licenseFrom;
+        if (pago.subscriptionId && pago.subscriptionId === lic.subscription?.subscriptionId)
+            cambios['subscription/status'] = 'refunded';
+    } else {
+        console.error(`[culqi-webhook] Devolución de ${chargeId}: la fecha cambió después de ese pago, revisar en el panel`);
+    }
+    await ref.update(cambios);
+    console.log(`[culqi-webhook] Devolución aplicada: ${chargeId}`);
+}
+
+async function buscarUid(email) {
+    if (!email) return null;
+    try { return (await auth.getUserByEmail(email)).uid; }
+    catch (err) {
+        if (err?.code === 'auth/user-not-found') return null;
+        throw err; // fallo temporal → 500
     }
 }
 
 // ── Activar / extender licencia en Firebase ───────────────────────────────────
+// Devuelve true si este cargo sumó tiempo y false si ya estaba contado.
 async function activateLicense(email, info) {
-    let uid, isNewUser = false;
-
-    try {
-        uid = (await auth.getUserByEmail(email)).uid;
-        console.log(`[culqi-webhook] Usuario existente: ${email} | uid: ${uid}`);
-    } catch (authErr) {
-        console.log(`[culqi-webhook] Usuario no encontrado (${authErr.code}), creando: ${email}`);
+    let uid = await buscarUid(email), isNewUser = false;
+    if (!uid) {
         const newUser = await auth.createUser({
             email,
             password:      crypto.randomBytes(14).toString('base64url'),
@@ -282,128 +272,88 @@ async function activateLicense(email, info) {
         console.log(`[culqi-webhook] Usuario creado: ${email} | uid: ${uid}`);
     }
 
-    if (!uid) {
-        console.error(`[culqi-webhook] uid vacío para ${email} — abortando`);
-        return;
+    // Reserva atómica del cargo: Culqi manda varios avisos del mismo cobro
+    // (cargo y suscripción) y pueden llegar a la vez.
+    const pagoRef = db.ref(`users_v2/${uid}/payments/${info.chargeId}`);
+    const reserva = await pagoRef.transaction((actual) => {
+        if (actual && !(actual.estado === 'procesando' && Date.now() - actual.reservadoAt > RESERVA_MS)) return undefined;
+        return { estado: 'procesando', reservadoAt: Date.now() };
+    });
+    if (!reserva.committed) {
+        console.log(`[culqi-webhook] Cobro ${info.chargeId} ya contado — ignorado`);
+        return false;
     }
 
-    const now = new Date();
+    let currentExp, existingLicType;
+    try {
+        const now = new Date();
+        currentExp      = (await db.ref(`users_v2/${uid}/expirationDate`).once('value')).val();
+        existingLicType = (await db.ref(`users_v2/${uid}/licenseType`).once('value')).val();
 
-    // ── Fix: Deduplicación de webhooks ────────────────────────────────────────
-    // Cobro único: chargeId es globalmente único en Culqi — si ya existe en
-    // payments, el webhook es un reintento y se ignora para evitar extender
-    // la licencia múltiples veces.
-    if (info.chargeId) {
-        const dup = await db.ref(`users_v2/${uid}/payments/${info.chargeId}`).once('value');
-        if (dup.val()) {
-            console.log(`[culqi-webhook] Cobro ${info.chargeId} ya procesado — ignorado (duplicado)`);
-            return;
-        }
-    }
+        // Una licencia PAGADA y vigente se extiende desde su vencimiento; una
+        // prueba gratuita no suma días: el pago cuenta desde hoy.
+        let baseDate = now;
+        if (currentExp && existingLicType !== 'Trial' && new Date(currentExp) > now) baseDate = new Date(currentExp);
+        // Recorta el día al final del mes en vez de desbordarlo. Ver _lib/fechas.js.
+        const newExpDate = sumarMeses(baseDate, info.months).toISOString();
 
-    // Suscripción: si el mismo subscriptionId fue procesado hace < 5 minutos,
-    // es un reintento de Culqi — ignorar.
-    if (info.subscriptionId) {
-        const subSnap = await db.ref(`users_v2/${uid}/subscription`).once('value');
-        const subData = subSnap.val();
-        if (subData?.subscriptionId === info.subscriptionId && subData?.lastWebhookAt) {
-            const diffMs = now - new Date(subData.lastWebhookAt);
-            if (diffMs < 5 * 60 * 1000) {
-                console.log(`[culqi-webhook] Subscription ${info.subscriptionId} ya procesada hace ${Math.round(diffMs / 1000)}s — ignorado (duplicado)`);
-                return;
-            }
-        }
-    }
-
-    // ── Fix: Calcular expiración sin acumular días de Trial gratuito ──────────
-    // Si el usuario tiene un Trial de BIMS en Firebase, la suscripción paga
-    // arranca desde HOY (no desde el vencimiento del trial), evitando que
-    // el usuario acumule ~60 días gratis (30 trial + 30 primer mes Culqi).
-    // Las renovaciones de licencias pagas sí extienden desde la fecha actual.
-    const expSnap     = await db.ref(`users_v2/${uid}/expirationDate`).once('value');
-    const currentExp  = expSnap.val();
-    const licTypeSnap = await db.ref(`users_v2/${uid}/licenseType`).once('value');
-    const existingLicType = licTypeSnap.val();
-
-    let baseDate = new Date();
-
-    // Extender desde vencimiento actual SOLO si la licencia existente es paga
-    if (currentExp && existingLicType !== 'Trial') {
-        const existing = new Date(currentExp);
-        if (existing > now) baseDate = existing;
-    }
-
-    // Suma de meses que RECORTA el día al final del mes en vez de desbordarlo.
-    // Con setMonth a secas, comprar un 31 de enero daba «31 de febrero» y el
-    // motor lo movía al 3 de marzo: dos o tres días regalados en cada compra
-    // hecha a fin de mes. Ver _lib/fechas.js.
-    const nuevaFecha = sumarMeses(baseDate, info.months);
-    const newExpDate = nuevaFecha.toISOString();
-
-    console.log(`[culqi-webhook] Escribiendo licencia en: users_v2/${uid}`);
-    console.log(`[culqi-webhook] Tipo previo: ${existingLicType || 'ninguno'} | Base: ${baseDate.toISOString()} | Nuevo venc.: ${newExpDate}`);
-
-    const updates = {
-        userId:         uid,
-        email:          email,
-        isActive:       true,
-        licenseType:    info.licenseType,
-        expirationDate: newExpDate,
-        maxDevices:     info.maxDevices,
-        maxActivations: info.maxDevices,
-        updatedAt:      now.toISOString(),
-        ...(isNewUser && { createdAt: now.toISOString(), validationCount: 0, activations: {} }),
-    };
-
-    await db.ref(`users_v2/${uid}`).update(updates);
-
-    if (info.chargeId) {
-        await db.ref(`users_v2/${uid}/payments/${info.chargeId}`).set({
-            plan: info.plan, duration: info.duration || null,
-            amount: info.amount || 0, currency: 'PEN',
-            // Desglose tributario del cobro, en SOLES (`amount` va en céntimos).
-            // Se guarda para poder emitir el comprobante electrónico: SUNAT
-            // exige base imponible e IGV separados, y `base + igv` debe cuadrar
-            // exacto con el total cobrado.
-            baseImponible: info.baseImponible ?? null,
-            igv:           info.igv ?? null,
-            igvIncluido:   true, // el precio de lista ya lleva el IGV dentro
-            // A quién se le emite el comprobante: { tipo, docTipo, docNumero,
-            // razonSocial }. Null si el comprador no dejó datos (boleta simple
-            // por debajo del umbral en que SUNAT exige identificarlo).
-            comprobante:   info.comprobante ?? null,
-            // Marca de si el comprobante ya se emitió en SUNAT. Se pone a mano
-            // (o desde el panel) al emitirlo, para saber qué pagos quedan
-            // pendientes de facturar sin tener que cruzarlo contra SUNAT.
-            comprobanteEmitido: false,
-            date: now.toISOString(), type: 'onetime',
+        // Todo en UNA escritura: o queda la licencia con su pago, o no queda nada.
+        await db.ref(`users_v2/${uid}`).update({
+            userId:         uid,
+            email,
+            isActive:       true,
+            licenseType:    info.licenseType,
+            expirationDate: newExpDate,
+            maxDevices:     info.maxDevices,
+            maxActivations: info.maxDevices,
+            updatedAt:      now.toISOString(),
+            ...(isNewUser && { createdAt: now.toISOString(), validationCount: 0 }),
+            [`payments/${info.chargeId}`]: {
+                gateway: 'culqi',
+                plan: info.plan, duration: info.duration || null,
+                amount: info.amount || 0, currency: info.currency,
+                // Desglose en SOLES (`amount` va en céntimos). SUNAT exige base e
+                // IGV separados, y `base + igv` debe cuadrar con el total.
+                baseImponible: info.baseImponible ?? null,
+                igv:           info.igv ?? null,
+                igvIncluido:   true, // el precio de lista ya lleva el IGV dentro
+                // A quién se le emite: { tipo, docTipo, docNumero, razonSocial }.
+                // Null si el comprador no dejó datos.
+                comprobante:   info.comprobante ?? null,
+                // Se marca a mano al emitirlo en SUNAT.
+                comprobanteEmitido: false,
+                date: now.toISOString(), type: info.paymentType,
+                subscriptionId: info.subscriptionId || null,
+                // Tramo que compró este pago: permite deshacerlo si se devuelve.
+                licenseFrom: baseDate.toISOString(),
+                licenseUntil: newExpDate,
+            },
+            ...(info.subscriptionId && {
+                subscription: {
+                    gateway:        'culqi',
+                    subscriptionId: info.subscriptionId,
+                    plan:           info.plan,
+                    status:         'active',
+                    lastRenewal:    now.toISOString(),
+                    lastWebhookAt:  now.toISOString(),
+                    nextBilling:    newExpDate,
+                    baseImponible:  info.baseImponible ?? null,
+                    igv:            info.igv ?? null,
+                    igvIncluido:    true,
+                    comprobante:    info.comprobante ?? null,
+                },
+            }),
         });
+        console.log(`✅ Licencia activada: ${email} | ${info.licenseType} | vence: ${newExpDate}`);
+    } catch (err) {
+        await pagoRef.remove().catch(() => {}); // suelta la reserva para el reintento
+        throw err;
     }
 
-    if (info.subscriptionId) {
-        await db.ref(`users_v2/${uid}/subscription`).set({
-            subscriptionId: info.subscriptionId,
-            plan:           info.plan,
-            status:         'active',
-            lastRenewal:    now.toISOString(),
-            lastWebhookAt:  now.toISOString(), // timestamp para deduplicación
-            nextBilling:    newExpDate,
-            // Desglose y datos fiscales, para emitir el comprobante de cada
-            // renovación sin tener que volver a pedírselos al cliente.
-            baseImponible:  info.baseImponible ?? null,
-            igv:            info.igv ?? null,
-            igvIncluido:    true,
-            comprobante:    info.comprobante ?? null,
-        });
-    }
-
-    // Enviar email si es usuario nuevo O si es su primer pago (sin historial previo)
-    const shouldSendEmail = isNewUser || !currentExp;
-    if (shouldSendEmail) await sendActivationEmail(email);
-
-    console.log(`✅ Licencia activada: ${email} | ${info.licenseType} | vence: ${newExpDate}`);
+    // Correo si es usuario nuevo o no tenía licencia previa
+    if (isNewUser || !currentExp) await sendActivationEmail(email);
+    return true;
 }
-
 // ── Email de activación ───────────────────────────────────────────────────────
 async function sendActivationEmail(email) {
     // FIREBASE_API_KEY es la misma clave pública usada en el frontend.

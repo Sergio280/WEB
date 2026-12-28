@@ -140,7 +140,7 @@ exports.handler = async function (event) {
         }
 
         // 3. Crear Suscripción
-        const subRes = await fetch('https://api.culqi.com/v2/recurrent/subscriptions', {
+        const subRes = await fetch('https://api.culqi.com/v2/recurrent/subscriptions/create', {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${process.env.CULQI_SECRET_KEY}`,
@@ -149,6 +149,7 @@ exports.handler = async function (event) {
             body: JSON.stringify({
                 card_id:  card.id,
                 plan_id:  planId,
+                tyc:      true, // obligatorio: términos aceptados al suscribirse
                 metadata: {
                     email,
                     plan,
@@ -164,7 +165,7 @@ exports.handler = async function (event) {
         });
 
         const sub = await subRes.json();
-        if (!subRes.ok || sub.object === 'error') {
+        if (!subRes.ok || sub.object === 'error' || !sub.id) {
             console.error('[culqi-sub] Error creando suscripción:', sub);
             return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: sub.user_message || 'Error al crear suscripción' }) };
         }
@@ -202,7 +203,9 @@ async function buscarCustomerPorEmail(email) {
         }
         const data = await res.json();
         const lista = Array.isArray(data?.data) ? data.data : [];
-        const found = lista.find(c => c.email === email) || lista[0];
+        // Solo coincidencia exacta: tomar «el primero» asociaría la tarjeta y la
+        // suscripción al cliente equivocado.
+        const found = lista.find(c => String(c.email).toLowerCase() === email.toLowerCase());
         return found?.id || null;
     } catch (err) {
         console.error('[culqi-sub] buscarCustomerPorEmail error:', err?.message || err);
