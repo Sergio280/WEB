@@ -647,6 +647,15 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                       ? c.subscribeBtn.replace('{price}', price)
                       : c.payBtn.replace('{price}', price)}
                 </button>
+                {isSub && (
+                  <p className="mt-3 text-center text-xs text-slate-500">
+                    {c.subTerms}{' '}
+                    <a href={c.subTermsUrl} target="_blank" rel="noopener" className="underline">
+                      {c.subTermsLink}
+                    </a>
+                    .
+                  </p>
+                )}
                 <p className="mt-3 text-center text-xs text-slate-500">{c.secureNote}</p>
               </>
             )}

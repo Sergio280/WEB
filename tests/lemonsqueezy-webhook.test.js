@@ -135,6 +135,13 @@ test('un «active» atrasado no deshace un «past_due» más nuevo', async () =>
     assert.ok(sinAcceso());
 });
 
+test('«active» y «past_due» en el mismo segundo: manda el fallo', async () => {
+    const t = en(0);
+    await sub('past_due', en(31), { updated_at: t });
+    await sub('active', en(31), { updated_at: t });
+    assert.ok(sinAcceso());
+});
+
 test('reintentos agotados: sigue sin acceso', async () => {
     await sub('past_due', en(31));
     const fecha = user.expirationDate;

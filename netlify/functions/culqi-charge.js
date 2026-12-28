@@ -101,7 +101,11 @@ exports.handler = async function (event) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Email inválido' }) };
 
-    const item = itemCobrable(plan, duration);
+    // El plan de prueba (S/5) da un mes de licencia REAL y este repositorio es
+    // público: solo se cobra si se habilita a propósito en Netlify.
+    const item = plan === 'test' && process.env.CULQI_ALLOW_TEST_PLAN !== 'true'
+        ? null
+        : itemCobrable(plan, duration);
     if (!item)
         return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: `Plan/duración inválido: plan="${plan}", duration="${duration}"` }) };
 
