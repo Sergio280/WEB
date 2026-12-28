@@ -125,7 +125,7 @@ export const translations = {
       filas: [
         { tema: 'Encofrado', sin: 'Lo dibujas elemento por elemento.', con: 'BIMS lo genera para la estructura que elijas, con los recortes entre elementos.' },
         { tema: 'Metrado', sin: 'Pasas áreas a un Excel que se desfasa con cada cambio del modelo.', con: 'Sale en tablas dentro de Revit, del propio modelo.' },
-        { tema: 'Acero', sin: 'Colocas barra por barra y revisas la norma a mano.', con: 'BIMS calcula y coloca la armadura con la E.060 (marco ACI 318).' },
+        { tema: 'Acero', sin: 'Colocas barra por barra y revisas la norma a mano.', con: 'BIMS modela la armadura de tu diseño y la detalla con la E.060 (marco ACI 318).' },
         { tema: 'Despiece', sin: 'Armas la planilla de corte a mano, en una hoja aparte.', con: 'Un Excel con los patrones de corte para el fierrero y la menor chatarra posible.' },
         { tema: 'Planos DWG', sin: 'Envías el DWG y las imágenes se pierden por el camino.', con: 'Las imágenes viajan dentro del DWG (OLE).' },
         { tema: 'IFC', sin: 'Vinculas el IFC y solo sirve para mirar.', con: 'Columnas, vigas, losas y muros nativos y editables (beta, planes Profesional y Empresa).' },
@@ -208,7 +208,7 @@ export const translations = {
         tarrajeo: { title: 'Tarrajeo de todos los ambientes', desc: 'Crea el revestimiento de muros y pisos por habitación, listo para metrar.' },
         rfa: { title: 'Importa DWG, escala sólidos y exporta a familia .RFA', desc: 'Convierte los sólidos de un DWG en objetos editables de Revit: escálalos y expórtalos como familia .RFA.' },
         rejillas: { title: 'Asigna rejillas a cientos de elementos', desc: 'Cada elemento recibe sus ejes más cercanos sin selección manual.' },
-        refuerzo: { title: 'Refuerzo de columnas y vigas en minutos', desc: 'Calcula y coloca el acero estructural automáticamente.' },
+        refuerzo: { title: 'Refuerzo de columnas y vigas en minutos', desc: 'Modela el acero de tu diseño con todo el detallado de la norma, sin dibujar barra por barra.' },
       },
     },
 
@@ -251,8 +251,8 @@ export const translations = {
         },
         acero: {
           badge: 'Nuevo en 1.2.1',
-          title: 'Acero de Refuerzo automático (E.060 · marco ACI 318)',
-          desc: 'Calcula y coloca la armadura de todo el esqueleto: columnas, vigas, muros, losas, cimentación, escaleras y losa aligerada. El detallado —longitud de desarrollo, traslapes clase B, confinamiento y ganchos a 135°— sale de la E.060, que adopta el marco de la ACI 318; f’c y fy son datos de entrada, así que el cálculo se ajusta a los materiales de cada proyecto.',
+          title: 'Acero de Refuerzo: modelado y detallado automático (E.060 · marco ACI 318)',
+          desc: 'Modela la armadura de todo el esqueleto —columnas, vigas, muros, losas, cimentación, escaleras y losa aligerada— con el detallado de la norma: longitud de desarrollo, traslapes clase B, confinamiento y ganchos a 135°. Tú indicas los diámetros y el número de barras de tu diseño, o partes de «Acero automático», que propone la cuantía mínima normativa para que la revises. BIMS no hace el diseño por cargas: modela y detalla el acero que defines y te ahorra dibujarlo barra por barra.',
           points: [
             'Vigas por eje continuo, sin empalmar en el apoyo (21.5.2.3)',
             'Longitud de desarrollo y traslapes clase B del marco ACI 318',
@@ -430,8 +430,8 @@ export const translations = {
         },
         acero: {
           tab: '🔩 Acero de Refuerzo',
-          title: 'Acero de Refuerzo — La armadura de todo el esqueleto, calculada con la E.060',
-          intro: 'BIMS no dibuja barras: aplica la norma. Calcula y coloca la armadura de columnas, vigas, muros, losas, cimientos, escaleras y losa aligerada, deduciendo longitudes de desarrollo, ganchos, traslapes y zonas de confinamiento de la E.060, artículo por artículo.',
+          title: 'Acero de Refuerzo — La armadura de todo el esqueleto, detallada con la E.060',
+          intro: 'BIMS no reemplaza tu diseño estructural: lo modela. Tú defines el armado —diámetros y número de barras— o partes de la cuantía mínima de la norma, y BIMS coloca la armadura de columnas, vigas, muros, losas, cimientos, escaleras y losa aligerada, deduciendo longitudes de desarrollo, ganchos, traslapes y zonas de confinamiento de la E.060, artículo por artículo.',
           steps: [
             { n: '01', t: 'Elige los elementos y su acero', d: 'Seleccionas columnas, vigas, muros, losas y cimientos, escaleras o losa aligerada, y defines diámetros, recubrimiento y separaciones. Los valores por defecto ya son los de obra: f’c 210 kg/cm² y acero grado 60.' },
             { n: '02', t: 'La viga se arma por eje continuo, no tramo a tramo', d: 'BIMS reconoce las vigas alineadas y consecutivas que en obra se arman como una sola: el fierro longitudinal atraviesa las columnas de lado a lado. Armar cada tramo por separado cortaría las barras justo en el apoyo, donde el momento negativo es máximo y donde la norma prohíbe empalmar.' },
@@ -925,7 +925,7 @@ export const translations = {
       filas: [
         { tema: 'Formwork', sin: 'You draw it element by element.', con: 'BIMS generates it for the structure you pick, with the cut-outs between elements.' },
         { tema: 'Takeoff', sin: 'You copy areas into a spreadsheet that drifts with every model change.', con: 'It comes out as schedules inside Revit, straight from the model.' },
-        { tema: 'Rebar', sin: 'You place bar by bar and check the code by hand.', con: 'BIMS calculates and places the rebar with E.060 (ACI 318 framework).' },
+        { tema: 'Rebar', sin: 'You place bar by bar and check the code by hand.', con: 'BIMS models the rebar of your design and details it with E.060 (ACI 318 framework).' },
         { tema: 'Bar cutting', sin: 'You build the cutting list by hand, in a separate sheet.', con: 'An Excel file with cutting patterns for the rebar crew and as little scrap as possible.' },
         { tema: 'DWG sheets', sin: 'You send the DWG and the images get lost on the way.', con: 'Images travel inside the DWG (OLE).' },
         { tema: 'IFC', sin: 'You link the IFC and it’s only good for looking at.', con: 'Native, editable columns, beams, slabs and walls (beta, Professional and Enterprise plans).' },
@@ -1008,7 +1008,7 @@ export const translations = {
         tarrajeo: { title: 'Plastering for every room', desc: 'Creates wall and floor finishes per room, ready to quantify.' },
         rfa: { title: 'Import DWG, scale solids and export to .RFA family', desc: 'Turns a DWG’s solids into editable Revit objects: scale them and export them as an .RFA family.' },
         rejillas: { title: 'Assign grids to hundreds of elements', desc: 'Each element gets its nearest grids with no manual selection.' },
-        refuerzo: { title: 'Column and beam reinforcement in minutes', desc: 'Calculates and places the structural rebar automatically.' },
+        refuerzo: { title: 'Column and beam reinforcement in minutes', desc: 'Models the rebar of your design with full code detailing, without drawing bar by bar.' },
       },
     },
 
@@ -1051,8 +1051,8 @@ export const translations = {
         },
         acero: {
           badge: 'New in 1.2.1',
-          title: 'Automatic rebar (E.060 · ACI 318 framework)',
-          desc: 'Calculates and places the rebar for the whole frame: columns, beams, walls, slabs, foundations, stairs and ribbed slabs. The detailing — development length, class B laps, confinement and 135° hooks — comes from Peruvian code E.060, which adopts the ACI 318 framework; f’c and fy are inputs, so the calculation follows the materials of each project.',
+          title: 'Rebar: automatic modelling and detailing (E.060 · ACI 318 framework)',
+          desc: 'Models the rebar for the whole frame — columns, beams, walls, slabs, foundations, stairs and ribbed slabs — with code detailing: development length, class B laps, confinement and 135° hooks. You enter the bar diameters and counts of your design, or start from “Automatic rebar”, which proposes the code minimum ratio for you to review. BIMS does not design for loads: it models and details the steel you define and saves you drawing it bar by bar.',
           points: [
             'Beams along the continuous axis, never spliced at the support',
             'Development length and class B laps from the ACI 318 framework',
@@ -1230,8 +1230,8 @@ export const translations = {
         },
         acero: {
           tab: '🔩 Reinforcing Steel',
-          title: 'Reinforcing Steel — The rebar for the whole frame, computed with code E.060',
-          intro: 'BIMS does not draw bars: it applies the code. It calculates and places the rebar for columns, beams, walls, slabs, footings, stairs and ribbed slabs, deriving development lengths, hooks, lap splices and confinement zones from E.060, article by article.',
+          title: 'Reinforcing Steel — The rebar for the whole frame, detailed with code E.060',
+          intro: 'BIMS does not replace your structural design: it models it. You define the reinforcement — bar diameters and counts — or start from the code minimum, and BIMS places the rebar for columns, beams, walls, slabs, footings, stairs and ribbed slabs, deriving development lengths, hooks, lap splices and confinement zones from E.060, article by article.',
           steps: [
             { n: '01', t: 'Pick the elements and their steel', d: 'You select columns, beams, walls, slabs and footings, stairs or ribbed slabs, and set diameters, cover and spacing. The defaults are the ones used on site: f’c 210 kg/cm² and grade 60 steel.' },
             { n: '02', t: 'Beams are reinforced along the axis, not span by span', d: 'BIMS recognises the aligned, consecutive beams that are tied as a single one on site: the longitudinal bars run right through the columns. Reinforcing each span separately would cut the bars at the support — exactly where the hogging moment peaks and where the code forbids splicing.' },

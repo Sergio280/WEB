@@ -71,8 +71,8 @@ export const BENTO = [
     size: 'lg', // 2 columnas: cubre TODO el esqueleto, no solo columnas
     badge: 'Nuevo en 1.2.1',
     icon: '🔩',
-    title: 'Acero de Refuerzo automático (E.060 · marco ACI 318)',
-    desc: 'Calcula y coloca la armadura de todo el esqueleto: columnas, vigas, muros, losas, cimentación, escaleras y losa aligerada. El detallado —longitud de desarrollo, traslapes clase B, confinamiento y ganchos a 135°— sale de la E.060, que adopta el marco de la ACI 318; f’c y fy son datos de entrada, así que el cálculo se ajusta a los materiales de cada proyecto.',
+    title: 'Acero de Refuerzo: modelado y detallado automático (E.060 · marco ACI 318)',
+    desc: 'Modela la armadura de todo el esqueleto —columnas, vigas, muros, losas, cimentación, escaleras y losa aligerada— con el detallado de la norma: longitud de desarrollo, traslapes clase B, confinamiento y ganchos a 135°. Tú indicas los diámetros y el número de barras de tu diseño, o partes de «Acero automático», que propone la cuantía mínima normativa para que la revises. BIMS no hace el diseño por cargas: modela y detalla el acero que defines y te ahorra dibujarlo barra por barra.',
     points: [
       'Vigas por eje continuo, sin empalmar en el apoyo (21.5.2.3)',
       'Longitud de desarrollo y traslapes clase B del marco ACI 318',

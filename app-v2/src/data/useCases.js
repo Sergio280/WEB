@@ -67,9 +67,9 @@ export const USE_CASES = [
   {
     id: 'acero',
     tab: '🔩 Acero de Refuerzo',
-    title: 'Acero de Refuerzo — La armadura de todo el esqueleto, calculada con la E.060',
+    title: 'Acero de Refuerzo — La armadura de todo el esqueleto, detallada con la E.060',
     intro:
-      'BIMS no dibuja barras: aplica la norma. Calcula y coloca la armadura de columnas, vigas, muros, losas, cimientos, escaleras y losa aligerada, deduciendo longitudes de desarrollo, ganchos, traslapes y zonas de confinamiento de la E.060, artículo por artículo.',
+      'BIMS no reemplaza tu diseño estructural: lo modela. Tú defines el armado —diámetros y número de barras— o partes de la cuantía mínima de la norma, y BIMS coloca la armadura de columnas, vigas, muros, losas, cimientos, escaleras y losa aligerada, deduciendo longitudes de desarrollo, ganchos, traslapes y zonas de confinamiento de la E.060, artículo por artículo.',
     steps: [
       { n: '01', t: 'Elige los elementos y su acero', d: 'Seleccionas columnas, vigas, muros, losas y cimientos, escaleras o losa aligerada, y defines diámetros, recubrimiento y separaciones. Los valores por defecto ya son los de obra: f’c 210 kg/cm² y acero grado 60.' },
       { n: '02', t: 'La viga se arma por eje continuo, no tramo a tramo', d: 'BIMS reconoce las vigas alineadas y consecutivas que en obra se arman como una sola: el fierro longitudinal atraviesa las columnas de lado a lado. Armar cada tramo por separado cortaría las barras justo en el apoyo, donde el momento negativo es máximo y donde la norma prohíbe empalmar.' },
