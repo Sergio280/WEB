@@ -19,7 +19,7 @@ const admin  = require('firebase-admin');
 // destino (31 de enero + 1 mes → 28 de febrero, no 3 de marzo).
 const { sumarMeses } = require('./fechas');
 const { isCorporateDomain } = require('./personal-email-domains');
-const { sendEmail } = require('./mailer');
+const { esPrimerPago, enviarAvisosPrimerPago, enviarAvisoCancelacion } = require('./avisos-compra');
 
 // ── Firebase Admin (singleton, idéntico al resto de functions) ───────────────
 if (!admin.apps.length) {
@@ -239,24 +239,17 @@ async function provisionLicense(email, info) {
     // no mandarlo deja a un cliente que ya pagó sin forma de entrar.
     if (isNewUser || !currentExp) await sendActivationEmail(email);
 
-    // 7) Canal de empresa: avisar a soporte cuando COMPRA alguien de un dominio
-    // corporativo (lead de mayor valor que un trial: ya pagó → oportunidad de
-    // vender asientos para el resto del equipo). Solo en el primer pago.
-    if (isCorporateDomain(email) && (isNewUser || !currentExp)) {
-        await sendEmail({
-            to:      'soporte@bimsaddin.com',
-            subject: `💰🏢 Compra corporativa en BIMS: @${email.split('@')[1]}`,
-            html:    `<!DOCTYPE html><html><body style="font-family:Segoe UI,system-ui,sans-serif;color:#1f2937;line-height:1.6;">
-<p><strong>Un correo corporativo acaba de COMPRAR una licencia.</strong></p>
-<ul>
-  <li>Correo: <strong>${email}</strong></li>
-  <li>Dominio: <strong>@${email.split('@')[1]}</strong></li>
-  <li>Plan: <strong>${info.licenseType} / ${info.plan || '—'}</strong> · ${info.gateway || ''}</li>
-</ul>
-<p>Es el mejor momento para ofrecer un <strong>plan de equipo</strong> (más asientos para su oficina).</p>
-</body></html>`,
-            replyTo: email,
-        }).catch(e => console.warn('[provision] aviso compra corporativa falló:', e.message));
+    // 7) Primer pago de esta persona (la prueba gratuita no cuenta): bienvenida
+    // al cliente + aviso a soporte. Ver _lib/avisos-compra.js.
+    if (esPrimerPago({ isNewUser, currentExp, existingLicType })) {
+        await enviarAvisosPrimerPago({
+            email,
+            licenseType: info.licenseType,
+            plan:        info.plan,
+            gateway:     info.gateway || 'lemonsqueezy',
+            existingLicType,
+            isNewUser,
+        });
     }
 
     console.log(`✅ [provision] licencia ${info.gateway}: ${email} | ${info.licenseType} | vence ${newExpDate}`);
@@ -311,6 +304,9 @@ async function closeSubscription(email, { subscriptionId, status, endsAt, eventA
     }
     await r.ref.update(cambios);
     console.log(`[provision] suscripción ${status}: ${email}`);
+
+    // Solo la primera vez: LS repite el estado en varios avisos.
+    if (status === 'canceled' && r.sub.status !== 'canceled') await enviarAvisoCancelacion(email);
 }
 
 // ── Reembolso total ───────────────────────────────────────────────────────────

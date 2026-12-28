@@ -29,6 +29,9 @@ const { sumarMeses } = require('./_lib/fechas');
 
 const culqi = require('./_lib/culqi-api');
 
+// Bienvenida al cliente y aviso a soporte, comunes con Lemon Squeezy.
+const { esPrimerPago, enviarAvisosPrimerPago, enviarAvisoCancelacion, escaparHtml } = require('./_lib/avisos-compra');
+
 // ── Firebase Admin (singleton) ────────────────────────────────────────────────
 if (!admin.apps.length) {
     const projectId = process.env.FIREBASE_PROJECT_ID;
@@ -216,6 +219,7 @@ async function marcarSuscripcion(email, subId, status) {
     if (guardada?.subscriptionId !== subId || guardada.status === status) return;
     await ref.update({ status });
     console.log(`[culqi-webhook] Suscripción ${status}: ${email}`);
+    if (status === 'canceled') await enviarAvisoCancelacion(email);
 }
 
 // ── Devolución total ──────────────────────────────────────────────────────────
@@ -352,8 +356,21 @@ async function activateLicense(email, info) {
 
     // Correo si es usuario nuevo o no tenía licencia previa
     if (isNewUser || !currentExp) await sendActivationEmail(email);
+
+    // Primer pago (la prueba gratuita no cuenta): bienvenida al cliente + aviso a
+    // soporte con el comprobante pedido, para emitirlo en SEE-SOL. Nunca lanza.
+    if (esPrimerPago({ isNewUser, currentExp, existingLicType })) {
+        const cp = info.comprobante;
+        await enviarAvisosPrimerPago({
+            email, licenseType: info.licenseType, plan: info.plan, gateway: 'culqi', existingLicType, isNewUser,
+            extra: cp
+                ? `Comprobante pedido: <strong>${escaparHtml(cp.tipo)}</strong> · ${escaparHtml(cp.docTipo)} ${escaparHtml(cp.docNumero)}${cp.razonSocial ? ' · ' + escaparHtml(cp.razonSocial) : ''}`
+                : 'Comprobante pedido: <strong>boleta sin datos del comprador</strong>',
+        });
+    }
     return true;
 }
+
 // ── Email de activación ───────────────────────────────────────────────────────
 async function sendActivationEmail(email) {
     // FIREBASE_API_KEY es la misma clave pública usada en el frontend.
