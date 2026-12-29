@@ -25,7 +25,7 @@ export const YOUTUBE_ID = 'ZKd-99eEF50';
 // consulta para avisar de actualizaciones, y con el instalador que sirve
 // GitHub Releases. Ojo: la ficha del Autodesk App Store lleva su propio número
 // y se actualiza aparte, al subir el bundle a revisión.
-export const PLUGIN_VERSION = '1.3.3';
+export const PLUGIN_VERSION = '1.3.4';
 
 // Fichas oficiales de BIMS en el Autodesk App Store (publicado 2026-07-10).
 // El sello usa la del idioma activo (la web es bilingüe por geo). Sirve de señal
