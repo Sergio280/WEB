@@ -29,6 +29,14 @@ function rotulo(s) {
   return /\d\/\d/.test(t) || t.endsWith('"') ? t.replace(/"?$/, '"').replace(/^(\d+)[\s-]+/, '$1 ') : '';
 }
 
+/** El diámetro de una barra del modelo como se pide al comprarla: 9,5 mm es una de 3/8"; 10 o 16 mm son milímetros. */
+export function comoSeCompra(mm) {
+  const o = Object.keys(OCTAVOS).find((k) => Math.abs(OCTAVOS[k] - mm) < 0.08);
+  if (!o) return String(mm);
+  const de = o % 8 === 0 ? 1 : o % 4 === 0 ? 2 : o % 2 === 0 ? 4 : 8, resto = (o % 8) / (8 / de);
+  return `${[Math.floor(o / 8) || '', resto ? `${resto}/${de}` : ''].filter(Boolean).join(' ')}"`;
+}
+
 /** «1/2"» para 12,7 si el cliente la llamó así. */
 export const nombreBarra = (rotulos, mm) => Object.entries(rotulos || {}).find(([k]) => Math.abs(k - mm) < 0.06)?.[1] || '';
 

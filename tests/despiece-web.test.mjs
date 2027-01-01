@@ -92,6 +92,15 @@ test('devuelve las barras con el nombre que les puso el cliente, y de qué marca
   assert.deepEqual(leerTabla('Ø 12 2.5 4 V 1\n12 mm 2.5 4\n# 4 2.5 4').piezas.map((p) => [p.diametroMm, p.cantidad, p.marca]), [[12, 4, 'V 1'], [12, 4, ''], [12.7, 4, '']]);
 });
 
+test('las barras de un modelo en pulgadas se nombran como se compran', async () => {
+  const { comoSeCompra } = await import('../app-v2/src/cuenta/leerTabla.js');
+  for (const [mm, s] of [[6.35, '1/4"'], [9.5, '3/8"'], [9.525, '3/8"'], [12.7, '1/2"'], [15.875, '5/8"'], [15.9, '5/8"'], [19.1, '3/4"'], [22.2, '7/8"'], [25.4, '1"'], [28.65, '1 1/8"'], [32.26, '1 1/4"'], [35.8, '1 3/8"'], [43, '1 3/4"'], [57.3, '2 1/4"']]) {
+    assert.equal(comoSeCompra(mm), s);
+    assert.ok(Math.abs(diametro(s) - mm) < 0.08, s);   // y se vuelve a leer igual
+  }
+  for (const mm of [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40]) assert.equal(comoSeCompra(mm), String(mm));
+});
+
 test('lo que no cabe en la varilla se dice con sus metros, en pantalla y en el Excel', async () => {
   const { faltanEn } = await import('../app-v2/src/cuenta/acero.js');
   const { hojasDespiece } = await import('../app-v2/src/cuenta/excelDespiece.js');
