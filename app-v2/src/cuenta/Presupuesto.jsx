@@ -88,7 +88,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
 
   useEffect(() => {
     if (!traido) return;
-    setProyecto((x) => ({ ...x, metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
+    setProyecto((x) => ({ ...x, nombre: x.nombre || traido.nombre || '', metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
     setSalida(null); setAvisado(traido.de);
     refTitulo.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     refTitulo.current?.focus({ preventScroll: true });

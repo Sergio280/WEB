@@ -295,13 +295,13 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
         </div>
       )}
 
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );
 }
 
-function Resultado({ t, n, salida, modelo, alPresupuestar }) {
+function Resultado({ t, n, salida, modelo, planta, lang, alPresupuestar }) {
   const m = t.modelo, c = m.cols;
   const [error, setError] = useState('');
   const suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
@@ -310,9 +310,10 @@ function Resultado({ t, n, salida, modelo, alPresupuestar }) {
     setError('');
     try {
       const { libroEncofrado } = await import('./excelEncofrado.js');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(await libroEncofrado(salida, salida.medidos, modelo.plantas, m));
-      a.download = `${m.excelNombre} - ${modelo.nombre}.xlsx`;
+      // Un Excel de una sola planta tiene que decirlo: si no, parece el edificio entero.
+      const a = document.createElement('a'), piso = modelo.plantas[planta]?.nombre;
+      a.href = URL.createObjectURL(await libroEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, new Date().toLocaleDateString(region(lang), { dateStyle: 'long' })]));
+      a.download = `${[m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - ')}.xlsx`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     } catch (e) { console.error(e); setError(t.despiece.excelError); }
@@ -346,7 +347,7 @@ function Resultado({ t, n, salida, modelo, alPresupuestar }) {
       )}
       {salida.volumenCompartidoM3 >= 0.01 && <p className="mt-4 text-sm text-slate-300">{poner(m.compartido, { n: n(salida.volumenCompartidoM3) })}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias))}>{m.presupuestar}</Boton>
+        <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias), modelo.nombre)}>{m.presupuestar}</Boton>
         {salida.completo && <Boton type="button" tono="suave" onClick={excel}>{m.excel}</Boton>}
       </div>
       <p className="mt-2 text-xs text-slate-400">{m.presupuestarAyuda}</p>

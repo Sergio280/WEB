@@ -123,7 +123,7 @@ export default function Cuenta({ lang }) {
               </div>
             </div>
             {abiertas.has('modelo') && (
-              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados) => llevar('presupuesto', { de: 'modelo', metrados })} alDespiezar={(lista) => llevar('despiece', { lista })} /></div>
+              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados, nombre) => llevar('presupuesto', { de: 'modelo', metrados, nombre })} alDespiezar={(lista) => llevar('despiece', { lista })} /></div>
             )}
             {abiertas.has('despiece') && (
               <div hidden={seccion !== 'despiece'}><Despiece t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido.despiece} alPresupuestar={(a) => llevar('presupuesto', { de: 'despiece', metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} /></div>
