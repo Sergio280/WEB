@@ -4,6 +4,7 @@ import { RUTA_CUENTA } from '../data/cuenta.js';
 import { cuenta, llamar } from './api.js';
 import { TEXTOS, poner, region } from './textos.js';
 import Despiece from './Despiece.jsx';
+import Presupuesto from './Presupuesto.jsx';
 import { Aviso, Boton, Campo, Tarjeta } from './piezas.jsx';
 
 const Correo = () => <a className="text-brand-300 underline hover:text-white" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
@@ -15,6 +16,7 @@ export default function Cuenta({ lang }) {
   // undefined = aún no se sabe · null = sin sesión · objeto = los datos
   const [datos, setDatos] = useState(undefined);
   const [error, setError] = useState('');
+  const [acero, setAcero] = useState(null); // del despiece al presupuesto
 
   function cargar() {
     setError('');
@@ -58,7 +60,8 @@ export default function Cuenta({ lang }) {
               <Licencia t={t} lang={lang} datos={datos} />
               <Equipos t={t} lang={lang} datos={datos} alCambiar={setDatos} alFallar={alFallar} />
             </div>
-            <Despiece t={t} lang={lang} alFallar={alFallar} />
+            <Despiece t={t} lang={lang} alFallar={alFallar} alPresupuestar={setAcero} />
+            <Presupuesto t={t} lang={lang} alFallar={alFallar} acero={acero} />
             <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
               <Pagos t={t} lang={lang} pagos={datos.pagos} />
               <Perfil t={t} datos={datos} alCambiar={setDatos} alFallar={alFallar} />

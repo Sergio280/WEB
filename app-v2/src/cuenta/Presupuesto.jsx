@@ -1,0 +1,259 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { llamar } from './api.js';
+import { numero } from './leerTabla.js';
+import { leerPartidas } from './leerPartidas.js';
+import { poner, region } from './textos.js';
+import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+
+const MAX_ERRORES = 5;
+const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 'GT', 'SV', 'PA'];
+
+// Los precios y porcentajes se quedan en este navegador, por país: nunca en el servidor.
+const clave = (pais) => `bims_presupuesto_${pais}`;
+function guardado(pais) {
+  try { return JSON.parse(localStorage.getItem(clave(pais))) || {}; } catch { return {}; }
+}
+function guardar(pais, datos) {
+  try { localStorage.setItem(clave(pais), JSON.stringify(datos)); } catch { /* modo privado: no se recuerda */ }
+}
+
+const paisInicial = () => {
+  const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));
+  return r || 'PE';
+};
+
+function bajar(base64, nombre) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = `${nombre}.xlsx`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+/** @param acero {{ kg, desperdicio }} lo que llega desde el despiece al pulsar «Usar en el presupuesto». */
+export default function Presupuesto({ t, lang, alFallar, acero }) {
+  const d = t.presupuesto;
+  const id = useId();
+  const [pais, setPais] = useState(paisInicial);
+  const [cat, setCat] = useState(null);
+  const [nombre, setNombre] = useState('');
+  const [moneda, setMoneda] = useState('');
+  const [metrados, setMetrados] = useState({});
+  const [precios, setPrecios] = useState({});
+  const [pct, setPct] = useState({});
+  const [desperdicio, setDesperdicio] = useState('5');
+  const [otras, setOtras] = useState('');
+  const [errores, setErrores] = useState([]);
+  const [ocupado, setOcupado] = useState('');
+  const [salida, setSalida] = useState(null);
+  const [intento, setIntento] = useState(0);
+  const refTitulo = useRef(null), refResultado = useRef(null);
+
+  // Cada país trae sus palabras, su moneda y su pie.
+  useEffect(() => {
+    let vigente = true;
+    setErrores([]);
+    llamar('/api/calculo', { tipo: 'presupuesto_catalogo', datos: { pais, idioma: lang } }).then((c) => {
+      if (!vigente) return;
+      const g = guardado(pais);
+      setCat(c); setSalida(null);
+      setPrecios(g.precios || {});
+      setMoneda(c.moneda || g.moneda || '');
+      setPct(Object.fromEntries(c.pie.map((l) => [l.clave, g.pct?.[l.clave] ?? (l.porcentaje == null ? '' : String(l.porcentaje))])));
+    }, (e) => { if (vigente) setErrores([alFallar(e)]); });
+    return () => { vigente = false; };
+  }, [pais, lang, intento]);
+
+  useEffect(() => {
+    if (!acero) return;
+    setMetrados((m) => ({ ...m, ace_refuerzo: String(acero.kg) }));
+    setDesperdicio(String(acero.desperdicio));
+    setSalida(null);
+    refTitulo.current?.scrollIntoView({ block: 'start' });
+    refTitulo.current?.focus({ preventScroll: true });
+  }, [acero]);
+
+  // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
+  const al = (f) => (v) => { f(v); setSalida(null); };
+  const cambiar = (f) => (k, v) => { f((m) => ({ ...m, [k]: v })); setSalida(null); };
+  const conMetrado = (k) => numero(metrados[k]) > 0;
+  const partidas = cat ? cat.capitulos.flatMap((c) => c.partidas) : [];
+  const usados = new Set(partidas.filter((p) => conMetrado(p.codigo)).flatMap((p) => p.insumos));
+
+  /** Lee el formulario. Con errores los muestra y devuelve null. */
+  function leer() {
+    const fallos = [];
+    const tabla = (valores, filas, nombreDe, vale, codigo) => Object.fromEntries(filas.flatMap((k) => {
+      if (!String(valores[k] ?? '').trim()) return [];
+      const v = numero(valores[k]);
+      if (!vale(v)) fallos.push(poner(t.errores[codigo], { nombre: nombreDe(k) }));
+      return [[k, v]];
+    }));
+    const nombrePartida = (k) => partidas.find((p) => p.codigo === k).nombre;
+    const nombreInsumo = (k) => cat.insumos.find((i) => i.codigo === k).nombre;
+    const positivo = (v) => v >= 0;
+    const m = tabla(metrados, partidas.map((p) => p.codigo), nombrePartida, positivo, 'dato');
+    const p = tabla(precios, [...usados], nombreInsumo, positivo, 'dato');
+    const pcts = {};
+    for (const l of cat.pie) {
+      const v = numero(pct[l.clave]);
+      if (!(v >= 0 && v <= 100)) fallos.push(poner(t.errores.porcentaje, { nombre: l.nombre }));
+      pcts[l.clave] = v;
+    }
+    const merma = numero(desperdicio);
+    if (usados.has('acero') && !(merma >= 0 && merma <= 50)) fallos.push(t.errores.desperdicio_invalido);
+    if (!cat.moneda && !/^[A-Za-z]{3}$/.test(moneda.trim())) fallos.push(t.errores.moneda_invalida);
+    const o = leerPartidas(otras);
+    for (const e of o.errores) fallos.push(poner(t.errores.fila, { fila: e.fila, error: t.errores[e.codigo] }));
+    if (!fallos.length && !Object.values(m).some((v) => v > 0) && !o.partidas.length) fallos.push(t.errores.sin_metrados);
+    if (fallos.length) {
+      setErrores([...fallos.slice(0, MAX_ERRORES), ...(fallos.length > MAX_ERRORES ? [poner(t.errores.masDatos, { n: fallos.length - MAX_ERRORES })] : [])]);
+      return null;
+    }
+    return { pais, idioma: lang, nombre, moneda, metrados: m, precios: p, porcentajes: pcts, desperdicioAcero: usados.has('acero') ? merma : null, adicionales: o.partidas };
+  }
+
+  async function pedir(tipo, alLlegar) {
+    setErrores([]);
+    const datos = leer();
+    if (!datos) return;
+    guardar(pais, { precios, pct, moneda });
+    setOcupado(tipo);
+    try { alLlegar(await llamar('/api/calculo', { tipo, datos })); } catch (e) { setErrores([alFallar(e)]); }
+    setOcupado('');
+  }
+  const calcular = (ev) => {
+    ev.preventDefault();
+    setSalida(null);
+    pedir('presupuesto', (r) => { setSalida(r); requestAnimationFrame(() => refResultado.current?.focus()); });
+  };
+  const excel = () => pedir('presupuesto_excel', (r) => bajar(r.archivo, nombre.trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) || d.archivo));
+
+  // Etiqueta a la izquierda y número a la derecha: se recorre como una tabla.
+  const dato = (k, nombreDato, unidad, valores, set) => (
+    <label key={k} className="flex items-center justify-between gap-3 py-1 text-sm">
+      <span className="min-w-0 text-slate-200">{nombreDato} <span className="whitespace-nowrap text-slate-400">({unidad})</span></span>
+      <input inputMode="decimal" autoComplete="off" value={valores[k] ?? ''} onChange={(e) => set(k, e.target.value)} className={`${claseCampo} !w-28 shrink-0 !px-2.5 !py-1.5 text-right tabular-nums sm:!w-32`} />
+    </label>
+  );
+  const grupo = 'min-w-0 rounded-xl border border-white/10 p-4';
+  const leyenda = 'px-1 text-sm font-semibold text-white';
+
+  return (
+    <Tarjeta className="mt-5">
+      <h2 ref={refTitulo} tabIndex={-1} className="scroll-mt-4 font-display text-lg font-bold text-white outline-none">{d.titulo}</h2>
+      <p className="mb-5 mt-2 text-sm text-slate-400">{d.desc}</p>
+      {!cat && !errores.length && <p className="text-sm text-slate-400">{t.cargando}</p>}
+      {cat && (
+        <form onSubmit={calcular} className="space-y-5" noValidate>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label htmlFor={`${id}-p`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.pais}</label>
+              <select id={`${id}-p`} value={pais} onChange={(e) => setPais(e.target.value)} className={claseCampo}>
+                {cat.paises.map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre}</option>)}
+              </select>
+            </div>
+            <Campo etiqueta={d.moneda} value={moneda} onChange={al(setMoneda)} readOnly={!!cat.moneda} maxLength={3} className="uppercase read-only:text-slate-400" />
+            <div className="sm:col-span-2"><Campo etiqueta={d.nombre} value={nombre} onChange={al(setNombre)} maxLength={200} /></div>
+          </div>
+
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            {[0, 2, 1].map((i) => cat.capitulos[i]).map((c) => (
+              <fieldset key={c.nombre} className={grupo}>
+                <legend className={leyenda}>{c.nombre}</legend>
+                {c.partidas.map((p) => dato(p.codigo, p.nombre, p.unidad, metrados, cambiar(setMetrados)))}
+                {c.partidas.some((p) => p.codigo === 'ace_refuerzo') && (
+                  <>
+                    {dato('d', d.desperdicio, '%', { d: desperdicio }, (_, v) => al(setDesperdicio)(v))}
+                    <p className="mt-1 text-xs text-slate-400">{d.desperdicioAyuda}</p>
+                  </>
+                )}
+              </fieldset>
+            ))}
+            <fieldset className={grupo}>
+              <legend className={leyenda}>{d.pie}</legend>
+              {cat.pie.map((l) => dato(l.clave, l.nombre, '%', pct, cambiar(setPct)))}
+            </fieldset>
+          </div>
+
+          <fieldset className={grupo}>
+            <legend className={leyenda}>{poner(d.precios, { moneda: moneda.toUpperCase() || '—' })}</legend>
+            <p className="mb-2 text-xs text-slate-400">{cat.nota} {d.preciosAyuda}</p>
+            {usados.size
+              ? <div className="grid gap-x-8 md:grid-cols-2">{cat.insumos.filter((i) => usados.has(i.codigo)).map((i) => dato(i.codigo, i.nombre, i.unidad, precios, cambiar(setPrecios)))}</div>
+              : <p className="text-sm text-slate-300">{d.sinPrecios}</p>}
+          </fieldset>
+
+          <div>
+            <label htmlFor={`${id}-o`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.otras}</label>
+            <textarea id={`${id}-o`} aria-describedby={`${id}-oa`} rows={4} spellCheck={false} wrap="off" value={otras} onChange={(e) => al(setOtras)(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+            <p id={`${id}-oa`} className="mt-1 text-xs text-slate-400">{d.otrasAyuda}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4">
+            <Boton disabled={!!ocupado}>{ocupado === 'presupuesto' ? d.calculando : d.calcular}</Boton>
+            <p className="min-w-0 flex-1 basis-64 text-xs text-slate-400">{d.envio}</p>
+          </div>
+        </form>
+      )}
+      {!cat && errores.length > 0 && <Boton type="button" tono="suave" onClick={() => setIntento((n) => n + 1)}>{d.reintentar}</Boton>}
+      {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} excel={excel} ocupado={ocupado} /></div>}
+    </Tarjeta>
+  );
+}
+
+function Resultado({ t, lang, salida, excel, ocupado }) {
+  const d = t.presupuesto;
+  const reg = region(lang);
+  const n = (v, dec = 2) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const plata = (v) => n(v, salida.decimales);
+  const faltan = salida.sinPrecio.length;
+  const linea = (nombre, importe, fuerte, pct) => (
+    <div key={nombre} className={`flex justify-between gap-4 border-t border-white/10 px-2 py-2 ${fuerte ? 'font-bold text-white' : ''}`}>
+      <dt>{nombre}{pct != null && ` (${n(pct, Number.isInteger(pct) ? 0 : 2)} %)`}</dt><dd>{plata(importe)}</dd>
+    </div>
+  );
+
+  return (
+    <div className="mt-8 border-t border-white/10 pt-6">
+      <h3 className="font-display text-lg font-bold text-white">{d.resultado}</h3>
+      {faltan > 0 && <Aviso className="mt-4"><p className="font-semibold">{d.incompleto}</p><p>{poner(d.faltan, { lista: salida.sinPrecio.join(', ') })}</p></Aviso>}
+      <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label={d.resultado}>
+        <table className="w-full min-w-[38rem] text-right text-sm tabular-nums">
+          <thead className="text-slate-400"><tr>
+            {d.cols.map((c, i) => <th key={c} scope="col" className={`px-2 py-2 font-semibold ${i < 1 ? 'text-left' : ''}`}>{c}{i > 2 && ` (${salida.moneda})`}</th>)}
+          </tr></thead>
+          {salida.capitulos.map((c) => (
+            <tbody key={c.item}>
+              <tr className="border-t border-white/30 font-bold text-white"><th scope="rowgroup" colSpan={4} className="px-2 py-2 text-left">{c.item} {c.nombre}</th><td className="px-2">{plata(c.parcial)}</td></tr>
+              {c.partidas.map((p) => (
+                <tr key={p.item} className="border-t border-white/10">
+                  <th scope="row" className="px-2 py-2 text-left font-normal text-slate-200"><span className="text-slate-400">{p.item}</span> {p.nombre}{p.incompleta && <span className="text-accent-amber"> · {d.incompleta}</span>}</th>
+                  <td className="px-2">{p.unidad}</td><td className="px-2">{n(p.metrado)}</td><td className="px-2">{plata(p.precioUnitario)}</td><td className="px-2">{plata(p.parcial)}</td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      {/* Fuera de la tabla: en el móvil se ve sin desplazarse de lado. */}
+      <dl className="text-sm tabular-nums sm:ml-auto sm:max-w-sm">
+        {linea(d.directo, salida.costoDirecto, true)}
+        {salida.pie.filter((l) => !l.esImpuesto).map((l) => linea(l.nombre, l.importe, false, l.porcentaje))}
+        {linea(d.subtotal, salida.subtotal, true)}
+        {salida.pie.filter((l) => l.esImpuesto).map((l) => linea(l.nombre, l.importe, false, l.porcentaje))}
+      </dl>
+      <p className="mt-3 flex flex-wrap justify-between gap-2 rounded-xl bg-brand-500/15 px-4 py-3 font-display text-xl font-bold text-white">
+        <span>{faltan ? d.totalIncompleto : d.total}</span><span className="tabular-nums">{salida.moneda} {plata(salida.total)}</span>
+      </p>
+      <div className="mt-6">
+        {salida.completo
+          ? <Boton type="button" disabled={!!ocupado} onClick={excel}>{ocupado === 'presupuesto_excel' ? d.creando : d.excel}</Boton>
+          : <Aviso>{d.muestra} <a className="font-semibold underline hover:text-white" href={`${t.inicio}#precios`}>{t.licencia.comprar}</a></Aviso>}
+        <p className="mt-4 text-xs text-slate-400">{d.aviso}</p>
+      </div>
+    </div>
+  );
+}

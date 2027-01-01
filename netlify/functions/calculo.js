@@ -11,7 +11,14 @@ const crypto = require('crypto');
 const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
 
-const RUTAS = { despiece: '/v1/despiece' };
+// gratis: no gasta cupo · soloPago: 403 sin licencia de pago · recortar: lo que se
+// quita de la respuesta sin licencia de pago.
+const TIPOS = {
+    despiece:             { ruta: '/v1/despiece', recortar },
+    presupuesto_catalogo: { ruta: '/v1/presupuesto/catalogo', gratis: true },
+    presupuesto:          { ruta: '/v1/presupuesto' },
+    presupuesto_excel:    { ruta: '/v1/presupuesto/excel', soloPago: true },
+};
 const MAX_CUERPO = 1024 * 1024;
 // Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
 // corta Netlify, no da tiempo a devolver el cupo ni a responder con un error claro.
@@ -58,8 +65,9 @@ exports.handler = async (event) => {
 
     let b;
     try { b = JSON.parse(event.body || '{}') || {}; } catch { return responder(400, { error: 'datos' }); }
-    const ruta = Object.hasOwn(RUTAS, b.tipo) ? RUTAS[b.tipo] : null;
-    if (!ruta || !b.datos) return responder(400, { error: 'datos' });
+    const tipo = Object.hasOwn(TIPOS, b.tipo) ? TIPOS[b.tipo] : null;
+    if (!tipo || !b.datos) return responder(400, { error: 'datos' });
+    const { ruta } = tipo;
 
     try {
         const uid = await leerSesion(event);
@@ -68,7 +76,8 @@ exports.handler = async (event) => {
         const u = (await db.ref(`users_v2/${uid}`).once('value')).val() || {};
         const completo = leerLicencia(u).dePago;
         const limite = completo ? POR_DIA.completo : POR_DIA.muestra;
-        if (!(await contarUso(uid, limite))) return responder(429, { error: 'limite_dia', limite });
+        if (tipo.soloPago && !completo) return responder(403, { error: 'licencia' });
+        if (!tipo.gratis && !(await contarUso(uid, limite))) return responder(429, { error: 'limite_dia', limite });
 
         const cuerpo = JSON.stringify(b.datos);
         const fecha = String(Math.floor(Date.now() / 1000));
@@ -89,13 +98,13 @@ exports.handler = async (event) => {
             r = null;
         }
         if (!r?.ok) {
-            await contarUso(uid, Infinity, -1); // un fallo no gasta el cupo
+            if (!tipo.gratis) await contarUso(uid, Infinity, -1); // un fallo no gasta el cupo
             // 422 = dato del cliente, con su código y su fila. El resto es nuestro.
             if (r?.status === 422) return responder(422, { error: salida.error, fila: salida.fila ?? null });
             if (r) console.error('[calculo] el servidor respondió', r.status);
             return responder(502, { error: 'servidor' });
         }
-        return responder(200, { completo, ...(completo ? salida : recortar(salida)) });
+        return responder(200, { completo, ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)) });
     } catch (e) {
         console.error('[calculo]', e.code || e.message);
         return responder(500, { error: 'interno' });

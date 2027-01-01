@@ -214,6 +214,26 @@ test('si el servidor falla no se gasta el cupo ni se filtran detalles', async ()
     assert.equal(DB.calculo_uso.u1.n, 0);
 });
 
+test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pago', async () => {
+    const con = (tipo) => llamar(calculo, { tipo, datos: { pais: 'PE' } });
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ total: 9812.24 }) });
+    DB.users_v2.u1.licenseType = 'Trial';
+    assert.deepEqual((await con('presupuesto')).json, { completo: false, total: 9812.24 });
+    assert.equal(DB.calculo_uso.u1.n, 1);
+    const excel = await con('presupuesto_excel');
+    assert.deepEqual([excel.statusCode, excel.json.error], [403, 'licencia']);
+    // El catálogo solo rellena el formulario: no gasta cupo, pero pide sesión.
+    await con('presupuesto_catalogo');
+    assert.equal(DB.calculo_uso.u1.n, 1);
+    assert.equal((await llamar(calculo, { tipo: 'presupuesto_catalogo', datos: {} }, { cookie: '' })).statusCode, 401);
+    assert.deepEqual(peticiones.map((p) => new URL(p.url).pathname), ['/v1/presupuesto', '/v1/presupuesto/catalogo']);
+
+    DB.users_v2.u1.licenseType = 'Annual';
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ archivo: 'UEs=' }) });
+    assert.equal((await con('presupuesto_excel')).json.archivo, 'UEs=');
+    assert.equal(peticiones.at(-1).url, 'https://calculo.test/v1/presupuesto/excel');
+});
+
 test('sin sesión, sin servidor o con un tipo desconocido no se calcula', async () => {
     assert.equal((await pedir({ cookie: '' })).statusCode, 401);
     assert.equal((await pedir({ origin: 'https://malo.com' })).statusCode, 403);

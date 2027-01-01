@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { llamar } from './api.js';
 import { leerTabla, numero, UNIDADES } from './leerTabla.js';
+import { aceroDe } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
 
@@ -10,7 +11,7 @@ const MAX_ERRORES = 5;
 const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
   .reduce((m, p) => (!m || p.metrosComprados < m.metrosComprados ? p : m), null);
 
-export default function Despiece({ t, lang, alFallar }) {
+export default function Despiece({ t, lang, alFallar, alPresupuestar }) {
   const d = t.despiece;
   const id = useId();
   const [lista, setLista] = useState('');
@@ -89,12 +90,12 @@ export default function Despiece({ t, lang, alFallar }) {
           {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
         </div>
       </form>
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} elegida={elegida} setElegida={setElegida} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} elegida={elegida} setElegida={setElegida} alPresupuestar={alPresupuestar} /></div>}
     </Tarjeta>
   );
 }
 
-function Resultado({ t, lang, salida, elegida, setElegida }) {
+function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
   const d = t.despiece;
   const [error, setError] = useState('');
   const reg = region(lang);
@@ -175,6 +176,9 @@ function Resultado({ t, lang, salida, elegida, setElegida }) {
         </>
       )}
 
+      {plan && !plan.noCaben.length && (
+        <Boton type="button" tono="suave" className="mt-6" onClick={() => alPresupuestar(aceroDe(plan))}>{d.presupuestar}</Boton>
+      )}
       <div className="mt-6">
         {salida.completo
           ? <Boton type="button" onClick={excel}>{d.excel}</Boton>
