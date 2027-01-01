@@ -22,6 +22,24 @@ export function diametro(s) {
   return mm >= DIAMETRO_MIN ? mm : NaN;
 }
 
+/** Cómo llama el cliente a la barra, si no es por sus milímetros: «1/2"», «1 3/8"», «#4». '' si es en mm. */
+function rotulo(s) {
+  const t = String(s ?? '').trim().replace(/^[øØφΦ]\s*/, '').replace(/[”″]|''/g, '"').replace(/\s*(?:"|in|pulg\.?)$/i, '"');
+  if (/^#\s*\d+$/.test(t)) return t.replace(/\s/g, '');
+  return /\d\/\d/.test(t) || t.endsWith('"') ? t.replace(/"?$/, '"').replace(/^(\d+)[\s-]+/, '$1 ') : '';
+}
+
+/** «1/2"» para 12,7 si el cliente la llamó así. */
+export const nombreBarra = (rotulos, mm) => Object.entries(rotulos || {}).find(([k]) => Math.abs(k - mm) < 0.06)?.[1] || '';
+
+/** De qué marcas son los cortes de una varilla: [[3.2, 'V-101, V-102'], …]. */
+export function marcasDe(piezas, diametroMm, cortesM) {
+  return [...new Set(cortesM)].flatMap((c) => {
+    const marcas = [...new Set((piezas || []).filter((p) => p.marca && Math.abs(p.diametroMm - diametroMm) < 0.06 && Math.abs(p.longitudM - c) < 0.0011).map((p) => p.marca))];
+    return marcas.length ? [[c, marcas.join(', ')]] : [];
+  });
+}
+
 const METROS = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048 };
 export const UNIDADES = Object.keys(METROS);
 
@@ -32,17 +50,17 @@ function separar(linea) {
   for (const s of ['\t', ';', '|']) if (linea.includes(s)) return linea.split(s);
   // Comas: solo si separan columnas («12.7,3.5,4»), no decimales («12,7 3,5 4»).
   if (!/\s/.test(linea.trim()) && (linea.match(/,/g) || []).length >= 2) return linea.split(',');
-  // Espacios: «1 3/8"» es un solo dato.
-  const m = linea.trim().match(/^(\d+\s+\d+\/\d+\S*|\S+(?:\s+mm)?)\s+(\S+)\s+(\S+)(?:\s+(.*))?$/i);
+  // Espacios: «1 3/8"», «Ø 12», «12 mm» o «1/2 in» son un solo dato.
+  const m = linea.trim().match(/^((?:[øØφΦ#]\s+)?(?:\d+\s+\d+\/\d+\S*|\S+)(?:\s+(?:mm|in|pulg\.?))?)\s+(\S+)\s+(\S+)(?:\s+(.*))?$/i);
   return m ? m.slice(1).map((x) => x ?? '') : [linea];
 }
 
 /**
- * @returns {{ piezas: {diametroMm, longitudM, cantidad, marca}[], filas: number[], errores: {fila, codigo}[] }}
- *          `filas[i]` es la línea del texto de la que sale `piezas[i]`.
+ * @returns {{ piezas: {diametroMm, longitudM, cantidad, marca}[], filas: number[], errores: {fila, codigo}[], rotulos: Object }}
+ *          `filas[i]` es la línea del texto de la que sale `piezas[i]`; `rotulos`, cómo llama a cada diámetro.
  */
 export function leerTabla(texto, unidad = 'm') {
-  const piezas = [], filas = [], errores = [];
+  const piezas = [], filas = [], errores = [], rotulos = {};
   const lineas = String(texto || '').split(/\r?\n/);
   let primera = true;
   lineas.forEach((linea, i) => {
@@ -65,7 +83,9 @@ export function leerTabla(texto, unidad = 'm') {
     else {
       piezas.push({ diametroMm, longitudM, cantidad, marca: resto.join(' ').trim() });
       filas.push(i + 1);
+      const r = rotulo(d);
+      if (r) rotulos[diametroMm] ??= r;
     }
   });
-  return { piezas, filas, errores };
+  return { piezas, filas, errores, rotulos };
 }

@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { leerTabla, UNIDADES } from './leerTabla.js';
+import { leerTabla, marcasDe, nombreBarra, UNIDADES } from './leerTabla.js';
 import { numero } from './numero.js';
 import { aceroDe } from './acero.js';
 import { poner, region } from './textos.js';
@@ -43,7 +43,8 @@ export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
     setOcupado(true);
     try {
       const r = await pedir('despiece', { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo });
-      setSalida({ ...r, catalogo: d.catalogos[catalogo] }); // el nombre, en el idioma de la página
+      // Con el nombre de los pesos en el idioma de la página, y las barras y marcas como las escribió.
+      setSalida({ ...r, catalogo: d.catalogos[catalogo], rotulos: tabla.rotulos, piezas: tabla.piezas });
       setElegida((masCorto(r.planes) || r.planes[0]).barraM);
       requestAnimationFrame(() => refResultado.current?.focus());
     } catch (e) {
@@ -105,7 +106,8 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
   const mejor = salida.planes.length > 1 ? masCorto(salida.planes) : null;
   const plan = salida.planes.find((p) => p.barraM === elegida);
   const largo = (m) => n(m, Number.isInteger(m) ? 0 : 2);
-  const mm = (v) => n(v, Number.isInteger(v) ? 0 : 1);
+  const mm = (v) => `${n(v, Number.isInteger(v) ? 0 : 1)} mm`;
+  const barra = (v) => { const r = nombreBarra(salida.rotulos, v); return r ? `${r} (${mm(v)})` : mm(v); };
 
   async function excel() {
     setError('');
@@ -143,7 +145,7 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
               <tbody>
                 {plan.diametros.map((x) => (
                   <tr key={x.diametroMm} className="border-t border-white/10">
-                    <th scope="row" className="px-2 py-2 text-left font-semibold text-white">{mm(x.diametroMm)}</th>
+                    <th scope="row" className="px-2 py-2 whitespace-nowrap text-left font-semibold text-white">{barra(x.diametroMm)}</th>
                     <td className="px-2">{n(x.piezas)}</td><td className="px-2">{n(x.metrosDemandados, 1)}</td><td className="px-2">{n(x.kgPorMetro, 3)}</td>
                     <td className="px-2">{n(x.kg, 1)}</td><td className="px-2 text-white">{n(x.barras)}</td><td className="px-2">{n(x.porcentajeChatarra, 2)}</td>
                   </tr>
@@ -160,16 +162,18 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
           <h4 className="mt-6 font-display font-bold text-white">{d.cortes}</h4>
           {plan.diametros.map((x) => {
             const faltan = (x.patronesTotal ?? x.patrones.length) - x.patrones.length;
+            const marcas = marcasDe(salida.piezas, x.diametroMm, x.patrones.flatMap((p) => p.cortesM));
             return (
               <details key={x.diametroMm} className="mt-2 rounded-xl border border-white/10 px-4 py-3">
-                <summary className="cursor-pointer font-semibold text-slate-200">Ø {mm(x.diametroMm)} mm · {n(x.barras)} {d.comprar}</summary>
-                <div className="mt-2 max-h-80 overflow-auto" tabIndex={0} role="region" aria-label={`Ø ${x.diametroMm} mm`}>
+                <summary className="cursor-pointer font-semibold text-slate-200">Ø {barra(x.diametroMm)} · {n(x.barras)} {d.comprar}</summary>
+                <div className="mt-2 max-h-80 overflow-auto" tabIndex={0} role="region" aria-label={`Ø ${barra(x.diametroMm)}`}>
                   <table className="w-full text-sm tabular-nums">
                     <thead className="text-slate-400"><tr><th scope="col" className="py-1 pr-4 text-right font-semibold">{d.veces}</th><th scope="col" className="py-1 pr-4 text-left font-semibold">{d.corte}</th><th scope="col" className="py-1 text-right font-semibold">{d.resto}</th></tr></thead>
                     <tbody>{x.patrones.map((p, i) => (
                       <tr key={i} className="border-t border-white/10 align-top"><td className="py-1.5 pr-4 text-right text-white">{n(p.veces)}</td><td className="py-1.5 pr-4">{p.cortesM.map((c) => n(c, 3)).join(' + ')}</td><td className="py-1.5 text-right">{n(p.restoM, 3)}</td></tr>
                     ))}</tbody>
                   </table>
+                  {marcas.length > 0 && <p className="mt-3 text-sm text-slate-400">{d.marcas}: {marcas.map(([l, m]) => `${n(l, 3)} → ${m}`).join(' · ')}</p>}
                   {faltan > 0 && <p className="mt-2 text-sm text-slate-400">{poner(d.faltan, { n: faltan })}</p>}
                 </div>
               </details>

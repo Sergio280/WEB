@@ -1,7 +1,7 @@
 // Lector de la lista pegada y Excel del despiece (app-v2/src/cuenta): npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diametro, leerTabla } from '../app-v2/src/cuenta/leerTabla.js';
+import { diametro, leerTabla, marcasDe, nombreBarra } from '../app-v2/src/cuenta/leerTabla.js';
 import { ambiguo, decimalDe, numero, opciones } from '../app-v2/src/cuenta/numero.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
@@ -77,4 +77,16 @@ test('«1,500» no se adivina: se aclara con los demás números o se pregunta',
 
 test('entiende celdas copiadas entre comillas', () => {
   assert.deepEqual(leerTabla('"1/2"""\t3.2\t4\t"V-1, eje A"').piezas, [{ diametroMm: 12.7, longitudM: 3.2, cantidad: 4, marca: 'V-1, eje A' }]);
+});
+
+test('devuelve las barras con el nombre que les puso el cliente, y de qué marca es cada corte', () => {
+  const r = leerTabla('1/2 3.2 4 V-1\n0.5" 3.2 2 V-2\n#3 1.1 5\nØ12 2 1 C-1\n1 3/8" 4 1\n1 1/2 in 3 1');
+  assert.deepEqual(r.errores, []);
+  assert.equal(nombreBarra(r.rotulos, 12.7), '1/2"');
+  assert.equal(nombreBarra(r.rotulos, 9.5), '#3');        // el servidor puede redondear 9,53
+  assert.equal(nombreBarra(r.rotulos, 35.81), '1 3/8"');
+  assert.equal(nombreBarra(r.rotulos, 12), '');           // en mm no hace falta
+  assert.deepEqual(marcasDe(r.piezas, 12.7, [3.2, 3.2, 2]), [[3.2, 'V-1, V-2']]);
+  assert.deepEqual(marcasDe(r.piezas, 9.53, [1.1]), []);
+  assert.deepEqual(leerTabla('Ø 12 2.5 4 V 1\n12 mm 2.5 4\n# 4 2.5 4').piezas.map((p) => [p.diametroMm, p.cantidad, p.marca]), [[12, 4, 'V 1'], [12, 4, ''], [12.7, 4, '']]);
 });

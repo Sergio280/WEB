@@ -151,9 +151,13 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
       <p className="-mt-2 mb-5 text-sm text-slate-400">{m.desc}</p>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); abrir(e.dataTransfer.files[0]); }}>
         <label htmlFor={`${id}-f`} className="mb-1.5 block text-sm font-semibold text-slate-200">{m.archivo}</label>
-        <input id={`${id}-f`} type="file" accept=".ifc" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`}
-          onChange={(e) => { abrir(e.target.files[0]); e.target.value = ''; }}
-          className="block w-full cursor-pointer rounded-lg border border-dashed border-white/25 bg-ink-900 p-4 text-sm text-slate-300 file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-sm file:font-bold file:text-white hover:border-white/50" />
+        {/* El botón propio del navegador sale en su idioma y dice «sin archivo» con uno ya abierto. */}
+        <label className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-white/25 bg-ink-900 p-4 text-sm text-slate-300 focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/40 hover:border-white/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+          <input id={`${id}-f`} type="file" accept=".ifc" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`} className="sr-only"
+            onChange={(e) => { abrir(e.target.files[0]); e.target.value = ''; }} />
+          <span className="rounded-full bg-brand-600 px-4 py-2 font-bold text-white">{elementos ? m.otroArchivo : m.elegir}</span>
+          <span className="max-sm:hidden">{m.soltar}</span>
+        </label>
         <p id={`${id}-fa`} className="mt-1 text-xs text-slate-400">{m.archivoAyuda}</p>
       </div>
       {lectura !== null && (

@@ -44,13 +44,14 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const [salida, setSalida] = useState(null);
   const [intento, setIntento] = useState(0);
   const [avisado, setAvisado] = useState('');       // de dónde se acaban de traer metrados
-  const refTitulo = useRef(null), refResultado = useRef(null);
+  const [senalar, setSenalar] = useState(false);    // marcar los precios que faltan
+  const refTitulo = useRef(null), refResultado = useRef(null), refFormulario = useRef(null);
 
   // Cada país trae sus palabras, su moneda y su pie.
   useEffect(() => {
     if (!activa || cat?.pais === pais) return undefined;   // sin sesión espera a que se vuelva a entrar
     let vigente = true;
-    setErrores([]); setSalida(null);
+    setErrores([]); setSalida(null); setSenalar(false);
     pedir('presupuesto_catalogo', { pais, idioma: lang }).then((c) => {
       if (!vigente) return;
       const g = leerGuardado(clave(pais)) || {};
@@ -93,7 +94,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const hayAlgo = nombre.trim() || otras.trim() || Object.values(metrados).some((v) => String(v).trim());
   function vaciar() {
     if (!window.confirm(d.vaciarSeguro)) return;
-    setProyecto(VACIO); setSalida(null); setErrores([]); setAvisado('');
+    setProyecto(VACIO); setSalida(null); setErrores([]); setAvisado(''); setSenalar(false);
     refTitulo.current?.focus();
   }
   const conMetrado = (k) => numero(metrados[k]) > 0;
@@ -146,17 +147,21 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const calcular = (ev) => {
     ev.preventDefault();
     setSalida(null);
-    enviar('presupuesto', (r) => { setSalida(r); requestAnimationFrame(() => refResultado.current?.focus()); });
+    enviar('presupuesto', (r) => { setSalida(r); setSenalar(r.sinPrecio.length > 0); requestAnimationFrame(() => refResultado.current?.focus()); });
   };
   const excel = () => enviar('presupuesto_excel', (r) => bajar(r.archivo, nombre.trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) || d.archivo));
 
   // Etiqueta a la izquierda y número a la derecha: se recorre como una tabla.
-  const dato = (k, nombreDato, unidad, valores, set) => (
+  const dato = (k, nombreDato, unidad, valores, set, falta) => (
     <label key={k} className="flex items-center justify-between gap-3 py-1 text-sm">
       <span className="min-w-0 text-slate-200">{nombreDato} <span className="whitespace-nowrap text-slate-400">({unidad})</span></span>
-      <input inputMode="decimal" autoComplete="off" value={valores[k] ?? ''} onChange={(e) => set(k, e.target.value)} className={`${claseCampo} !w-28 shrink-0 !px-2.5 !py-1.5 text-right tabular-nums sm:!w-32`} />
+      <input inputMode="decimal" autoComplete="off" value={valores[k] ?? ''} onChange={(e) => set(k, e.target.value)} data-falta={falta || undefined}
+        className={`${claseCampo} !w-28 shrink-0 !px-2.5 !py-1.5 text-right tabular-nums sm:!w-32 ${falta ? '!border-accent-amber' : ''}`} />
     </label>
   );
+  // Tras un cálculo incompleto se señalan los precios vacíos hasta que se llenan, aunque el resultado ya no esté.
+  const faltaPrecio = (k) => senalar && !String(precios[k] ?? '').trim();
+  const irAPrecios = () => { const x = refFormulario.current?.querySelector('[data-falta]'); x?.scrollIntoView({ block: 'center', behavior: 'instant' }); x?.focus({ preventScroll: true }); };
   const grupo = 'min-w-0 rounded-xl border border-white/10 p-4';
   const leyenda = 'px-1 text-sm font-semibold text-white';
 
@@ -167,7 +172,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
       {avisado && <p role="status" className="mb-5 rounded-xl bg-brand-500/15 px-4 py-3 text-sm text-slate-200">{d.traidos[avisado]}</p>}
       {!cat && !errores.length && <p role="status" className="text-sm text-slate-400">{t.cargando}</p>}
       {cat && (
-        <form onSubmit={calcular} className="space-y-5" noValidate>
+        <form ref={refFormulario} onSubmit={calcular} className="space-y-5" noValidate>
           {/* El país queda fuera de lo que se bloquea: con el teclado no se pierde el sitio. */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
@@ -205,7 +210,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
             <legend className={leyenda}>{poner(d.precios, { moneda: moneda.toUpperCase() || '—' })}</legend>
             <p className="mb-2 text-xs text-slate-400">{cat.nota} {d.preciosAyuda}</p>
             {usados.size
-              ? <div className="grid gap-x-8 md:grid-cols-2">{cat.insumos.filter((i) => usados.has(i.codigo)).map((i) => dato(i.codigo, i.nombre, i.unidad, precios, cambiar(setPrecios)))}</div>
+              ? <div className="grid gap-x-8 md:grid-cols-2">{cat.insumos.filter((i) => usados.has(i.codigo)).map((i) => dato(i.codigo, i.nombre, i.unidad, precios, cambiar(setPrecios), faltaPrecio(i.codigo)))}</div>
               : <p className="text-sm text-slate-300">{d.sinPrecios}</p>}
           </fieldset>
 
@@ -225,12 +230,15 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
       )}
       {!cat && errores.length > 0 && <Boton type="button" tono="suave" onClick={() => setIntento((n) => n + 1)}>{t.reintentar}</Boton>}
       {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} excel={excel} ocupado={ocupado} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} excel={excel} ocupado={ocupado} irAPrecios={irAPrecios} /></div>}
     </Tarjeta>
   );
 }
 
-function Resultado({ t, lang, salida, excel, ocupado }) {
+// En el móvil solo caben la partida y su importe: lo demás va debajo del nombre.
+const MOVIL = 'max-sm:hidden';
+
+function Resultado({ t, lang, salida, excel, ocupado, irAPrecios }) {
   const d = t.presupuesto;
   const reg = region(lang);
   const n = (v, dec = 2) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -245,19 +253,20 @@ function Resultado({ t, lang, salida, excel, ocupado }) {
   return (
     <div className="mt-8 border-t border-white/10 pt-6">
       <h3 className="font-display text-lg font-bold text-white">{d.resultado}</h3>
-      {faltan > 0 && <Aviso className="mt-4"><p className="font-semibold">{d.incompleto}</p><p>{poner(d.faltan, { lista: salida.sinPrecio.join(', ') })}</p></Aviso>}
+      {faltan > 0 && <Aviso className="mt-4"><p className="font-semibold">{d.incompleto}</p><p>{poner(d.faltan, { lista: salida.sinPrecio.join(', ') })}</p><button type="button" className="mt-2 font-semibold underline hover:text-white" onClick={irAPrecios}>{d.irPrecios}</button></Aviso>}
       <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-label={d.resultado}>
-        <table className="w-full min-w-[38rem] text-right text-sm tabular-nums">
+        <table className="w-full text-right text-sm tabular-nums sm:min-w-[38rem]">
           <thead className="text-slate-400"><tr>
-            {d.cols.map((c, i) => <th key={c} scope="col" className={`px-2 py-2 font-semibold ${i < 1 ? 'text-left' : ''}`}>{c}{i > 2 && ` (${salida.moneda})`}</th>)}
+            {d.cols.map((c, i) => <th key={c} scope="col" className={`px-2 py-2 font-semibold ${i < 1 ? 'text-left' : i < 4 ? MOVIL : ''}`}>{c}{i > 2 && ` (${salida.moneda})`}</th>)}
           </tr></thead>
           {salida.capitulos.map((c) => (
             <tbody key={c.item}>
-              <tr className="border-t border-white/30 font-bold text-white"><th scope="rowgroup" colSpan={4} className="px-2 py-2 text-left">{c.item} {c.nombre}</th><td className="px-2">{plata(c.parcial)}</td></tr>
+              <tr className="border-t border-white/30 font-bold text-white"><th scope="rowgroup" className="px-2 py-2 text-left">{c.item} {c.nombre}</th><td className={MOVIL} colSpan={3} /><td className="px-2">{plata(c.parcial)}</td></tr>
               {c.partidas.map((p) => (
                 <tr key={p.item} className="border-t border-white/10">
-                  <th scope="row" className="px-2 py-2 text-left font-normal text-slate-200"><span className="text-slate-400">{p.item}</span> {p.nombre}{p.incompleta && <span className="text-accent-amber"> · {d.incompleta}</span>}</th>
-                  <td className="px-2">{p.unidad}</td><td className="px-2">{n(p.metrado)}</td><td className="px-2">{plata(p.precioUnitario)}</td><td className="px-2">{plata(p.parcial)}</td>
+                  <th scope="row" className="px-2 py-2 text-left font-normal text-slate-200"><span className="text-slate-400">{p.item}</span> {p.nombre}{p.incompleta && <span className="text-accent-amber"> · {d.incompleta}</span>}
+                    <span className="block text-slate-400 sm:hidden">{n(p.metrado)} {p.unidad} × {plata(p.precioUnitario)}</span></th>
+                  <td className={`px-2 ${MOVIL}`}>{p.unidad}</td><td className={`px-2 ${MOVIL}`}>{n(p.metrado)}</td><td className={`px-2 ${MOVIL}`}>{plata(p.precioUnitario)}</td><td className="px-2 align-top max-sm:py-2">{plata(p.parcial)}</td>
                 </tr>
               ))}
             </tbody>
