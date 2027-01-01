@@ -191,7 +191,7 @@ export default function Trial() {
                   configurada, que es el estado por defecto hoy. */}
               <Turnstile onToken={setTurnstileToken} innerRef={turnstileRef} />
 
-              <button type="submit" disabled={submitting} className="w-full rounded-xl bg-brand-500 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-400 disabled:opacity-60">
+              <button type="submit" disabled={submitting} className="w-full rounded-xl bg-brand-550 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-600 disabled:opacity-60">
                 {submitting ? tr.submitting : tr.submit}
               </button>
 

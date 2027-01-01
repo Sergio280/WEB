@@ -8,7 +8,7 @@ export default function AnnounceBar() {
   const { t } = useLang();
   const a = t.announce;
   return (
-    <div className="relative z-50 border-b border-brand-500/20 bg-gradient-to-r from-ink-900 via-brand-800/40 to-ink-900 text-[0.8rem] font-semibold text-slate-200">
+    <aside className="relative z-50 border-b border-brand-500/20 bg-gradient-to-r from-ink-900 via-brand-800/40 to-ink-900 text-[0.8rem] font-semibold text-slate-200">
       <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 whitespace-nowrap px-5 py-2">
         {a.version && (
           <span className="hidden items-center gap-1.5 rounded-full bg-brand-500/15 px-2.5 py-0.5 text-[0.72rem] text-brand-200 ring-1 ring-brand-400/30 md:inline-flex">
@@ -24,6 +24,6 @@ export default function AnnounceBar() {
           {a.cta}
         </a>
       </div>
-    </div>
+    </aside>
   );
 }

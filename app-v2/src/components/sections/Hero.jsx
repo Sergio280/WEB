@@ -117,7 +117,7 @@ export default function Hero() {
             </picture>
             {/* Velo inferior para que el botón se lea sobre cualquier zona de la captura */}
             <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink-950/80 to-transparent" />
-            <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white shadow-glow transition-colors group-hover:bg-brand-400 sm:bottom-4 sm:left-4">
+            <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-brand-550 px-4 py-2 text-sm font-bold text-white shadow-glow transition-colors group-hover:bg-brand-600 sm:bottom-4 sm:left-4">
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M8 5v14l11-7z" /></svg>
               {h.shot.cta}
             </span>

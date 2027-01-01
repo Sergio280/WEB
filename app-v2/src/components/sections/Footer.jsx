@@ -20,7 +20,7 @@ export default function Footer() {
       <div className="mx-auto grid max-w-6xl gap-8 px-5 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <div className="flex items-center gap-2.5 font-display text-lg font-extrabold text-white">
-            <img src="/icono/favicon-32.png" alt="BIMS" className="h-6 w-6 rounded" />
+            <img src="/icono/favicon-32.png" alt="" className="h-6 w-6 rounded" />
             BIMS
           </div>
           <p className="mt-3 text-sm text-slate-400">{f.tagline}</p>

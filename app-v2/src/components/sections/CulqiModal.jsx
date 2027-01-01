@@ -374,7 +374,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => { metodoElegido.current = true; setMethod('culqi'); }}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      !intl ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      !intl ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.methodCulqi}
@@ -382,7 +382,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => { metodoElegido.current = true; setMethod('intl'); }}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      intl ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      intl ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.methodIntl}
@@ -401,7 +401,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => setIntlDuration('monthly')}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      intlDuration === 'monthly' ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      intlDuration === 'monthly' ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.intlMonthly}
@@ -409,7 +409,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => setIntlDuration('yearly')}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      intlDuration === 'yearly' ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      intlDuration === 'yearly' ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.intlYearly}
@@ -443,7 +443,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => setPaymentType('onetime')}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      !isSub ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      !isSub ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.onetime}
@@ -451,7 +451,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                   <button
                     onClick={() => setPaymentType('subscription')}
                     className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                      isSub ? 'bg-brand-500 text-white' : 'text-slate-400'
+                      isSub ? 'bg-brand-550 text-white' : 'text-slate-400'
                     }`}
                   >
                     {c.subscription}
@@ -550,7 +550,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                         setCpCampoError(null);
                       }}
                       className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        cpTipo === o.key ? 'bg-brand-500 text-white' : 'text-slate-400 hover:text-slate-200'
+                        cpTipo === o.key ? 'bg-brand-550 text-white' : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       {o.label}
@@ -627,7 +627,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                 <button
                   onClick={handlePayIntl}
                   disabled={processing}
-                  className="mt-4 w-full rounded-xl bg-brand-500 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-400 disabled:opacity-60"
+                  className="mt-4 w-full rounded-xl bg-brand-550 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-600 disabled:opacity-60"
                 >
                   {processing ? c.processing : c.intlPayBtn.replace('{price}', usdTexto)}
                 </button>
@@ -639,7 +639,7 @@ export default function CulqiModal({ planKey, onClose, errorInicial = '', onErro
                 <button
                   onClick={handlePay}
                   disabled={processing}
-                  className="mt-4 w-full rounded-xl bg-brand-500 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-400 disabled:opacity-60"
+                  className="mt-4 w-full rounded-xl bg-brand-550 px-5 py-3.5 font-bold text-white transition-colors hover:bg-brand-600 disabled:opacity-60"
                 >
                   {processing
                     ? c.processing

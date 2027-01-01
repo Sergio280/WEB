@@ -23,6 +23,7 @@ export default {
           300: '#7db3ff',
           400: '#4d93ff',
           500: '#2d7dff', // azul principal
+          550: '#1f6cec', // el principal con texto blanco encima: contraste 4,8:1 (el 500 se queda en 3,8:1)
           600: '#1a6ac8',
           700: '#0f4d9e',
           800: '#093566',

@@ -15,7 +15,7 @@ function LangToggle({ className = '' }) {
         const destino = lang === 'es' ? 'en' : 'es';
         trackYNavegar('lang_switch', { to: destino }, toggleLang);
       }}
-      aria-label={t.langSwitch.aria}
+      aria-label={`${t.langSwitch.label}: ${t.langSwitch.aria}`}
       title={t.langSwitch.toGo}
       className={`flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-bold text-slate-200 transition-colors hover:border-brand-500/40 hover:text-white ${className}`}
     >
@@ -74,7 +74,7 @@ export default function Navbar() {
     >
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-3.5">
         <a href="#inicio" className="flex items-center gap-2.5 font-display text-lg font-extrabold text-white">
-          <img src="/icono/favicon-32.png" alt="BIMS" className="h-7 w-7 rounded-md" />
+          <img src="/icono/favicon-32.png" alt="" className="h-7 w-7 rounded-md" />
           BIMS
         </a>
 
@@ -117,7 +117,7 @@ export default function Navbar() {
             <LangToggle />
           </li>
           <li>
-            <a href="#trial" className="ml-2 whitespace-nowrap rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-400">
+            <a href="#trial" className="ml-2 whitespace-nowrap rounded-full bg-brand-550 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-600">
               {t.nav.cta}
             </a>
           </li>
@@ -135,7 +135,7 @@ export default function Navbar() {
           <a
             href="#trial"
             onClick={(e) => { track('nav_cta_click', { where: 'mobile_bar' }); irAlAncla(e, '#trial'); }}
-            className="hidden whitespace-nowrap rounded-full bg-brand-500 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-400 min-[360px]:inline-flex"
+            className="hidden whitespace-nowrap rounded-full bg-brand-550 px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-600 min-[360px]:inline-flex"
           >
             {t.nav.ctaShort}
           </a>
@@ -192,7 +192,7 @@ export default function Navbar() {
             <a
               href="#trial"
               onClick={(e) => irAlAncla(e, '#trial')}
-              className="mt-1 block rounded-full bg-brand-500 px-4 py-2.5 text-center text-sm font-bold text-white"
+              className="mt-1 block rounded-full bg-brand-550 px-4 py-2.5 text-center text-sm font-bold text-white"
             >
               {t.nav.cta}
             </a>
