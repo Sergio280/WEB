@@ -22,15 +22,17 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
   const [ocupado, setOcupado] = useState(false);
   const [salida, setSalida] = useState(null);
   const [elegida, setElegida] = useState(null);
-  const refResultado = useRef(null), refAviso = useRef(null);
+  const refResultado = useRef(null), refAviso = useRef(null), enfocar = useRef(false);
 
   // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
   const poner1 = (cambios) => { setDatos((x) => ({ ...x, ...cambios })); setSalida(null); };
   useEffect(() => {
     if (!traido) return;
     poner1({ lista: traido.lista, unidad: 'mm' }); setErrores([]);
-    refAviso.current?.focus({ preventScroll: true });
+    enfocar.current = true;
   }, [traido]);
+  // El aviso no existe hasta que la lista cambia: el foco espera a que se dibuje.
+  useEffect(() => { if (enfocar.current && refAviso.current) { enfocar.current = false; refAviso.current.focus({ preventScroll: true }); } });
   const deFila = (codigo, fila) => poner(t.errores.fila, { fila, error: t.errores[codigo] });
 
   async function calcular(ev) {
