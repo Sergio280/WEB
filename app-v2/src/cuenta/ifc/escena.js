@@ -41,13 +41,17 @@ export function crearEscena(lienzo, alElegir) {
   // Se dibuja solo cuando algo cambia: un bucle fijo gasta batería sin motivo.
   let pedido = 0;
   const esfera = new Sphere();   // todo el modelo
+  const eje = new Vector3();
   const dibujar = () => {
     pedido ||= requestAnimationFrame(() => {
       pedido = 0;
       // Planos de corte ceñidos al modelo: con holgura, una cara tapada asoma por delante de otra cercana.
       const d = camara.position.distanceTo(esfera.center), r = esfera.radius || 1;
       camara.near = Math.max(d - r, r / 2000); camara.far = d + r * 1.01; camara.updateProjectionMatrix();
-      sol.position.copy(camara.position); sol.target.position.copy(mandos.target);
+      // La luz va con la cámara, algo a su izquierda y por encima: de frente, dos fachadas salen del mismo gris.
+      const lado = camara.position.distanceTo(mandos.target);
+      sol.position.copy(camara.position).addScaledVector(eje.setFromMatrixColumn(camara.matrix, 0), -0.8 * lado).addScaledVector(eje.setFromMatrixColumn(camara.matrix, 1), 0.4 * lado);
+      sol.target.position.copy(mandos.target);
       render.render(escena, camara);
     });
   };
@@ -132,14 +136,23 @@ export function crearEscena(lienzo, alElegir) {
     mostrarEncofrado(si) { if (encofrado) { encofrado.visible = lineas.visible = si; dibujar(); } },
     /** Encuadra los elementos que cumplan `cuales`; sin ninguno, todo el modelo. @param aire 1 = ceñido */
     centrar(cuales, aire = 1) {
-      if (!lienzo.parentElement.clientWidth) { encuadrar = () => this.centrar(cuales, aire); return; }
+      const { clientWidth: w, clientHeight: h } = lienzo.parentElement;   // la cámara puede no saberlo aún
+      if (!w || !h) { encuadrar = () => this.centrar(cuales, aire); return; }
       const caja = new Box3(), obra = (c) => cerca.intersectsBox(c);
       cajas.forEach((c, i) => { if (cuales(i) && obra(c)) caja.union(c); });
       if (caja.isEmpty()) cajas.filter(obra).forEach((c) => caja.union(c));
       if (caja.isEmpty()) return;
-      const centro = caja.getCenter(new Vector3()), radio = Math.max(caja.getSize(new Vector3()).length() / 2, 0.5);
-      const lejos = (radio / Math.sin((camara.fov * Math.PI) / 360)) * Math.max(1, 1 / camara.aspect) * 0.92 * aire;
-      camara.position.copy(centro).add(new Vector3(-0.55, -0.7, 0.5).normalize().multiplyScalar(lejos));
+      const centro = caja.getCenter(new Vector3()), hacia = new Vector3(-0.55, -0.7, 0.5).normalize();
+      // Lo justo para que las ocho esquinas de la caja queden dentro de la vista.
+      const derecha = new Vector3().crossVectors(camara.up, hacia).normalize(), arriba3 = new Vector3().crossVectors(hacia, derecha);
+      const alto = Math.tan((camara.fov * Math.PI) / 360), ancho = (alto * w) / h, p = new Vector3();
+      let lejos = 0.5;
+      for (let i = 0; i < 8; i++) {
+        p.set(i & 1 ? caja.max.x : caja.min.x, i & 2 ? caja.max.y : caja.min.y, i & 4 ? caja.max.z : caja.min.z).sub(centro);
+        lejos = Math.max(lejos, p.dot(hacia) + Math.max(Math.abs(p.dot(derecha)) / ancho, Math.abs(p.dot(arriba3)) / alto));
+      }
+      lejos *= 1.06 * aire;
+      camara.position.copy(centro).addScaledVector(hacia, lejos);
       mandos.target.copy(centro); mandos.maxDistance = lejos * 8; mandos.update(); dibujar();
     },
     destruir() {
