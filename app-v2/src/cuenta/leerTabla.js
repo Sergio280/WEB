@@ -1,20 +1,12 @@
 // Lee la lista de barras que el cliente pega desde Excel o escribe a mano.
 // Columnas: diámetro · longitud · cantidad · marca (opcional).
+import { numero } from './numero.js';
 
 // Diámetro NOMINAL de las barras en pulgadas, por octavos. Las mayores de 1" no
 // miden su fracción: la de 1 1/4" (#10) mide 32,26 mm, no 31,75, y pesa un 3 % más.
 const OCTAVOS = { 2: 6.35, 3: 9.53, 4: 12.7, 5: 15.88, 6: 19.05, 7: 22.23, 8: 25.4, 9: 28.65, 10: 32.26, 11: 35.81, 14: 43, 18: 57.33 };
 const enPulgadas = (pulg) => OCTAVOS[pulg * 8] ?? Math.round(pulg * 2540) / 100;
 const DIAMETRO_MIN = 4;
-
-/** Número con coma o punto decimal: «1,25» · «1.25» · «1.234,5» · «1,234.5». NaN si no lo es. */
-export function numero(s) {
-  let t = String(s ?? '').trim().replace(/\s/g, '');
-  const coma = t.lastIndexOf(','), punto = t.lastIndexOf('.');
-  if (coma >= 0 && punto >= 0) t = coma > punto ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
-  else if (coma >= 0) t = t.replace(',', '.');
-  return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
-}
 
 /** Diámetro en mm: «12», «Ø12 mm», «1/2"», «1 3/8"», «#4». NaN si no se entiende. */
 export function diametro(s) {
@@ -32,6 +24,9 @@ export function diametro(s) {
 
 const METROS = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048 };
 export const UNIDADES = Object.keys(METROS);
+
+/** Una celda copiada entre comillas, con las suyas dobladas: se devuelve como estaba. */
+export const sinComillas = (x) => { const t = x.trim(); return /^"([^"]|"")*"$/.test(t) ? t.slice(1, -1).replace(/""/g, '"').trim() : t; };
 
 function separar(linea) {
   for (const s of ['\t', ';', '|']) if (linea.includes(s)) return linea.split(s);
@@ -52,7 +47,7 @@ export function leerTabla(texto, unidad = 'm') {
   let primera = true;
   lineas.forEach((linea, i) => {
     if (!linea.trim()) return;
-    const [d, l, n, ...resto] = separar(linea).map((x) => x.trim());
+    const [d, l, n, ...resto] = separar(linea).map(sinComillas);
     const eraPrimera = primera;
     primera = false;
     // Encabezado: la primera línea no tiene ningún número donde van los datos.

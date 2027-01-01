@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { familia, materialesIniciales, pareceConcreto } from '../app-v2/src/cuenta/ifc/concreto.js';
+import { familia, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { prepararEnvio } from '../app-v2/src/cuenta/ifc/envio.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
@@ -18,6 +18,17 @@ test('reconoce el concreto vaciado en obra por su nombre', () => {
   const e = (material, categoria = 'muros') => ({ material, categoria });
   assert.deepEqual([...materialesIniciales([e('Concreto'), e(''), e('Ladrillo'), e('Concreto', '')])], ['Concreto']);
   assert.deepEqual([...materialesIniciales([e(''), e('Ladrillo')])], ['']);   // sin pistas: lo que no tiene material
+});
+
+test('dice qué concreto no se mide', () => {
+  const m = new Set(['C30']), e = (tipo, material, categoria = '') => sinMedir({ tipo, material, categoria }, m);
+  assert.equal(e('IfcBuildingElementProxy', 'Concreto'), 'otros');
+  assert.equal(e('IfcRampFlight', 'Hormigón'), 'otros');
+  assert.equal(e('IfcPile', 'C30', 'pilotes'), 'pilotes');
+  assert.equal(e('IfcPile', 'Acero', 'pilotes'), '');
+  assert.equal(e('IfcWindow', 'Concreto'), '');               // un alféizar no es estructura
+  assert.equal(e('IfcBuildingElementProxy', 'Grout'), '');
+  assert.equal(e('IfcColumn', 'Concreto', 'columnas'), '');   // esta ya sale en la lista de materiales
 });
 
 test('los elementos iguales se reconocen sin el número que añade Revit', () => {

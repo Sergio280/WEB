@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
-import { leerTabla, numero, UNIDADES } from './leerTabla.js';
+import { leerTabla, UNIDADES } from './leerTabla.js';
+import { numero } from './numero.js';
 import { aceroDe } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
@@ -63,7 +64,7 @@ export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
             <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={() => poner1({ lista: d.textoEjemplo, unidad: 'm' })}>{d.ejemplo}</button>
           </div>
           <textarea id={`${id}-l`} aria-describedby={`${id}-la`} rows={9} spellCheck={false} wrap="off" value={lista}
-            onChange={(e) => poner1({ lista: e.target.value })} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+            onChange={(e) => poner1({ lista: e.target.value })} className={`${claseCampo} font-mono sm:text-sm`} style={{ tabSize: 12 }} />
           <p id={`${id}-la`} className="mt-1 text-xs text-slate-400">{d.ayuda}</p>
         </div>
         <div className="space-y-4">

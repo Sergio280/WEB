@@ -54,16 +54,17 @@ exports.handler = async (event) => {
     const largo = (event.body || '').length;
     if (largo > TIPOS.encofrado.max) return responder(413, { error: 'modelo_grande' });
 
-    let b;
-    try { b = JSON.parse(event.body || '{}') || {}; } catch { return responder(400, { error: 'datos' }); }
-    const tipo = Object.hasOwn(TIPOS, b.tipo) ? TIPOS[b.tipo] : null;
-    if (!tipo || !b.datos) return responder(400, { error: 'datos' });
-    if (largo > (tipo.max || MAX_CUERPO)) return responder(413, { error: 'demasiadas_filas' });
-    const { ruta } = tipo;
-
     try {
+        // Antes de leer nada: un cuerpo de 6 MB sin sesión no merece ni abrirse.
         const uid = await leerSesion(event);
         if (!uid) return responder(401, { error: 'sesion' });
+
+        let b;
+        try { b = JSON.parse(event.body || '{}') || {}; } catch { return responder(400, { error: 'datos' }); }
+        const tipo = Object.hasOwn(TIPOS, b.tipo) ? TIPOS[b.tipo] : null;
+        if (!tipo || !b.datos) return responder(400, { error: 'datos' });
+        if (largo > (tipo.max || MAX_CUERPO)) return responder(413, { error: 'demasiadas_filas' });
+        const { ruta } = tipo;
 
         const u = (await db.ref(`users_v2/${uid}`).once('value')).val() || {};
         const licencia = leerLicencia(u), completo = licencia.dePago, limite = limiteDe(licencia);

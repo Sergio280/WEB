@@ -51,6 +51,7 @@ export function crearEscena(lienzo, alElegir) {
     });
   };
   mandos.addEventListener('change', dibujar);
+  lienzo.addEventListener('webglcontextrestored', dibujar);   // el móvil lo descarta al cambiar de aplicación
   let encuadrar = null;   // encuadre pedido antes de conocer el tamaño (modelo cargado en otra sección)
   const tamano = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = lienzo.parentElement;
@@ -139,7 +140,7 @@ export function crearEscena(lienzo, alElegir) {
     },
     destruir() {
       cancelAnimationFrame(pedido); tamano.disconnect(); mandos.dispose();
-      lienzo.removeEventListener('pointerdown', abajo); lienzo.removeEventListener('pointerup', arriba);
+      lienzo.removeEventListener('webglcontextrestored', dibujar); lienzo.removeEventListener('pointerdown', abajo); lienzo.removeEventListener('pointerup', arriba);
       quitar(modelo); quitar(encofrado); quitar(lineas); render.dispose();
     },
   };

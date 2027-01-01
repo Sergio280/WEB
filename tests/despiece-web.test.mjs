@@ -1,12 +1,13 @@
 // Lector de la lista pegada y Excel del despiece (app-v2/src/cuenta): npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, diametro, leerTabla } from '../app-v2/src/cuenta/leerTabla.js';
+import { diametro, leerTabla } from '../app-v2/src/cuenta/leerTabla.js';
+import { ambiguo, decimalDe, numero, opciones } from '../app-v2/src/cuenta/numero.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
 test('números con coma o punto decimal', () => {
-  for (const [s, v] of [['1,25', 1.25], ['1.25', 1.25], ['1.234,5', 1234.5], ['1,234.5', 1234.5], [' 3 ', 3], ['.5', 0.5]]) assert.equal(numero(s), v, s);
-  for (const s of ['', 'x', '1,2,3', '--1', undefined, '1e9']) assert.ok(Number.isNaN(numero(s)), String(s));
+  for (const [s, v] of [['1,25', 1.25], ['1.25', 1.25], ['1.234,5', 1234.5], ['1,234.5', 1234.5], [' 3 ', 3], ['.5', 0.5], ['1 234,5', 1234.5], ['1.234.567', 1234567], ['1,234,567', 1234567], ['1.234.567,8', 1234567.8]]) assert.equal(numero(s), v, s);
+  for (const s of ['', 'x', '1,2,3', '--1', undefined, '1e9', '3 5', '1.23,4,5', '12.34,5', '1,2.345,6']) assert.ok(Number.isNaN(numero(s)), String(s));
 });
 
 test('diámetros en mm, pulgadas y número de barra', () => {
@@ -57,4 +58,23 @@ test('el ejemplo de cada idioma se lee entero, y los dos idiomas tienen los mism
   }
   const claves = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? claves(v, `${p}${k}.`) : [p + k]));
   assert.deepEqual(claves(TEXTOS.es), claves(TEXTOS.en));
+});
+
+test('«1,500» no se adivina: se aclara con los demás números o se pregunta', () => {
+  for (const s of ['1,500', '9.000', '12.345', '-1,500']) assert.ok(ambiguo(s), s);
+  for (const s of ['0,125', '0.500', '1,50', '1500', '1.234,5', '1,2345', '1.234.567', '']) assert.ok(!ambiguo(s), s);
+  assert.equal(numero('1,500', '.'), 1500);
+  assert.equal(numero('1,500', ','), 1.5);
+  assert.equal(numero('9.000', ','), 9000);
+  assert.deepEqual(opciones('1,500'), ['1500', '1,50']);
+  assert.deepEqual(opciones('12.345'), ['12345', '12.35']);
+  assert.equal(decimalDe(['1,500', '35.50']), '.');
+  assert.equal(decimalDe(['1.500', '35,5', '1.234,5']), ',');
+  assert.equal(decimalDe(['1.234.567']), ',');
+  assert.equal(decimalDe(['1,500', '20', 'x']), undefined);
+  assert.equal(decimalDe(['1,5', '1.5']), undefined);   // mezcla: no se fía
+});
+
+test('entiende celdas copiadas entre comillas', () => {
+  assert.deepEqual(leerTabla('"1/2"""\t3.2\t4\t"V-1, eje A"').piezas, [{ diametroMm: 12.7, longitudM: 3.2, cantidad: 4, marca: 'V-1, eje A' }]);
 });

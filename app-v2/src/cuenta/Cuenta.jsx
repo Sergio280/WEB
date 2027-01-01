@@ -31,7 +31,11 @@ export default function Cuenta({ lang }) {
 
   function cargar() {
     setError('');
-    return cuenta('ver').then((d) => { borradoresDe(d.correo); setDatos(d); setCaducada(false); }, (e) => {
+    return cuenta('ver').then((d) => {
+      borradoresDe(d.correo);
+      if (datos && datos.correo !== d.correo) setTraido(null);   // entró otra persona
+      setDatos(d); setCaducada(false);
+    }, (e) => {
       if (e.codigo === 'sesion') setDatos(null);
       else setError(textoDe(t, e));
     });

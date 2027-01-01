@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CATEGORIAS, familia, materialesIniciales } from './ifc/concreto.js';
+import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
 import { MAX_BYTES, prepararEnvio } from './ifc/envio.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
@@ -46,7 +46,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [sin3d, setSin3d] = useState(false);
-  const refLienzo = useRef(null), refEscena = useRef(null), refCancelar = useRef(null), refResultado = useRef(null);
+  const refLienzo = useRef(null), refEscena = useRef(null), refCancelar = useRef(null), refResultado = useRef(null), refElegido = useRef(null);
   useEffect(() => () => refCancelar.current?.(), []);
 
   const elementos = modelo?.elementos;
@@ -117,6 +117,11 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
     return [...cuenta].sort((a, b) => b[1] - a[1]);
   }, [elementos]);
   const aMedir = (elementos || []).filter((e) => seMide(e) && enPlanta(e));
+  // Concreto que no entra en la cuenta. Lo que el cliente ya ha decidido deja de avisarse.
+  const aparte = (elementos || []).filter((e) => enPlanta(e) && !(e.id in cambios) && sinMedir(e, materiales));
+  const gruposAparte = ['otros', 'pilotes'].map((g) => [g, aparte.filter((e) => sinMedir(e, materiales) === g).length]).filter(([, n]) => n);
+  const revisarAparte = () => { elegirDeLista(elementos.indexOf(aparte[0])); setIguales(true); setVerResto(true); refElegido.current?.focus(); };
+  const dejarAparte = () => setCambios((s) => ({ ...s, ...Object.fromEntries(aparte.map((e) => [e.id, ''])) }));
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
 
   async function calcular() {
@@ -138,7 +143,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   const medida = actual && medidas.get(actual.id);
   // La misma elección que con el ratón, para quien usa teclado o busca un elemento por su nombre.
   const buscado = busca.trim().toLowerCase();
-  const filas = (elementos || []).map((e, i) => [e, i]).filter(([e]) => e.categoria && enPlanta(e) && (!buscado || `${e.nombre} ${e.tipo} ${e.material}`.toLowerCase().includes(buscado)));
+  const filas = (elementos || []).map((e, i) => [e, i]).filter(([e]) => (e.categoria || sinMedir(e, materiales)) && enPlanta(e) && (!buscado || `${e.nombre} ${e.tipo} ${e.material}`.toLowerCase().includes(buscado)));
   const check = 'h-4 w-4 shrink-0 accent-brand-500';
 
   return (
@@ -227,7 +232,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
               <p className="mt-1 text-xs text-slate-400">{m.materialesAyuda}</p>
             </fieldset>
 
-            <div className="rounded-xl border border-white/10 bg-ink-900 p-4 text-sm" aria-live="polite">
+            <div ref={refElegido} tabIndex={-1} className="rounded-xl border border-white/10 bg-ink-900 p-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-400" aria-live="polite">
               {actual ? (
                 <>
                   <p className="break-words font-semibold text-white">{actual.nombre || actual.tipo}</p>
@@ -249,6 +254,15 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
 
             <div>
               <p className="mb-3 text-sm text-slate-300">{porCategoria.length ? poner(m.seMediran, { lista: porCategoria.map(([c, k]) => `${m.categorias[c].toLowerCase()} (${n(k, 0)})`).join(', ') }) : m.nada}</p>
+              {aparte.length > 0 && (
+                <Aviso className="mb-4">
+                  <p>{poner(m.aparte, { lista: gruposAparte.map(([g, k]) => poner(m.grupos[g], { n: n(k, 0) })).join('; ') })}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+                    <button type="button" className="underline hover:text-white" onClick={revisarAparte}>{m.revisarAparte}</button>
+                    <button type="button" className="underline hover:text-white" onClick={dejarAparte}>{m.dejarAparte}</button>
+                  </div>
+                </Aviso>
+              )}
               <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? m.calculando : m.calcular}</Boton>
               <p className="mt-3 text-xs text-slate-400">{m.envio}</p>
             </div>

@@ -42,18 +42,21 @@ export function leerIfc(api, modelo, avance = () => {}) {
   const lista = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(valor);
 
   // ── Qué es cada elemento ──
+  const identidad = (l, tipo) => {
+    // Revit repite el tipo dentro del nombre: no se dice dos veces.
+    const propio = texto(l?.Name), deTipo = texto(l?.ObjectType).replace(/^_[\w$-]{20,}$/, '');   // Tekla pone ahí un código interno
+    return { nombre: propio.includes(deTipo) ? propio : [propio, deTipo].filter(Boolean).join(' · '), tipo: api.GetNameFromTypeCode(l?.type ?? tipo) };
+  };
   const ficha = new Map();
   for (const [tipo, categoria] of TIPOS) {
     for (const id of ids(tipo)) {
       const l = linea(id);
       const predefinido = String(valor(l?.PredefinedType) ?? '');
-      // Revit repite el tipo dentro del nombre: no se dice dos veces.
-      const propio = texto(l?.Name), deTipo = texto(l?.ObjectType);
-      const nombre = propio.includes(deTipo) ? propio : [propio, deTipo].filter(Boolean).join(' · ');
+      const yo = identidad(l, tipo), { nombre } = yo;
       let c = categoria;
       if (c === 'losas' && (predefinido === 'BASESLAB' || DE_CIMENTACION.test(nombre))) c = 'cimentacion';
       else if (c === 'losas' && predefinido === 'LANDING') c = 'escaleras';
-      ficha.set(id, { categoria: c, nombre, tipo: api.GetNameFromTypeCode(l?.type ?? tipo) });
+      ficha.set(id, { ...yo, categoria: c });
     }
   }
 
@@ -71,7 +74,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
       const nombres = lista(l[k]).map((x) => nombreMaterial(x, hondo + 1)).filter(Boolean);
       if (nombres.length) return nombres.find(pareceConcreto) || nombres[0];
     }
-    return texto(l.Name);
+    return texto(l.Name).replace(/\s\d{5,}$/, '');   // ArchiCAD añade su número interno: «Stahlbeton 2747937872»
   }
   const material = new Map();
   for (const id of ids(IFCRELASSOCIATESMATERIAL)) {
@@ -95,7 +98,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
   // ── Geometría. web-ifc la da con Y hacia arriba ──
   const elementos = [];
   api.StreamAllMeshes(modelo, (malla, i, total) => {
-    const f = ficha.get(malla.expressID), cuerpos = [];
+    const f = ficha.get(malla.expressID) || identidad(linea(malla.expressID)), cuerpos = [];
     let color = [0.75, 0.75, 0.75, 1];
     for (let g = 0; g < malla.geometries.size(); g++) {
       const pieza = malla.geometries.get(g);
@@ -116,7 +119,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
     }
     if (cuerpos.length) {
       elementos.push({
-        id: malla.expressID, nombre: f?.nombre || '', tipo: f?.tipo || '', categoria: f?.categoria || '', cuerpos, color,
+        id: malla.expressID, nombre: f.nombre, tipo: f.tipo || '', categoria: f.categoria || '', cuerpos, color,
         material: subir(malla.expressID, (x) => material.get(x)) || '', planta: numero.get(subir(malla.expressID, (x) => plantaDe.get(x))) ?? -1,
       });
     }

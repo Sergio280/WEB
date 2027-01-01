@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { numero } from './leerTabla.js';
+import { ambiguo, numero, opciones } from './numero.js';
 import { leerPartidas } from './leerPartidas.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
@@ -14,9 +14,9 @@ const clave = (pais) => `bims_presupuesto_${pais}`;
 const deSerie = (l) => (l.porcentaje == null ? '' : String(l.porcentaje));
 const VACIO = { nombre: '', metrados: {}, desperdicio: '5', otras: '' };
 
-const paisInicial = () => {
+const paisInicial = (lang) => {
   const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));
-  return r || 'PE';
+  return r || (lang === 'en' ? 'XX' : 'PE');   // XX = otro país: pide la moneda y el impuesto
 };
 
 function bajar(base64, nombre) {
@@ -32,7 +32,7 @@ function bajar(base64, nombre) {
 export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }) {
   const d = t.presupuesto;
   const id = useId();
-  const [pais, setPais] = useBorrador('pais', paisInicial());
+  const [pais, setPais] = useBorrador('pais', paisInicial(lang));
   const [cat, setCat] = useState(null);             // el catálogo, con `pais`: el país al que corresponde
   const [proyecto, setProyecto] = useBorrador('presupuesto', VACIO);
   const { nombre, metrados, desperdicio, otras } = proyecto;
@@ -103,17 +103,19 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   /** Lee el formulario. Con errores los muestra y devuelve null. */
   function leer() {
     const fallos = [];
-    const tabla = (valores, filas, nombreDe, vale, codigo) => Object.fromEntries(filas.flatMap((k) => {
-      if (!String(valores[k] ?? '').trim()) return [];
-      const v = numero(valores[k]);
-      if (!vale(v)) fallos.push(poner(t.errores[codigo], { nombre: nombreDe(k) }));
+    const sinDecimales = cat.decimales === 0;   // «9.000» pesos chilenos solo puede ser nueve mil
+    const tabla = (valores, filas, nombreDe, enMiles) => Object.fromEntries(filas.flatMap((k) => {
+      const s = String(valores[k] ?? '').trim();
+      if (!s) return [];
+      const dudoso = ambiguo(s), v = numero(dudoso && enMiles ? s.replace(/[.,]/, '') : s);
+      if (!(v >= 0)) fallos.push(poner(t.errores.dato, { nombre: nombreDe(k) }));
+      else if (dudoso && !enMiles) { const [a, b] = opciones(s); fallos.push(poner(t.errores.ambiguo, { valor: s, nombre: nombreDe(k), a, b })); }
       return [[k, v]];
     }));
     const nombrePartida = (k) => partidas.find((p) => p.codigo === k).nombre;
     const nombreInsumo = (k) => cat.insumos.find((i) => i.codigo === k).nombre;
-    const positivo = (v) => v >= 0;
-    const m = tabla(metrados, partidas.map((p) => p.codigo), nombrePartida, positivo, 'dato');
-    const p = tabla(precios, [...usados], nombreInsumo, positivo, 'dato');
+    const m = tabla(metrados, partidas.map((p) => p.codigo), nombrePartida, false);
+    const p = tabla(precios, [...usados], nombreInsumo, sinDecimales);
     const pcts = {};
     for (const l of cat.pie) {
       const v = numero(pct[l.clave]);
@@ -123,7 +125,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
     const merma = numero(desperdicio);
     if (usados.has('acero') && !(merma >= 0 && merma <= 50)) fallos.push(t.errores.desperdicio_invalido);
     if (!cat.moneda && !/^[A-Za-z]{3}$/.test(moneda.trim())) fallos.push(t.errores.moneda_invalida);
-    const o = leerPartidas(otras);
+    const o = leerPartidas(otras, sinDecimales);
     for (const e of o.errores) fallos.push(poner(t.errores.fila, { fila: e.fila, error: t.errores[e.codigo] }));
     if (!fallos.length && !Object.values(m).some((v) => v > 0) && !o.partidas.length) fallos.push(t.errores.sin_metrados);
     if (fallos.length) {
@@ -209,7 +211,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
 
           <div>
             <label htmlFor={`${id}-o`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.otras}</label>
-            <textarea id={`${id}-o`} aria-describedby={`${id}-oa`} rows={4} spellCheck={false} wrap="off" value={otras} onChange={(e) => delProyecto('otras')(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+            <textarea id={`${id}-o`} aria-describedby={`${id}-oa`} rows={4} spellCheck={false} wrap="off" value={otras} onChange={(e) => delProyecto('otras')(e.target.value)} className={`${claseCampo} font-mono sm:text-sm`} style={{ tabSize: 12 }} />
             <p id={`${id}-oa`} className="mt-1 text-xs text-slate-400">{d.otrasAyuda}</p>
           </div>
 

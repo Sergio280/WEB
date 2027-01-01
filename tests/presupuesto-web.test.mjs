@@ -31,3 +31,13 @@ test('los textos en español e inglés tienen las mismas claves', () => {
   const claves = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? claves(v, `${pre}${k}.`) : [pre + k])).sort();
   assert.deepEqual(claves(TEXTOS.en), claves(TEXTOS.es));
 });
+
+test('partidas: un número ambiguo se resuelve con la tabla, con la moneda o se pregunta; nunca se adivina', () => {
+  const de = (s, x) => { const r = leerPartidas(s, x); return r.errores[0]?.codigo ?? r.partidas.map((p) => [p.cantidad, p.precio]); };
+  assert.deepEqual(de('Madera\tm3\t2\t1,500\nClavos\tkg\t3\t6.50'), [[2, 1500], [3, 6.5]]);
+  assert.deepEqual(de('Madera\tm3\t2\t1.500\nClavos\tkg\t3\t6,50'), [[2, 1500], [3, 6.5]]);
+  assert.equal(de('Madera\tm3\t2\t1,500'), 'numero_ambiguo');
+  assert.equal(de('Madera\tm3\t1.500\t20'), 'numero_ambiguo');
+  assert.deepEqual(de('Madera\tm3\t2\t9.000', true), [[2, 9000]]);   // pesos chilenos
+  assert.deepEqual(de('A\tm\t1\tS/ 1,234.50\nB\tm\t1\t$ 35\nC\tm\t1\tUS$ 3.5\nD\tm\t1\t12 €'), [[1, 1234.5], [1, 35], [1, 3.5], [1, 12]]);
+});
