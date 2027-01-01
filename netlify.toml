@@ -27,6 +27,12 @@
 [functions."trial-nurture"]
   schedule = "@daily"
 
+# ── Función programada: vigila el servidor privado de cálculo ─────────────────
+# Cada hora pide un cálculo de prueba y avisa a soporte si deja de responder bien.
+# Sin CALCULO_URL no hace nada.
+[functions."vigilar-calculo"]
+  schedule = "@hourly"
+
 # ── Geolocalización por IP (idioma automático de la landing) ──────────────────
 # Edge function que devuelve el país del visitante (context.geo) en /api/geo.
 # La landing /v2 la usa para mostrar la página en inglés fuera de países

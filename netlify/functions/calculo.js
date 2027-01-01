@@ -7,10 +7,10 @@
 //   CALCULO_URL      dirección del servidor, sin barra final
 //   CALCULO_SECRETO  el mismo valor que en el servidor (32 caracteres o más)
 // ─────────────────────────────────────────────────────────────────────────────
-const crypto = require('crypto');
 const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
 const { limiteDe, contar, vistaCupo } = require('./_lib/cupo');
+const { configurado, firmar, pedirCalculo } = require('./_lib/servidor-calculo');
 
 // La geometría del concreto pesa; una función de Netlify admite 6 MB, de ida y de vuelta.
 const MAX_NETLIFY = 5_800_000;
@@ -26,14 +26,7 @@ const TIPOS = {
     encofrado:            { ruta: '/v1/encofrado', max: MAX_NETLIFY, porTrozos: true, recortar: (s) => ({ ...s, elementos: null }) },
 };
 const MAX_CUERPO = 1024 * 1024;
-// Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
-// corta Netlify, no da tiempo a devolver el cupo ni a responder con un error claro.
-const PLAZO_MS = 8_000;
 const PATRONES_MUESTRA = 2;
-
-function firmar(secreto, fecha, ruta, cuerpo) {
-    return crypto.createHmac('sha256', secreto).update(`${fecha}\n${ruta}\n`).update(cuerpo).digest('hex');
-}
 
 // El recorte se hace AQUÍ: lo que no se envía al navegador no se puede copiar.
 function recortar(salida) {
@@ -51,9 +44,7 @@ exports.handler = async (event) => {
     if (event.httpMethod !== 'POST') return responder(405, { error: 'metodo' });
     if (!origenPermitido(event)) return responder(403, { error: 'origen' });
 
-    const url = (process.env.CALCULO_URL || '').replace(/\/+$/, '');
-    const secreto = (process.env.CALCULO_SECRETO || '').trim();
-    if (!url || !secreto) return responder(503, { error: 'no_disponible' });
+    if (!configurado()) return responder(503, { error: 'no_disponible' });
     const largo = (event.body || '').length;
     if (largo > MAX_NETLIFY) return responder(413, { error: 'modelo_grande' });
 
@@ -75,24 +66,8 @@ exports.handler = async (event) => {
         const uso = tipo.gratis ? null : await contar(uid, limite, b.sigue === true && tipo.porTrozos);
         if (!uso && !tipo.gratis) return responder(429, { error: 'limite_dia', limite });
 
-        const cuerpo = JSON.stringify(b.datos);
-        const fecha = String(Math.floor(Date.now() / 1000));
-        let r, salida;
-        try {
-            r = await fetch(url + ruta, {
-                method:  'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Bims-Fecha': fecha, 'X-Bims-Firma': firmar(secreto, fecha, ruta, cuerpo),
-                },
-                body:   cuerpo,
-                signal: AbortSignal.timeout(PLAZO_MS),
-            });
-            salida = await r.json();
-        } catch (e) {
-            console.error('[calculo] servidor sin respuesta:', e.name);
-            r = null;
-        }
+        let r = null, salida;
+        try { ({ r, salida } = await pedirCalculo(ruta, b.datos)); } catch (e) { console.error('[calculo] servidor sin respuesta:', e.name); }
         if (!r?.ok) {
             await uso?.devolver(); // un fallo no gasta el cupo
             // 422 = dato del cliente, con su código y su fila. El resto es nuestro.

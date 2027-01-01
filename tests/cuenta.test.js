@@ -363,3 +363,28 @@ test('borrar una cuenta desde el panel no deja rastro de la cuenta web', async (
     assert.ok(!JSON.stringify(DB).includes('u1') && !JSON.stringify(DB).includes('ana@'), JSON.stringify(DB));
     assert.deepEqual([DB.users_v2.u9.email, DB.calculo_uso.u9.n], ['otra@obra.pe', 1]);
 });
+
+test('si el servidor de cálculo se cae se avisa una vez, y otra cuando vuelve', async (t) => {
+    t.mock.method(global, 'setTimeout', (f) => { queueMicrotask(f); });
+    const { handler: vigilar } = require('../netlify/functions/vigilar-calculo');
+    const bien = () => ({ ok: true, status: 200, json: async () => ({ planes: [{ barras: 1 }] }) });
+    const pasa = async (s) => { correos = []; servidor = s; return [(await vigilar()).body, correos.map((c) => `${c.to} ${c.subject}`)]; };
+
+    assert.deepEqual(await pasa(bien), ['ok', []]);
+    const caido = () => { throw Object.assign(new Error('x'), { name: 'TimeoutError' }); };
+    assert.deepEqual(await pasa(caido), ['No contesta a tiempo.', ['soporte@bimsaddin.com BIMS: el servidor de cálculo no funciona']]);
+    assert.deepEqual((await pasa(caido))[1], []);
+    assert.deepEqual(await pasa(bien), ['ok', ['soporte@bimsaddin.com BIMS: el servidor de cálculo ya funciona']]);
+    assert.deepEqual((await pasa(bien))[1], []);
+
+    // Un tropiezo suelto no avisa; un secreto distinto o un resultado falso, sí.
+    let n = 0;
+    assert.deepEqual(await pasa(() => (n++ ? bien() : caido())), ['ok', []]);
+    assert.match((await pasa(() => ({ ok: false, status: 401, json: async () => ({}) })))[0], /CALCULO_SECRETO/);
+    await pasa(bien);
+    assert.match((await pasa(() => ({ ok: true, status: 200, json: async () => ({ planes: [{ barras: 2 }] }) })))[0], /sale mal/);
+
+    const url = process.env.CALCULO_URL; process.env.CALCULO_URL = '';
+    assert.deepEqual(await pasa(caido), ['sin configurar', []]);
+    process.env.CALCULO_URL = url;
+});
