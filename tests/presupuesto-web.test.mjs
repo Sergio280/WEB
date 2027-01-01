@@ -41,3 +41,12 @@ test('partidas: un número ambiguo se resuelve con la tabla, con la moneda o se 
   assert.deepEqual(de('Madera\tm3\t2\t9.000', true), [[2, 9000]]);   // pesos chilenos
   assert.deepEqual(de('A\tm\t1\tS/ 1,234.50\nB\tm\t1\t$ 35\nC\tm\t1\tUS$ 3.5\nD\tm\t1\t12 €'), [[1, 1234.5], [1, 35], [1, 3.5], [1, 12]]);
 });
+
+test('cuantías por m³ de concreto, solo con datos claros', async () => {
+  const { cuantias } = await import('../app-v2/src/cuenta/acero.js');
+  // El edificio de ejemplo: 8186 kg y 815.66 m² en 140.57 m³.
+  const r = cuantias({ con_columnas: '7.99', con_losas: '132,58', ace_refuerzo: '8186', enc_losas: '315.66', enc_vigas: '500', enc_muros: '' });
+  assert.deepEqual([r.acero.toFixed(1), r.encofrado.toFixed(1)], ['58.2', '5.8']);
+  assert.deepEqual(cuantias({ con_losas: '10', enc_losas: '50' }), { acero: null, encofrado: 5 });
+  for (const m of [{}, { ace_refuerzo: '100' }, { con_losas: '10' }, { con_losas: '0', ace_refuerzo: '5' }, { con_losas: 'x', ace_refuerzo: '5' }, { con_losas: '1.500', ace_refuerzo: '5' }]) assert.equal(cuantias(m), null, JSON.stringify(m));
+});

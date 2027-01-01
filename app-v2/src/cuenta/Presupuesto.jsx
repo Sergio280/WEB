@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ambiguo, numero, opciones } from './numero.js';
 import { leerPartidas } from './leerPartidas.js';
-import { nombreTras } from './acero.js';
+import { cuantias, nombreTras } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
 import { guardar, leerGuardado, useBorrador } from './recordar.js';
@@ -78,6 +78,8 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
     return () => { vigente = false; };
   }, [pais, lang, intento, activa]);
   const cargando = cat?.pais !== pais;
+  const cuantia = cuantias(metrados);
+  const dec1 = (v) => v.toLocaleString(region(lang), { maximumFractionDigits: 1 });
 
   // Se recuerda según se escribe. De los porcentajes, solo los cambiados: si un país
   // sube su impuesto, quien no lo tocó recibe el nuevo.
@@ -217,6 +219,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
               {cat.pie.map((l) => dato(l.clave, l.nombre, '%', pct, cambiar(setPct)))}
             </fieldset>
           </div>
+          {cuantia && <p className="text-sm text-slate-300">{d.cuantia} {[['acero', 'kg'], ['encofrado', 'm²']].filter(([k]) => cuantia[k]).map(([k, u]) => `${dec1(cuantia[k])} ${u} ${d.cuantias[k]}`).join(' · ')}. <span className="text-slate-400">{d.cuantiaAyuda}</span></p>}
 
           <fieldset className={grupo}>
             <legend className={leyenda}>{poner(d.precios, { moneda: moneda.toUpperCase() || '—' })}</legend>

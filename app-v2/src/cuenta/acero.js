@@ -1,3 +1,4 @@
+import { ambiguo, numero } from './numero.js';
 import { comoSeCompra, diametro, nombreBarra } from './leerTabla.js';
 
 // Lo que el despiece pasa al presupuesto: el peso de las piezas y cuánto más hay que
@@ -9,6 +10,14 @@ export const aceroDe = (plan) => ({
 
 /** Lo que pesan las varillas enteras: es como cotiza el proveedor. */
 export const kgCompra = (x, barraM) => x.barras * barraM * x.kgPorMetro;
+
+/** Cuantías: kg de acero y m² de encofrado por m³ de concreto. Delatan un metrado en otra unidad. null si aún no se puede. */
+export function cuantias(metrados) {
+  const total = (inicio) => Object.entries(metrados).filter(([k, v]) => k.startsWith(inicio) && String(v).trim()).reduce((s, [, v]) => s + (ambiguo(v) ? NaN : numero(v)), 0);
+  const m3 = total('con_'), por = (v) => (v > 0 && m3 > 0 ? v / m3 : null);
+  const r = { acero: por(total('ace_')), encofrado: por(total('enc_')) };
+  return r.acero || r.encofrado ? r : null;
+}
 
 /** Las piezas más largas que la varilla quedan fuera del plan: cuántos metros suman y cuáles son. */
 export function faltanEn(plan, f, rotulos, max = 6) {
