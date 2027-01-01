@@ -108,7 +108,8 @@ test('lo que no cabe en la varilla se dice con sus metros, en pantalla y en el E
   const plan = { barraM: 12, diametros: [], noCaben: [{ marca: '', diametroMm: 14, longitudM: 12.091, cantidad: 2 }, { marca: '', diametroMm: 12, longitudM: 15.656, cantidad: 21 }] };
   const f = (v, dec) => v.toFixed(dec);
   assert.deepEqual(faltanEn(plan, f), { m: '353.0', v: '12', lista: '21 × Ø 12 mm × 15.66 m; 2 × Ø 14 mm × 12.09 m' });
-  assert.equal(faltanEn(plan, f, 1).lista, '21 × Ø 12 mm × 15.66 m…');
+  assert.equal(faltanEn(plan, f, {}, 1).lista, '21 × Ø 12 mm × 15.66 m…');
+  assert.equal(faltanEn(plan, f, { 12: '#4' }, 1).lista, '21 × Ø #4 × 15.66 m…');
   const [resumen] = hojasDespiece({ planes: [plan], catalogo: 'Perú', piezas: [] }, TEXTOS.es.despiece);
   assert.ok(resumen.data.some((r) => /^El plan no incluye 353\.0 m de barras más largas que la varilla de 12 m: 21 × /.test(r[0]?.value)));
 });
@@ -122,6 +123,9 @@ test('Excel del despiece: un plan de corte por varilla y listo para imprimir', a
   const salida = { planes: [plan(9), plan(11.9)], catalogo: 'Perú', rotulos: { 12.7: '1/2"' }, piezas: [{ marca: 'V-1', diametroMm: 12.7, longitudM: 3.2, cantidad: 30 }] };
   const hojas = hojasDespiece(salida, TEXTOS.es.despiece, ['Torre <A> & "B"', '1 de enero de 2027']);
   assert.deepEqual(hojas.map((h) => h.sheet), ['Resumen', 'Cortes 9 m', 'Cortes 11.9 m']);
+  // 30 varillas enteras de 9 m de 1/2": 30 × 9 × 0.994 = 268.38 kg, aunque las piezas pesen 180.1.
+  const r = hojas[0].data.map((f) => f.map((c) => c.value)), compra = r.findLastIndex((f) => f.includes('kg a comprar'));
+  for (const fila of [1, 2]) assert.equal(r[compra + fila][r[compra].indexOf('kg a comprar')].toFixed(2), '268.38');
   const filas = hojas[2].data.map((f) => f.map((c) => c.value));
   assert.deepEqual(filas.slice(0, 4), [['Plan de corte con varillas de 11.9 m'], ['Torre <A> & "B"'], ['1 de enero de 2027'], []]);
   assert.deepEqual(filas.slice(4, 7), [['Barra', 'Ø mm', 'Varillas', 'Cortes de cada varilla (m)', 'Sobra (m)', 'Marcas'],

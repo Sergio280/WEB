@@ -1,4 +1,4 @@
-import { comoSeCompra, diametro } from './leerTabla.js';
+import { comoSeCompra, diametro, nombreBarra } from './leerTabla.js';
 
 // Lo que el despiece pasa al presupuesto: el peso de las piezas y cuánto más hay que
 // pagar (chatarra sobre lo colocado, no sobre lo comprado). Los retazos útiles no cuentan.
@@ -7,12 +7,15 @@ export const aceroDe = (plan) => ({
   desperdicio: Math.round(plan.diametros.reduce((s, x) => s + x.chatarraM * x.kgPorMetro, 0) / plan.kg * 1e4) / 100,
 });
 
+/** Lo que pesan las varillas enteras: es como cotiza el proveedor. */
+export const kgCompra = (x, barraM) => x.barras * barraM * x.kgPorMetro;
+
 /** Las piezas más largas que la varilla quedan fuera del plan: cuántos metros suman y cuáles son. */
-export function faltanEn(plan, f, max = 6) {
+export function faltanEn(plan, f, rotulos, max = 6) {
   const filas = [...plan.noCaben].sort((a, b) => b.longitudM * b.cantidad - a.longitudM * a.cantidad);
   return {
     m: f(filas.reduce((s, x) => s + x.cantidad * x.longitudM, 0), 1), v: f(plan.barraM, Number.isInteger(plan.barraM) ? 0 : 2),
-    lista: filas.slice(0, max).map((x) => `${f(x.cantidad, 0)} × Ø ${f(x.diametroMm, Number.isInteger(x.diametroMm) ? 0 : 1)} mm × ${f(x.longitudM, 2)} m`).join('; ') + (filas.length > max ? '…' : ''),
+    lista: filas.slice(0, max).map((x) => `${f(x.cantidad, 0)} × Ø ${nombreBarra(rotulos, x.diametroMm) || `${f(x.diametroMm, Number.isInteger(x.diametroMm) ? 0 : 1)} mm`} × ${f(x.longitudM, 2)} m`).join('; ') + (filas.length > max ? '…' : ''),
   };
 }
 
