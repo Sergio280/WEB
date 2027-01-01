@@ -51,6 +51,17 @@ export function marcasDe(piezas, diametroMm, cortesM) {
 const METROS = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048 };
 export const UNIDADES = Object.keys(METROS);
 
+/** Una longitud en metros. Si la celda trae su unidad, como en las tablas de Revit («3200 mm», «10' - 6 1/2"»), manda esa. */
+function enMetros(s, unidad) {
+  const t = String(s ?? '').trim().replace(/[’′]/g, "'").replace(/[”″]|''/g, '"');
+  const p = /['"]$/.test(t) && t.match(/^(?:(\d+)\s*'\s*-?\s*)?(?:(\d+(?:\.\d+)?)?\s*(?:(\d+)\/(\d+))?\s*")?$/);
+  if (p) return (Number(p[1] || 0) * 12 + Number(p[2] || 0) + (p[3] ? Number(p[3]) / Number(p[4]) : 0)) * 0.0254;
+  const [, cifra, suya = unidad] = t.match(/^(.*?\d)\s*(mm|cm|m|ft)$/i) || [null, t];
+  const u = suya.toLowerCase();
+  // «3,200» en mm son 3200, no 3,2: ahí el separador es de millares.
+  return numero(/^(mm|cm)$/.test(u) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(cifra) ? cifra.replace(/[.,]/, '') : cifra) * METROS[u];
+}
+
 /** Una celda copiada entre comillas, con las suyas dobladas: se devuelve como estaba. */
 export const sinComillas = (x) => { const t = x.trim(); return /^"([^"]|"")*"$/.test(t) ? t.slice(1, -1).replace(/""/g, '"').trim() : t; };
 
@@ -119,12 +130,10 @@ export function leerTabla(texto, unidad = 'm') {
     sinDecimales ??= lineas.some((x) => /^\d{1,3}$/.test(separar(x).map(sinComillas)[orden ? orden[2] : 2] ?? ''));
 
     const diametroMm = diametro(d);
-    // «3,200» en mm son 3200, no 3,2: ahí el separador es de millares.
-    const largo = /^(mm|cm)$/.test(unidad) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(l) ? l.replace(/[.,]/, '') : l;
-    const longitudM = Math.round(numero(largo) * METROS[unidad] * 1e4) / 1e4;
+    const longitudM = Math.round(enMetros(l, unidad) * 1e4) / 1e4;
     const miles = ambiguo(n), cantidad = numero(miles ? n.replace(/[.,]/, '') : n);
     const codigo = Number.isNaN(diametroMm) ? 'diametro_invalido'
-      : !(longitudM > 0) ? 'longitud_invalida'
+      : !(longitudM > 0 && longitudM < Infinity) ? 'longitud_invalida'
       : !(Number.isInteger(cantidad) && cantidad > 0) ? 'cantidad_invalida'
       : miles && /000$/.test(n.trim()) && !sinDecimales ? 'numero_ambiguo' : null;
     if (codigo) errores.push({ fila: i + 1, codigo });

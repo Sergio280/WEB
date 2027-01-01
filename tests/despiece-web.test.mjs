@@ -112,6 +112,19 @@ test('lee la planilla de acero que exporta BIMS, entera y en los dos idiomas', (
   assert.equal(leerTabla('Ø\tN° elementos\tCant.\tLongitud\tTotal\n12\t3\t4\t3\t36').errores[0].codigo, 'orden_columnas');
 });
 
+test('lee las tablas de planificación de Revit, con la unidad en cada celda', () => {
+  const lee = (t, u) => { const r = leerTabla(t, u); return r.errores.length ? r.errores.map((e) => `${e.fila} ${e.codigo}`).join() : r.piezas.map((p) => [p.diametroMm, p.longitudM, p.cantidad, p.marca]).join('|'); };
+  assert.equal(lee('<Planificación de armadura>\nMarca de planificación\tDiámetro de barra\tCantidad\tLongitud de barra\tLongitud de barra total\n1\t12 mm\t12\t3200 mm\t38400 mm\n2\t10 mm\t6\t1850 mm\t11100 mm\nTotal general: 18\t\t\t\t'),
+    '12,3.2,12,1|10,1.85,6,2');
+  assert.equal(lee('Schedule Mark\tBar Diameter\tQuantity\tBar Length\tTotal Bar Length\nA\t1/2"\t12\t10\' - 6"\t126\' - 0"\nB\t5/8"\t4\t3\' - 2 1/2"\t12\' - 10"\nC\t#4\t2\t0\' - 9"\t1\' - 6"'),
+    '12.7,3.2004,12,A|15.88,0.9779,4,B|12.7,0.2286,2,C');
+  // La unidad de la celda manda sobre la elegida.
+  for (const [l, m] of [['3.20 m', 3.2], ['3.2m', 3.2], ['320 cm', 3.2], ['3,200 mm', 3.2], ['3200 mm', 3.2], ['10 ft', 3.048], ["10'", 3.048], ["10'-6\"", 3.2004], ['126"', 3.2004], ['19 1/2"', 0.4953]]) {
+    for (const u of ['m', 'mm', 'ft']) assert.equal(leerTabla(`12\t${l}\t4`, u).piezas[0]?.longitudM, m, `${l} con ${u}`);
+  }
+  for (const l of ['x mm', '3.5 kg', '"', "'", '1/0"', "- 6\"", 'm']) assert.equal(lee(`12\t${l}\t4`), '1 longitud_invalida', l);
+});
+
 test('mil barras no se leen como una', () => {
   const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
   for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);
