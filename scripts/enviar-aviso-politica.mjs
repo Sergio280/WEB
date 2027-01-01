@@ -1,6 +1,6 @@
 // ── enviar-aviso-politica.mjs ────────────────────────────────────────────────
-// Envía el aviso de actualización de Términos y Política de Privacidad
-// (23-ago-2026) a los usuarios registrados.
+// Envía el aviso de actualización de la Política de Privacidad (enero de 2027)
+// a los usuarios registrados. Publicar antes la política que describe.
 //
 // USO
 //   node scripts/enviar-aviso-politica.mjs --test      → 1 correo a soporte@ (ES+EN)
