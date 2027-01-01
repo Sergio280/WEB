@@ -76,6 +76,24 @@ test('«1,500» no se adivina: se aclara con los demás números o se pregunta',
   assert.equal(decimalDe(['1,5', '1.5']), undefined);   // mezcla: no se fía
 });
 
+test('el encabezado dice el orden de las columnas; si no queda claro, se pregunta', () => {
+  const lee = (t, u) => { const r = leerTabla(t, u); return r.errores.length ? r.errores.map((e) => `${e.fila} ${e.codigo}`).join() : r.piezas.map((p) => [p.diametroMm, p.longitudM, p.cantidad, p.marca]).join('|'); };
+  for (const [t, sale] of [
+    ['Ø\tCantidad\tLongitud\n12\t4\t3', '12,3,4,'],
+    ['LISTA DE BARRAS\t\t\t\nN°\tMarca\tDiám.\tLong. (m)\tCant.\tPeso total (kg)\n1\tV-1\t1/2"\t3,2\t24\t76,3', '12.7,3.2,24,V-1'],
+    ['Mark\tBar Size\tQty\tLength\nB1\t#4\t10\t3.5', '12.7,3.5,10,B1'],
+    ['Diámetro\tCantidad\tLong. unit. (m)\tLong. total (m)\n12\t4\t3\t12', '12,3,4,'],
+    ['Elemento\tØ\tN° elementos\tCant.\tCantidad total\tLongitud\nC-1\t12\t3\t4\t12\t3', '12,3,12,C-1'],
+    // 4 barras en cada uno de 3 elementos: no se compran 4.
+    ['Elemento\tØ\tN° elementos\tCant.\tLongitud\nC-1\t12\t3\t4\t3', '1 orden_columnas'],
+    ['Marca\tDiámetro\tLongitud\tPeso\nV\t12\t3\t4', '1 orden_columnas'],
+    ['Ø\tL\tN\n12\t3\t4', '12,3,4,'],
+    ['Diámetro\tLongitud (ft)\tCantidad\n12\t10\t4', '1 unidad_columna'],
+  ]) assert.equal(lee(t), sale, t);
+  assert.equal(lee('Diámetro\tLongitud (ft)\tCantidad\n12\t10\t4', 'ft'), '12,3.048,4,');
+  for (const l of ['es', 'en']) for (const c of ['orden_columnas', 'unidad_columna']) assert.ok(TEXTOS[l].errores[c]);
+});
+
 test('mil barras no se leen como una', () => {
   const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
   for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);
