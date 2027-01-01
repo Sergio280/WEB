@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { leerTabla, marcasDe, nombreBarra, UNIDADES } from './leerTabla.js';
 import { numero } from './numero.js';
-import { aceroDe, faltanEn } from './acero.js';
-import { poner, region } from './textos.js';
+import { aceroDe, cortesTexto, faltanEn, nombreTras } from './acero.js';
+import { hoyEn, poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
 import { useBorrador } from './recordar.js';
 
@@ -12,12 +12,12 @@ const MAX_ERRORES = 5;
 const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
   .reduce((m, p) => (!m || p.metrosComprados < m.metrosComprados ? p : m), null);
 
-/** @param traido {{ lista }} las barras del modelo, en mm, al pulsar «Llevarlas al despiece». */
+/** @param traido {{ lista, nombre }} las barras del modelo, en mm, al pulsar «Llevarlas al despiece». */
 export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupuestar }) {
   const d = t.despiece;
   const id = useId();
-  const [datos, setDatos] = useBorrador('despiece', { lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru' });
-  const { lista, unidad, barras, retazo, catalogo } = datos;
+  const [datos, setDatos] = useBorrador('despiece', { nombre: '', delModelo: '', lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru' });
+  const { nombre, lista, unidad, barras, retazo, catalogo } = datos;
   const [errores, setErrores] = useState([]);
   const [ocupado, setOcupado] = useState(false);
   const [salida, setSalida] = useState(null);
@@ -28,7 +28,7 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
   const poner1 = (cambios) => { setDatos((x) => ({ ...x, ...cambios })); setSalida(null); };
   useEffect(() => {
     if (!traido) return;
-    poner1({ lista: traido.lista, unidad: 'mm' }); setErrores([]);
+    poner1({ lista: traido.lista, unidad: 'mm', ...nombreTras(nombre, datos.delModelo, traido.nombre) }); setErrores([]);
     enfocar.current = true;
   }, [traido]);
   // El aviso no existe hasta que la lista cambia: el foco espera a que se dibuje.
@@ -75,7 +75,8 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
           </div>
           <textarea id={`${id}-l`} aria-describedby={`${id}-la`} rows={9} spellCheck={false} wrap="off" value={lista}
             onChange={(e) => poner1({ lista: e.target.value })} className={`${claseCampo} font-mono sm:text-sm`} style={{ tabSize: 12 }} />
-          <p id={`${id}-la`} className="mt-1 text-xs text-slate-400">{d.ayuda}</p>
+          <p id={`${id}-la`} className="mb-4 mt-1 text-xs text-slate-400">{d.ayuda}</p>
+          <Campo etiqueta={d.nombre} value={nombre} maxLength={120} onChange={(v) => setDatos((x) => ({ ...x, nombre: v }))} />
         </div>
         <div className="space-y-4">
           <div>
@@ -102,12 +103,12 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
         </div>
         </fieldset>
       </form>
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} elegida={elegida} setElegida={setElegida} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} nombre={nombre.trim()} elegida={elegida} setElegida={setElegida} alPresupuestar={alPresupuestar} /></div>}
     </Tarjeta>
   );
 }
 
-function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
+function Resultado({ t, lang, salida, nombre, elegida, setElegida, alPresupuestar }) {
   const d = t.despiece;
   const [error, setError] = useState('');
   const reg = region(lang);
@@ -121,8 +122,8 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
   async function excel() {
     setError('');
     try {
-      const { descargarDespiece } = await import('./excelDespiece.js');
-      await descargarDespiece(salida, d);
+      const [{ descargar }, { hojasDespiece }] = await Promise.all([import('./libro.js'), import('./excelDespiece.js')]);
+      await descargar(hojasDespiece(salida, d, [nombre, hoyEn(lang)]), [d.archivo, nombre].filter(Boolean).join(' - '));
     } catch (e) { console.error(e); setError(d.excelError); }
   }
 
@@ -181,7 +182,7 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
                   <table className="w-full text-sm tabular-nums">
                     <thead className="text-slate-400"><tr><th scope="col" className="py-1 pr-4 text-right font-semibold">{d.veces}</th><th scope="col" className="py-1 pr-4 text-left font-semibold">{d.corte}</th><th scope="col" className="py-1 text-right font-semibold">{d.resto}</th></tr></thead>
                     <tbody>{x.patrones.map((p, i) => (
-                      <tr key={i} className="border-t border-white/10 align-top"><td className="py-1.5 pr-4 text-right text-white">{n(p.veces)}</td><td className="py-1.5 pr-4">{p.cortesM.map((c) => n(c, 3)).join(' + ')}</td><td className="py-1.5 text-right">{n(p.restoM, 3)}</td></tr>
+                      <tr key={i} className="border-t border-white/10 align-top"><td className="py-1.5 pr-4 text-right text-white">{n(p.veces)}</td><td className="py-1.5 pr-4">{cortesTexto(p.cortesM, n)}</td><td className="py-1.5 text-right">{n(p.restoM, 3)}</td></tr>
                     ))}</tbody>
                   </table>
                   {marcas.length > 0 && <p className="mt-3 text-sm text-slate-400">{d.marcas}: {marcas.map(([l, m]) => `${n(l, 3)} → ${m}`).join(' · ')}</p>}
@@ -194,7 +195,7 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
       )}
 
       {plan && !plan.noCaben.length && (
-        <Boton type="button" tono="suave" className="mt-6" onClick={() => alPresupuestar(aceroDe(plan))}>{d.presupuestar}</Boton>
+        <Boton type="button" tono="suave" className="mt-6" onClick={() => alPresupuestar(aceroDe(plan), nombre)}>{d.presupuestar}</Boton>
       )}
       <div className="mt-6">
         {salida.completo

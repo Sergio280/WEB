@@ -52,6 +52,7 @@ export const TEXTOS = {
       comprar: 'varillas', minimo: 'Con esta varilla no se puede comprar menos.', peso: 'Peso de las piezas', chatarra: 'Chatarra', retazos: 'Retazos útiles', comprados: 'Metros comprados',
       noCaben: '{n} filas no caben en esta varilla',
       faltanBarras: 'El plan no incluye {m} m de barras más largas que la varilla de {v} m: {lista}. Divídelas en la lista sumando el empalme, o prueba una varilla más larga.',
+      nombre: 'Nombre del proyecto (opcional)', planCon: 'Plan de corte con varillas de {m} m',
       cols: { diametro: 'Ø', piezas: 'Piezas', metros: 'Metros', kgm: 'kg/m', kg: 'kg', varillas: 'Varillas', chatarra: 'Chatarra %' },
       total: 'Total', cortes: 'Cómo cortar', veces: 'Varillas', corte: 'Cortes de cada varilla (m)', resto: 'Sobra (m)',
       muestra: 'Esto es una muestra: ves los totales y los primeros cortes. Con una licencia de pago tienes todos los cortes y el Excel.',
@@ -190,6 +191,7 @@ export const TEXTOS = {
       comprar: 'bars', minimo: 'No plan with this bar length buys fewer.', peso: 'Weight of the pieces', chatarra: 'Scrap', retazos: 'Reusable offcuts', comprados: 'Meters bought',
       noCaben: '{n} rows do not fit this stock bar',
       faltanBarras: 'The plan leaves out {m} m of bars longer than the {v} m stock bar: {lista}. Split them in the list adding the lap splice, or try a longer stock bar.',
+      nombre: 'Project name (optional)', planCon: 'Cutting plan with {m} m stock bars',
       cols: { diametro: 'Ø', piezas: 'Pieces', metros: 'Meters', kgm: 'kg/m', kg: 'kg', varillas: 'Stock bars', chatarra: 'Scrap %' },
       total: 'Total', cortes: 'How to cut', veces: 'Stock bars', corte: 'Cuts on each bar (m)', resto: 'Left over (m)',
       muestra: 'This is a sample: you see the totals and the first cuts. A paid license gives you every cut and the Excel file.',
@@ -283,5 +285,8 @@ export const TEXTOS = {
 // Formato de números y fechas: el del navegador si es del idioma de la página
 // (en México el decimal es punto y en Colombia coma); si no, el de Perú o EE. UU.
 export const region = (lang) => navigator.languages?.find((l) => l.startsWith(`${lang}-`)) || { es: 'es-PE', en: 'en-US' }[lang];
+
+/** La fecha de un documento, en el idioma de la página. */
+export const hoyEn = (lang) => new Date().toLocaleDateString(region(lang), { dateStyle: 'long' });
 
 export const poner = (s, datos) => s.replace(/\{(\w+)\}/g, (_, k) => datos[k] ?? '');

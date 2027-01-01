@@ -3,7 +3,7 @@ import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concre
 import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
 import { listaDeBarras } from './acero.js';
-import { poner, region } from './textos.js';
+import { hoyEn, poner, region } from './textos.js';
 import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
 
 const MAX_MB = 200, MAX_TAMANO = MAX_MB * 1024 * 1024;
@@ -159,7 +159,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const cajaAcero = acero?.cantidad > 0 && (
     <div className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">
       <p>{poner(m.acero, { n: n(acero.cantidad, 0) })}{modelo.acero.sinLargo > 0 && ` ${poner(m.aceroSinLargo, { n: n(modelo.acero.sinLargo, 0) })}`}{modelo.acero.mallas > 0 && ` ${poner(m.aceroMallas, { n: n(modelo.acero.mallas, 0) })}`}</p>
-      <Boton type="button" tono="suave" className="mt-3" onClick={() => alDespiezar(acero.lista)}>{m.despiezar}</Boton>
+      <Boton type="button" tono="suave" className="mt-3" onClick={() => alDespiezar(acero.lista, modelo.nombre)}>{m.despiezar}</Boton>
       <p className="mt-2 text-xs text-slate-400">{m.despiezarAyuda}</p>
     </div>
   );
@@ -310,13 +310,10 @@ function Resultado({ t, n, salida, modelo, planta, lang, alPresupuestar }) {
   async function excel() {
     setError('');
     try {
-      const { libroEncofrado } = await import('./excelEncofrado.js');
+      const [{ descargar }, { hojasEncofrado }] = await Promise.all([import('./libro.js'), import('./excelEncofrado.js')]);
       // Un Excel de una sola planta tiene que decirlo: si no, parece el edificio entero.
-      const a = document.createElement('a'), piso = modelo.plantas[planta]?.nombre;
-      a.href = URL.createObjectURL(await libroEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, new Date().toLocaleDateString(region(lang), { dateStyle: 'long' })]));
-      a.download = `${[m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - ')}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      const piso = modelo.plantas[planta]?.nombre;
+      await descargar(hojasEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, hoyEn(lang)]), [m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - '));
     } catch (e) { console.error(e); setError(t.despiece.excelError); }
   }
   const fila = (nombre, x, total) => (

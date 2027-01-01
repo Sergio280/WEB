@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ambiguo, numero, opciones } from './numero.js';
 import { leerPartidas } from './leerPartidas.js';
+import { nombreTras } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
 import { guardar, leerGuardado, useBorrador } from './recordar.js';
@@ -12,7 +13,7 @@ const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 
 // No son parte del proyecto: siguen ahí al empezar otro y al cerrar sesión.
 const clave = (pais) => `bims_presupuesto_${pais}`;
 const deSerie = (l) => (l.porcentaje == null ? '' : String(l.porcentaje));
-const VACIO = { nombre: '', metrados: {}, desperdicio: '5', otras: '' };
+const VACIO = { nombre: '', delModelo: '', metrados: {}, desperdicio: '5', otras: '' };
 
 const paisInicial = (lang) => {
   const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));
@@ -88,7 +89,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
 
   useEffect(() => {
     if (!traido) return;
-    setProyecto((x) => ({ ...x, nombre: x.nombre || traido.nombre || '', metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
+    setProyecto((x) => ({ ...x, ...nombreTras(x.nombre, x.delModelo, traido.nombre), metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
     setSalida(null); setAvisado(traido.de);
     refTitulo.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     refTitulo.current?.focus({ preventScroll: true });

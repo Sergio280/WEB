@@ -150,9 +150,9 @@ test('Excel del encofrado: resumen con totales y una fila por elemento', { skip 
   const [resumen, pisos, detalle] = hojasEncofrado(salida, medidos, [{ nombre: 'Piso 1' }], TEXTOS.es.modelo, titulo);
   const valores = (h) => h.data.map((f) => f.map((c) => c.value));
   assert.deepEqual(valores(resumen).slice(0, 4), [...titulo.map((x) => [x]), []]);
-  assert.deepEqual(valores(pisos).slice(1), [['Piso 1', 'Columnas', 1, 3.45, 0, 3.45, 0.255], ['—', 'Vigas', 1, 5.15, 1.5, 6.65, 0.75]]);
+  assert.deepEqual(valores(pisos).slice(5), [['Piso 1', 'Columnas', 1, 3.45, 0, 3.45, 0.255], ['—', 'Vigas', 1, 5.15, 1.5, 6.65, 0.75]]);
   assert.equal(hojasEncofrado(salida, medidos.map((e) => ({ ...e, planta: 0 })), [{ nombre: 'Piso 1' }], TEXTOS.es.modelo, titulo).length, 2);   // una sola planta: sobra esa hoja
   assert.deepEqual(valores(resumen)[7], ['Total', 2, 8.6, 1.5, 10.1, 1.005]);
-  assert.deepEqual(valores(detalle).slice(1), [['=C-1', 'Columnas', 'Concreto', 'Piso 1', 3.45, 0, 3.45, 0.255], ['IFCBEAM', 'Vigas', '—', '—', 5.15, 1.5, 6.65, 0.75]]);
-  assert.equal(detalle.data[1][0].type, undefined);   // texto, nunca fórmula
+  assert.deepEqual(valores(detalle).slice(5), [['=C-1', 'Columnas', 'Concreto', 'Piso 1', 3.45, 0, 3.45, 0.255], ['IFCBEAM', 'Vigas', '—', '—', 5.15, 1.5, 6.65, 0.75]]);
+  assert.equal(detalle.data[5][0].type, undefined);   // texto, nunca fórmula
 });

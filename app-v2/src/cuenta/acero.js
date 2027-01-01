@@ -14,6 +14,16 @@ export function faltanEn(plan, f, max = 6) {
   };
 }
 
+/** Los cortes de una varilla: «6 × 1.420» se lee mejor que seis veces lo mismo. */
+export function cortesTexto(cortesM, f) {
+  const grupos = [];
+  for (const c of cortesM) { const g = grupos.at(-1); if (g?.c === c) g.n++; else grupos.push({ c, n: 1 }); }
+  return grupos.map(({ c, n }) => `${n > 1 ? `${n} × ` : ''}${f(c, 3)}`).join(' + ');
+}
+
+/** El nombre del proyecto al traer un modelo: se renueva si lo puso otro modelo, y se respeta si lo escribió el cliente. */
+export const nombreTras = (escrito, delModelo, traido) => (!traido || (escrito.trim() && escrito !== delModelo) ? {} : { nombre: traido, delModelo: traido });
+
 /** Las barras de un IFC como lista para el despiece, en mm. @param planta índice, o '' para todas */
 export function listaDeBarras(barras, planta, cabecera) {
   const suma = new Map();

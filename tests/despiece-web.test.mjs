@@ -1,6 +1,7 @@
 // Lector de la lista pegada y Excel del despiece (app-v2/src/cuenta): npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { inflateRawSync } from 'node:zlib';
 import { diametro, leerTabla, marcasDe, nombreBarra } from '../app-v2/src/cuenta/leerTabla.js';
 import { ambiguo, decimalDe, numero, opciones } from '../app-v2/src/cuenta/numero.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
@@ -101,4 +102,46 @@ test('lo que no cabe en la varilla se dice con sus metros, en pantalla y en el E
   assert.equal(faltanEn(plan, f, 1).lista, '21 × Ø 12 mm × 15.66 m…');
   const [resumen] = hojasDespiece({ planes: [plan], catalogo: 'Perú', piezas: [] }, TEXTOS.es.despiece);
   assert.ok(resumen.data.some((r) => /^El plan no incluye 353\.0 m de barras más largas que la varilla de 12 m: 21 × /.test(r[0]?.value)));
+});
+
+test('Excel del despiece: un plan de corte por varilla y listo para imprimir', async () => {
+  const { hojasDespiece } = await import('../app-v2/src/cuenta/excelDespiece.js');
+  const { libro } = await import('../app-v2/src/cuenta/libro.js');
+  const patron = { veces: 30, cortesM: [3.2, 1.42, 1.42], restoM: 2.96 };
+  const x = { diametroMm: 12.7, piezas: 90, metrosDemandados: 181.2, kgPorMetro: 0.994, kg: 180.1, barras: 30, chatarraM: 1, porcentajeChatarra: 0.4, retazoReutilizableM: 88.8, patrones: [patron] };
+  const plan = (barraM) => ({ barraM, barras: 30, metrosDemandados: 181.2, kg: 180.1, chatarraM: 1, porcentajeChatarra: 0.4, retazoReutilizableM: 88.8, diametros: [x], noCaben: [] });
+  const salida = { planes: [plan(9), plan(11.9)], catalogo: 'Perú', rotulos: { 12.7: '1/2"' }, piezas: [{ marca: 'V-1', diametroMm: 12.7, longitudM: 3.2, cantidad: 30 }] };
+  const hojas = hojasDespiece(salida, TEXTOS.es.despiece, ['Torre <A> & "B"', '1 de enero de 2027']);
+  assert.deepEqual(hojas.map((h) => h.sheet), ['Resumen', 'Cortes 9 m', 'Cortes 11.9 m']);
+  const filas = hojas[2].data.map((f) => f.map((c) => c.value));
+  assert.deepEqual(filas.slice(0, 4), [['Plan de corte con varillas de 11.9 m'], ['Torre <A> & "B"'], ['1 de enero de 2027'], []]);
+  assert.deepEqual(filas.slice(4, 7), [['Barra', 'Ø mm', 'Varillas', 'Cortes de cada varilla (m)', 'Sobra (m)', 'Marcas'],
+    ['1/2"', 12.7, 30, '3.200 + 2 × 1.420', 2.96, '3.200: V-1'], [undefined, 'Total', 30, undefined, undefined, undefined]]);
+  // Lo que lleva el archivo: a lo ancho de la página, con la cabecera repetida y el número de página.
+  const xml = abrirZip(Buffer.from(await (await libro(hojas)).arrayBuffer()));
+  const hoja = xml['xl/worksheets/sheet2.xml'];
+  assert.match(hoja, /<sheetPr><pageSetUpPr fitToPage="1"\/><\/sheetPr><dimension/);
+  assert.match(hoja, /<pageSetup [^>]*orientation="landscape"[^>]*fitToHeight="0"/);
+  assert.match(hoja, /<oddFooter>&amp;LBIMS · bimsaddin\.com&amp;R&amp;P \/ &amp;N<\/oddFooter>/);
+  assert.match(xml['xl/workbook.xml'], /<definedName name="_xlnm\.Print_Titles" localSheetId="2">'Cortes 11\.9 m'!\$5:\$5<\/definedName><\/definedNames>/);
+});
+
+function abrirZip(b) {
+  const r = {}; let p = b.readUInt32LE(b.lastIndexOf('PK\x05\x06') + 16);
+  while (b.readUInt32LE(p) === 0x02014b50) {
+    const [metodo, largo, nombre, extra, nota, en] = [b.readUInt16LE(p + 10), b.readUInt32LE(p + 20), b.readUInt16LE(p + 28), b.readUInt16LE(p + 30), b.readUInt16LE(p + 32), b.readUInt32LE(p + 42)];
+    const desde = en + 30 + b.readUInt16LE(en + 26) + b.readUInt16LE(en + 28), dentro = b.subarray(desde, desde + largo);
+    r[b.toString('utf8', p + 46, p + 46 + nombre)] = (metodo ? inflateRawSync(dentro) : dentro).toString('utf8');
+    p += 46 + nombre + extra + nota;
+  }
+  return r;
+}
+
+test('al traer otro modelo cambia el nombre que puso el anterior, no el que escribió el cliente', async () => {
+  const { nombreTras } = await import('../app-v2/src/cuenta/acero.js');
+  const deB = { nombre: 'B', delModelo: 'B' };
+  assert.deepEqual(nombreTras('', '', 'B'), deB);
+  assert.deepEqual(nombreTras('A', 'A', 'B'), deB);
+  assert.deepEqual(nombreTras('Edificio Lima', 'A', 'B'), {});
+  assert.deepEqual(nombreTras('A', 'A', ''), {});   // un despiece pegado a mano, sin nombre
 });

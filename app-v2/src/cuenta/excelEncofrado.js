@@ -1,10 +1,7 @@
-// Un solo hilo, como en excelDespiece.js: la CSP del sitio no deja crear workers desde un blob.
-import writeExcelFile from 'write-excel-file/universal-single-thread';
+import { fuerte, hoja, num, txt } from './libro.js';
 import { CATEGORIAS } from './ifc/concreto.js';
 
-const cab = (textos) => textos.map((value) => ({ value, fontWeight: 'bold', backgroundColor: '#DCE6F7' }));
-const num = (value, format = '#,##0.00') => ({ value: Math.round(value * 1000) / 1000, type: Number, format });
-const txt = (value) => ({ value: value || '—' });
+const DEC = '#,##0.00';
 
 /**
  * Hojas del libro.
@@ -12,19 +9,17 @@ const txt = (value) => ({ value: value || '—' });
  * @param titulo líneas que dicen de qué modelo, planta y día es
  */
 export function hojasEncofrado(salida, medidos, plantas, m, titulo) {
-  const c = m.cols, fuerte = (x) => ({ ...x, fontWeight: 'bold' });
-  const area = (x) => x.costadosM2 + x.fondosM2, suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
-  const resumen = [...titulo.map((x, i) => [i ? txt(x) : fuerte(txt(x))]), [],
-    cab([c.categoria, c.elementos, c.costados, c.fondos, c.area, c.volumen]),
-    ...salida.categorias.map((x) => [txt(m.categorias[x.categoria]), num(x.elementos, '#,##0'), num(x.costadosM2), num(x.fondosM2), num(area(x)), num(x.volumenM3)]),
-    // Totales como valores: en la Vista protegida de Excel una fórmula sin calcular se ve como 0.
-    [txt(m.total), num(suma((x) => x.elementos), '#,##0'), num(suma((x) => x.costadosM2)), num(suma((x) => x.fondosM2)), num(salida.areaM2), num(salida.volumenM3)].map(fuerte),
-    [], [{ value: m.aviso }]];
-  const detalle = [cab([m.nombre, c.categoria, m.material, m.planta, c.costados, c.fondos, c.area, c.volumen]),
-    ...salida.elementos.map((x, i) => {
-      const e = medidos[i];
-      return [txt(e.nombre || e.tipo), txt(m.categorias[e.categoria]), txt(e.material), txt(plantas[e.planta]?.nombre), num(x.costadosM2), num(x.fondosM2), num(area(x)), num(x.volumenM3)];
-    })];
+  const c = m.cols, suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
+  const medidas = (x) => [x.costadosM2, x.fondosM2, x.costadosM2 + x.fondosM2, x.volumenM3].map((v) => num(v, DEC));
+  const colMedidas = [[c.costados, 14], [c.fondos, 14], [c.area, 15], [c.volumen, 14]];
+  const resumen = [
+    ...salida.categorias.map((x) => [txt(m.categorias[x.categoria]), num(x.elementos), ...medidas(x)]),
+    [txt(m.total), num(suma((x) => x.elementos)), num(suma((x) => x.costadosM2), DEC), num(suma((x) => x.fondosM2), DEC), num(salida.areaM2, DEC), num(salida.volumenM3, DEC)].map(fuerte),
+  ];
+  const detalle = salida.elementos.map((x, i) => {
+    const e = medidos[i];
+    return [txt(e.nombre || e.tipo), txt(m.categorias[e.categoria]), txt(e.material), txt(plantas[e.planta]?.nombre), ...medidas(x)];
+  });
   // Metrado por planta, de abajo arriba; lo que no está en ninguna, al final.
   const porPlanta = new Map();
   salida.elementos.forEach((x, i) => {
@@ -34,14 +29,10 @@ export function hojasEncofrado(salida, medidos, plantas, m, titulo) {
     g.elementos++; for (const k of ['costadosM2', 'fondosM2', 'volumenM3']) g[k] += x[k];
   });
   const grupos = [...porPlanta].sort(([a], [b]) => { const [p, c1] = a.split('|').map(Number), [q, c2] = b.split('|').map(Number); return p - q || c1 - c2; }).map(([, g]) => g);
-  const pisos = [cab([m.planta, c.categoria, c.elementos, c.costados, c.fondos, c.area, c.volumen]),
-    ...grupos.map((g) => [txt(plantas[g.planta]?.nombre), txt(m.categorias[g.categoria]), num(g.elementos, '#,##0'), num(g.costadosM2), num(g.fondosM2), num(area(g)), num(g.volumenM3)])];
-  const ancho = (...w) => w.map((width) => ({ width }));
+  const pisos = grupos.map((g) => [txt(plantas[g.planta]?.nombre), txt(m.categorias[g.categoria]), num(g.elementos), ...medidas(g)]);
   return [
-    { sheet: m.hojas.resumen, data: resumen, columns: ancho(18, 12, 14, 14, 14, 14) },
-    ...(new Set(grupos.map((g) => g.planta)).size > 1 ? [{ sheet: m.hojas.plantas, data: pisos, columns: ancho(22, 16, 12, 14, 14, 14, 14), stickyRowsCount: 1 }] : []),
-    { sheet: m.hojas.elementos, data: detalle, columns: ancho(48, 16, 28, 22, 14, 14, 14, 14), stickyRowsCount: 1 },
+    hoja(m.hojas.resumen, titulo, [[c.categoria, 22], [c.elementos, 12], ...colMedidas], resumen, [[m.aviso]]),
+    ...(new Set(grupos.map((g) => g.planta)).size > 1 ? [hoja(m.hojas.plantas, titulo, [[m.planta, 26], [c.categoria, 18], [c.elementos, 12], ...colMedidas], pisos)] : []),
+    hoja(m.hojas.elementos, titulo, [[m.nombre, 44], [c.categoria, 16], [m.material, 28], [m.planta, 22], ...colMedidas], detalle),
   ];
 }
-
-export const libroEncofrado = (...datos) => writeExcelFile(hojasEncofrado(...datos)).toBlob();
