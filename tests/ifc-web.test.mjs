@@ -117,7 +117,7 @@ test('el edificio de ejemplo se abre, está al día con su script y mide lo que 
   const { materialesIniciales } = await import('../app-v2/src/cuenta/ifc/concreto.js');
   for (const [lang, concreto] of [['es', "Concreto f'c 210 kg/cm²"], ['en', 'Concrete 3000 psi']]) {
     const z = readFileSync(new URL(`../app-v2/public/ejemplo/edificio-${lang}.ifczip`, import.meta.url));
-    const ifc = new TextDecoder().decode(await abrirIfcZip(z.buffer.slice(z.byteOffset, z.byteOffset + z.length), 1e7));
+    const ifc = await (await abrirIfcZip(z.buffer.slice(z.byteOffset, z.byteOffset + z.length), 1e7)).text();
     assert.ok(ifc === edificio(lang), 'vuelve a ejecutar scripts/crear-ifc-ejemplo.mjs');
     const { elementos, plantas, sinForma, acero } = await leerTodo(ifc);
     assert.deepEqual([elementos.length, plantas.length, sinForma, acero.barras.reduce((s, b) => s + b.cantidad, 0), acero.sinLargo], [108, 3, 0, 3433, 0]);
@@ -213,7 +213,7 @@ test('abre un .ifczip, comprimido o sin comprimir, aunque lleve otros archivos y
   const ifc = escribir();
   for (const metodo of [8, 0]) {
     const z = comprimir([['leeme.txt', 'hola'], ['obra/Torre Ñ.IFC', ifc]], { metodo, comentario: 'PK exportado' });
-    assert.equal(new TextDecoder().decode(await abrirIfcZip(z, 1e7)), ifc);
+    assert.equal(await (await abrirIfcZip(z, 1e7)).text(), ifc);
   }
 });
 
@@ -246,4 +246,15 @@ test('una pieza o una barra dañadas se descartan con aviso, no tiran el modelo'
   assert.ok(r.elementos.every((e) => e.cuerpos.every((c) => c.v.every(Number.isFinite))));
   assert.deepEqual([r.elementos.length, r.sinForma], [107, 1]);
   assert.deepEqual([r.acero.barras.reduce((s, b) => s + b.cantidad, 0), r.acero.sinLargo], [3432, 1]);
+});
+
+test('una pieza que no termina de leerse se salta, y se dice que falta', { skip }, async () => {
+  const z = readFileSync(new URL('../app-v2/public/ejemplo/edificio-es.ifczip', import.meta.url));
+  const ifc = await (await abrirIfcZip(z.buffer.slice(z.byteOffset, z.byteOffset + z.length), 1e7)).arrayBuffer();
+  const lee = async (opciones) => { const api = new IfcAPI(); await api.Init(); api.SetLogLevel(6); return leerIfc(api, api.OpenModel(new Uint8Array(ifc), AJUSTES), () => {}, opciones); };
+  const empezadas = new Set(), todo = await lee({ alEmpezar: (id) => empezadas.add(id) });
+  for (const e of todo.elementos) assert.ok(empezadas.has(e.id));
+  const mala = todo.elementos.find((e) => e.categoria === 'vigas').id, r = await lee({ saltar: [mala], alEmpezar: (id) => assert.notEqual(id, mala) });
+  assert.equal(r.sinForma, 1);
+  assert.deepEqual(r.elementos.map((e) => e.id), todo.elementos.map((e) => e.id).filter((id) => id !== mala));
 });

@@ -9,19 +9,42 @@ import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
 const MAX_MB = 200, MAX_TAMANO = MAX_MB * 1024 * 1024;
 const MAX_LISTA = 200;   // filas a la vez en la lista de elementos
 
-/** Lee el IFC (ArrayBuffer) en un worker, que se cierra al terminar para soltar su memoria. `refCancelar.current()` lo detiene. */
-function leer(ifc, alAvanzar, refCancelar) {
+// Una pieza con decenas de miles de caras y huecos puede no terminar nunca: tras 90 s se lee el modelo sin ella.
+// No menos: las hay que tardan 40 s y salen bien.
+const PULSO_MS = 5000, LENTO = 3, PULSOS = 18, MAX_SALTOS = 3;
+
+/** Lee el IFC (Blob) en un worker, que se cierra al terminar para soltar su memoria. `refCancelar.current()` lo detiene. */
+function leer(ifc, alAvanzar, refCancelar, alTardar) {
   return new Promise((si, no) => {
-    const w = new Worker(new URL('./ifc/ifc.worker.js', import.meta.url), { type: 'module' });
-    const fin = (f, v) => { refCancelar.current = null; w.terminate(); f(v); };
-    refCancelar.current = () => fin(no, Object.assign(new Error('cancelado'), { cancelado: true }));
-    w.onmessage = ({ data }) => {
-      if ('avance' in data) alAvanzar(data.avance);
-      else if (data.modelo) fin(si, data.modelo);
-      else fin(no, new Error(data.error));
+    const saltar = [];
+    let w, reloj;
+    const parar = () => { clearInterval(reloj); w.terminate(); };
+    const fin = (f, v) => { refCancelar.current = null; parar(); f(v); };
+    const empezar = () => {
+      // Se cuentan pulsos y no la hora: si el equipo se suspende, al volver no se da nada por atascado.
+      let pieza = null, pulsos = 0;
+      w = new Worker(new URL('./ifc/ifc.worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data }) => {
+        if (pulsos >= LENTO) alTardar(saltar.length ? 'saltando' : '');
+        pulsos = 0;
+        if ('pieza' in data) pieza = data.pieza;
+        else if ('avance' in data) { pieza = null; alAvanzar(data.avance); }
+        else if (data.modelo) fin(si, data.modelo);
+        else fin(no, new Error(data.error));
+      };
+      w.onerror = (e) => fin(no, new Error(e.message || 'worker'));
+      reloj = setInterval(() => {
+        if (pieza === null) return;
+        if (++pulsos === LENTO) alTardar('lento');
+        if (pulsos < PULSOS) return;
+        saltar.push(pieza);
+        if (saltar.length > MAX_SALTOS) return fin(no, new Error('atascado'));
+        parar(); alAvanzar(0); alTardar('saltando'); empezar();
+      }, PULSO_MS);
+      w.postMessage({ ifc, saltar });
     };
-    w.onerror = (e) => fin(no, new Error(e.message || 'worker'));
-    w.postMessage(ifc, [ifc]);
+    refCancelar.current = () => fin(no, Object.assign(new Error('cancelado'), { cancelado: true }));
+    empezar();
   });
 }
 
@@ -35,6 +58,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const m = t.modelo;
   const id = useId();
   const [lectura, setLectura] = useState(null);      // null | 0..1
+  const [espera, setEspera] = useState('');          // 'lento': una pieza tarda · 'saltando': se lee el modelo sin ella
   const [modelo, setModelo] = useState(null);        // { nombre, elementos, plantas, escena }
   const [materiales, setMateriales] = useState(new Set());
   const [cambios, setCambios] = useState({});        // id del elemento → categoría elegida a mano ('' = no medir)
@@ -63,16 +87,15 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     if (!/\.ifc(zip)?$/i.test(archivo.name)) return setError(m.soloIfc);
     const pesado = poner(m.pesado, { n: MAX_MB });
     if (archivo.size > MAX_TAMANO) return setError(pesado);
-    let ifc;
-    setLectura(0);
+    let ifc = archivo;
+    setLectura(0); setEspera('');
     try {
-      ifc = await archivo.arrayBuffer();
-      if (/zip$/i.test(archivo.name)) ifc = await abrirIfcZip(ifc, MAX_TAMANO);
-      if (!new TextDecoder().decode(ifc.slice(0, 400)).includes('ISO-10303-21')) throw new Error('no es un IFC');
+      if (/zip$/i.test(archivo.name)) ifc = await abrirIfcZip(await archivo.arrayBuffer(), MAX_TAMANO);
+      if (!(await ifc.slice(0, 400).text()).includes('ISO-10303-21')) throw new Error('no es un IFC');
     } catch (e) { setLectura(null); return setError(e.codigo === 'pesado' ? pesado : m.ilegible); }
     setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false);
     try {
-      const [leido, escena] = await Promise.all([leer(ifc, setLectura, refCancelar), import('./ifc/escena.js')]);
+      const [leido, escena] = await Promise.all([leer(ifc, setLectura, refCancelar, setEspera), import('./ifc/escena.js')]);
       if (!leido.elementos.length && !leido.acero.barras.length) throw new Error('vacío');
       setMateriales(materialesIniciales(leido.elementos));
       setModelo({ nombre: archivo.name.replace(/\.ifc(zip)?$/i, ''), ...leido, escena });
@@ -194,7 +217,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
       {lectura !== null && (
         <div className="mt-4 flex flex-wrap items-center gap-4">
           {/* El aviso se anuncia una vez; el porcentaje, que cambia sin parar, va en la barra. */}
-          <p role="status" className="text-sm text-slate-300">{m.leyendo}</p>
+          <p role="status" className="text-sm text-slate-300">{m[espera || 'leyendo']}</p>
           <progress value={lectura} max={1} aria-label={m.leyendo} className="h-2 min-w-32 flex-1 accent-brand-500" />
           <Boton type="button" tono="suave" onClick={() => refCancelar.current?.()}>{m.cancelar}</Boton>
         </div>

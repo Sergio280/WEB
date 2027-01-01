@@ -62,11 +62,13 @@ function acercar(elementos) {
 /**
  * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
  * @param avance (0..1) => void
+ * @param saltar ids de piezas que no se dibujan, porque la librería no termina con ellas
+ * @param alEmpezar (id) => void antes de dibujar cada pieza, para saber cuál se atasca
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
  *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra.
  */
-export function leerIfc(api, modelo, avance = () => {}) {
+export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar = () => {} } = {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
   const memoria = new Map();
   const sinGuardar = (id) => { try { return api.GetLine(modelo, id); } catch { return null; } };   // referencia rota
@@ -161,9 +163,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
   // ── Geometría. web-ifc la da con Y hacia arriba ──
   const elementos = [];
   const tipos = api.GetAllTypesOfModel(modelo).map((t) => t.typeID).filter((t) => api.IsIfcElement(t) && !SIN_DIBUJAR.has(t));
-  const total = tipos.reduce((s, t) => s + api.GetLineIDsWithType(modelo, t).size(), 0);
-  let i = 0;
-  api.StreamAllMeshesWithTypes(modelo, tipos, (malla) => {
+  const dibujar = (malla) => {
     const f = ficha.get(malla.expressID) || identidad(linea(malla.expressID)), cuerpos = [];
     let color = [0.75, 0.75, 0.75, 1];
     for (let g = 0; g < malla.geometries.size(); g++) {
@@ -191,8 +191,15 @@ export function leerIfc(api, modelo, avance = () => {}) {
         material: subir(malla.expressID, (x) => material.get(x)) || '', planta: plantaNumero(malla.expressID),
       });
     }
-    if (i++ % 50 === 0) avance(Math.min(1, i / total));
-  }, true);
+  };
+  const piezas = tipos.flatMap((t) => { const v = api.GetLineIDsWithType(modelo, t); return Array.from({ length: v.size() }, (_, k) => v.get(k)); });
+  for (const [i, id] of piezas.entries()) {
+    if (i % 50 === 0) avance(i / piezas.length);
+    if (saltar.includes(id)) continue;
+    alEmpezar(id);
+    api.StreamMeshes(modelo, [id], dibujar, true);
+  }
+  avance(1);
   // Un muro o una losa exportados por partes: se miden las partes, salvo que el conjunto también esté dibujado.
   const dibujados = new Set(elementos.map((e) => e.id));
   for (const e of elementos) {

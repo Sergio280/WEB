@@ -1,6 +1,6 @@
 // Revit y otros exportan también .ifczip: un ZIP con el IFC dentro. Se abre en el navegador, sin librerías.
 
-/** @returns {Promise<ArrayBuffer>} el primer .ifc del ZIP. Falla con `codigo: 'pesado'` si abierto pasa de `max` bytes. */
+/** @returns {Promise<Blob>} el primer .ifc del ZIP. Falla con `codigo: 'pesado'` si abierto pasa de `max` bytes. */
 export async function abrirIfcZip(buffer, max) {
   const v = new DataView(buffer), nombre = new TextDecoder();
   // El índice está al final, detrás de un comentario de hasta 64 KB.
@@ -31,5 +31,5 @@ async function leerHasta(flujo, max) {
     if ((total += value.length) > max) { await lector.cancel(); throw Object.assign(new Error('pesado'), { codigo: 'pesado' }); }
     trozos.push(value);
   }
-  return new Blob(trozos).arrayBuffer();
+  return new Blob(trozos);
 }
