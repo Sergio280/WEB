@@ -31,8 +31,8 @@ function bajar(base64, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-/** @param acero {{ kg, desperdicio }} lo que llega desde el despiece al pulsar «Usar en el presupuesto». */
-export default function Presupuesto({ t, lang, alFallar, acero }) {
+/** @param traido {{ metrados, desperdicio? }} lo que llega del despiece o del modelo al pulsar «Usar en el presupuesto». */
+export default function Presupuesto({ t, lang, alFallar, traido }) {
   const d = t.presupuesto;
   const id = useId();
   const [pais, setPais] = useState(paisInicial);
@@ -66,13 +66,13 @@ export default function Presupuesto({ t, lang, alFallar, acero }) {
   }, [pais, lang, intento]);
 
   useEffect(() => {
-    if (!acero) return;
-    setMetrados((m) => ({ ...m, ace_refuerzo: String(acero.kg) }));
-    setDesperdicio(String(acero.desperdicio));
+    if (!traido) return;
+    setMetrados((m) => ({ ...m, ...traido.metrados }));
+    if (traido.desperdicio != null) setDesperdicio(String(traido.desperdicio));
     setSalida(null);
     refTitulo.current?.scrollIntoView({ block: 'start' });
     refTitulo.current?.focus({ preventScroll: true });
-  }, [acero]);
+  }, [traido]);
 
   // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
   const al = (f) => (v) => { f(v); setSalida(null); };

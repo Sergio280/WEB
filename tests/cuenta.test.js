@@ -214,6 +214,22 @@ test('si el servidor falla no se gasta el cupo ni se filtran detalles', async ()
     assert.equal(DB.calculo_uso.u1.n, 0);
 });
 
+test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos grandes', async () => {
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ areaM2: 10.1, elementos: [{ costadosM2: 3.45 }], panos: [{ e: 0 }] }) });
+    const con = (relleno = '') => llamar(calculo, { tipo: 'encofrado', datos: { elementos: [], relleno } });
+    assert.deepEqual((await con()).json, { completo: true, areaM2: 10.1, elementos: [{ costadosM2: 3.45 }], panos: [{ e: 0 }] });
+    DB.users_v2.u1.licenseType = 'Trial';
+    assert.deepEqual((await con()).json, { completo: false, areaM2: 10.1, elementos: null, panos: [{ e: 0 }] });
+    assert.equal(DB.calculo_uso.u1.n, 2);
+    assert.equal((await con('x'.repeat(5_500_000))).statusCode, 200);
+    const r = await con('x'.repeat(5_800_000));
+    assert.deepEqual([r.statusCode, r.json.error], [413, 'modelo_grande']);
+    // El resto de herramientas sigue con su límite de 1 MB.
+    const d = await llamar(calculo, { tipo: 'despiece', datos: { piezas: 'x'.repeat(1_100_000) } });
+    assert.deepEqual([d.statusCode, d.json.error], [413, 'demasiadas_filas']);
+    assert.equal(peticiones.length, 3);
+});
+
 test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pago', async () => {
     const con = (tipo) => llamar(calculo, { tipo, datos: { pais: 'PE' } });
     servidor = () => ({ ok: true, status: 200, json: async () => ({ total: 9812.24 }) });

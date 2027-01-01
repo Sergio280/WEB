@@ -12,12 +12,14 @@ const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
 
 // gratis: no gasta cupo · soloPago: 403 sin licencia de pago · recortar: lo que se
-// quita de la respuesta sin licencia de pago.
+// quita de la respuesta sin licencia de pago · max: tamaño de la petición.
 const TIPOS = {
     despiece:             { ruta: '/v1/despiece', recortar },
     presupuesto_catalogo: { ruta: '/v1/presupuesto/catalogo', gratis: true },
     presupuesto:          { ruta: '/v1/presupuesto' },
     presupuesto_excel:    { ruta: '/v1/presupuesto/excel', soloPago: true },
+    // La geometría del concreto pesa; 6 MB es lo que admite una función de Netlify.
+    encofrado:            { ruta: '/v1/encofrado', max: 5_800_000, recortar: (s) => ({ ...s, elementos: null }) },
 };
 const MAX_CUERPO = 1024 * 1024;
 // Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
@@ -61,12 +63,14 @@ exports.handler = async (event) => {
     const url = (process.env.CALCULO_URL || '').replace(/\/+$/, '');
     const secreto = (process.env.CALCULO_SECRETO || '').trim();
     if (!url || !secreto) return responder(503, { error: 'no_disponible' });
-    if ((event.body || '').length > MAX_CUERPO) return responder(413, { error: 'demasiadas_filas' });
+    const largo = (event.body || '').length;
+    if (largo > TIPOS.encofrado.max) return responder(413, { error: 'modelo_grande' });
 
     let b;
     try { b = JSON.parse(event.body || '{}') || {}; } catch { return responder(400, { error: 'datos' }); }
     const tipo = Object.hasOwn(TIPOS, b.tipo) ? TIPOS[b.tipo] : null;
     if (!tipo || !b.datos) return responder(400, { error: 'datos' });
+    if (largo > (tipo.max || MAX_CUERPO)) return responder(413, { error: 'demasiadas_filas' });
     const { ruta } = tipo;
 
     try {

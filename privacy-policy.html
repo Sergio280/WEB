@@ -265,7 +265,9 @@
             pagos, y editar su nombre y su empresa. Si usa el despiece de acero, se envían a nuestro servidor
             la lista de barras que usted escriba (diámetros, longitudes, cantidades y marcas) y los ajustes
             del cálculo. Si usa el presupuesto, se envían los metrados, precios, porcentajes, partidas y el
-            nombre del proyecto que usted escriba. Usamos todo eso solo para devolverle el resultado y
+            nombre del proyecto que usted escriba. Si abre un modelo IFC, el archivo se lee en su navegador y
+            <strong>no se sube</strong>; al calcular el encofrado se envían solo la forma y la categoría de los
+            elementos de concreto, sin sus nombres ni los datos del proyecto. Usamos todo eso solo para devolverle el resultado y
             <strong>no lo guardamos</strong>. Sus precios y porcentajes se recuerdan en su propio navegador,
             para que no tenga que escribirlos otra vez; se borran al borrar los datos del sitio.
             Solo guardamos cuántos cálculos hace al día y cuándo libera un equipo, para aplicar los límites
@@ -328,7 +330,7 @@
         </li>
         <li>
             <strong>Google Cloud (Google LLC):</strong> Alojamiento del servidor que hace los cálculos de la
-            web. Recibe la lista de barras sin su nombre ni su correo.
+            web. Recibe los datos de cada cálculo, sin su nombre ni su correo de cuenta.
         </li>
         <li>
             <strong>Resend (Resend Inc.):</strong> Envío de los correos de la prueba gratuita y de soporte.

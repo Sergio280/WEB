@@ -22,6 +22,7 @@ const desdeAqui = (rel) => fileURLToPath(new URL(rel, import.meta.url));
 export default defineConfig({
   base: '/',
   plugins: [react()],
+  worker: { format: 'es' },
   build: {
     outDir: '../dist',
     emptyOutDir: true,

@@ -1,0 +1,124 @@
+// Lee un IFC ya abierto con web-ifc: qué elementos hay, de qué material y planta son,
+// y su geometría. No sabe nada de encofrado: eso lo decide el servidor.
+import {
+  IFCCOLUMN, IFCBEAM, IFCWALL, IFCSLAB, IFCFOOTING, IFCPILE, IFCSTAIR, IFCSTAIRFLIGHT, IFCBUILDINGSTOREY,
+  IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES,
+} from 'web-ifc';
+import { pareceConcreto } from './concreto.js';
+
+// De serie, web-ifc hace los círculos con 12 lados: una columna redonda perdía el 4,5 % del concreto.
+export const AJUSTES = { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: 40 };
+
+const TIPOS = [[IFCCOLUMN, 'columnas'], [IFCBEAM, 'vigas'], [IFCWALL, 'muros'], [IFCSLAB, 'losas'], [IFCFOOTING, 'cimentacion'],
+  // Los pilotes se vacían contra el terreno: se ven, pero no se encofran salvo que el cliente lo diga.
+  [IFCPILE, 'pilotes'], [IFCSTAIR, 'escaleras'], [IFCSTAIRFLIGHT, 'escaleras']];
+
+const DE_CIMENTACION = /ciment|zapata|platea|fundaci|foundation|footing|solera|slab on grade|on grade|bodenplatte|blinding|solado/i;
+
+const valor = (x) => (x && typeof x === 'object' && 'value' in x ? x.value : x);
+/** web-ifc deja los textos como están en el archivo: \X2\00F3\X0\ → ó, \X\F3 → ó, \S\s → ó. */
+export function texto(x) {
+  const t = valor(x);
+  if (typeof t !== 'string') return '';
+  return t.replace(/\\X2\\([0-9A-F]+)\\X0\\/gi, (_, h) => h.match(/.{4}/g)?.map((c) => String.fromCharCode(parseInt(c, 16))).join('') ?? '')
+    .replace(/\\X\\([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\S\\(.)/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 128)).trim();
+}
+
+/**
+ * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
+ * @param avance (0..1) => void
+ * @returns {{ elementos, plantas: {nombre, cota}[] }} Cada elemento:
+ *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
+ *   en metros y con Z hacia arriba.
+ */
+export function leerIfc(api, modelo, avance = () => {}) {
+  const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
+  const memoria = new Map();
+  const linea = (id) => {
+    if (!memoria.has(id)) { let l = null; try { l = api.GetLine(modelo, id); } catch { /* referencia rota */ } memoria.set(id, l); }
+    return memoria.get(id);
+  };
+  const lista = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(valor);
+
+  // ── Qué es cada elemento ──
+  const ficha = new Map();
+  for (const [tipo, categoria] of TIPOS) {
+    for (const id of ids(tipo)) {
+      const l = linea(id);
+      const predefinido = String(valor(l?.PredefinedType) ?? '');
+      const nombre = [texto(l?.Name), texto(l?.ObjectType)].filter(Boolean).join(' · ');
+      let c = categoria;
+      if (c === 'losas' && (predefinido === 'BASESLAB' || DE_CIMENTACION.test(nombre))) c = 'cimentacion';
+      else if (c === 'losas' && predefinido === 'LANDING') c = 'escaleras';
+      ficha.set(id, { categoria: c, nombre, tipo: api.GetNameFromTypeCode(l?.type ?? tipo) });
+    }
+  }
+
+  // ── Material: el propio o el de su tipo; en las capas, la más gruesa ──
+  function nombreMaterial(id, hondo = 0) {
+    const l = linea(id);
+    if (!l || hondo > 4) return '';
+    const capas = lista(l.MaterialLayers).map(linea).filter(Boolean);
+    if (capas.length) {
+      const gruesa = capas.reduce((a, b) => ((valor(b.LayerThickness) || 0) > (valor(a.LayerThickness) || 0) ? b : a));
+      return gruesa.Material ? nombreMaterial(valor(gruesa.Material), hondo + 1) : '';
+    }
+    for (const k of ['ForLayerSet', 'ForProfileSet', 'Material']) if (l[k]) return nombreMaterial(valor(l[k]), hondo + 1);
+    for (const k of ['MaterialProfiles', 'MaterialConstituents', 'Materials']) {
+      const nombres = lista(l[k]).map((x) => nombreMaterial(x, hondo + 1)).filter(Boolean);
+      if (nombres.length) return nombres.find(pareceConcreto) || nombres[0];
+    }
+    return texto(l.Name);
+  }
+  const material = new Map();
+  for (const id of ids(IFCRELASSOCIATESMATERIAL)) {
+    const l = linea(id);
+    const n = l?.RelatingMaterial ? nombreMaterial(valor(l.RelatingMaterial)) : '';
+    if (n) for (const o of lista(l.RelatedObjects)) material.set(o, n);
+  }
+  for (const id of ids(IFCRELDEFINESBYTYPE)) {
+    const l = linea(id), n = material.get(valor(l?.RelatingType));
+    if (n) for (const o of lista(l.RelatedObjects)) if (!material.has(o)) material.set(o, n);
+  }
+
+  // ── Planta: directa o la del conjunto al que pertenece ──
+  const padre = new Map(), plantaDe = new Map();
+  for (const id of ids(IFCRELAGGREGATES)) { const l = linea(id); for (const o of lista(l?.RelatedObjects)) padre.set(o, valor(l.RelatingObject)); }
+  for (const id of ids(IFCRELCONTAINEDINSPATIALSTRUCTURE)) { const l = linea(id); for (const o of lista(l?.RelatedElements)) plantaDe.set(o, valor(l.RelatingStructure)); }
+  const plantas = ids(IFCBUILDINGSTOREY).map((id) => ({ id, nombre: texto(linea(id)?.Name) || `#${id}`, cota: valor(linea(id)?.Elevation) || 0 })).sort((a, b) => a.cota - b.cota);
+  const numero = new Map(plantas.map((p, i) => [p.id, i]));
+  const subir = (id, f) => { for (let n = 0; id !== undefined && n < 8; n++, id = padre.get(id)) { const r = f(id); if (r !== undefined) return r; } return undefined; };
+
+  // ── Geometría. web-ifc la da con Y hacia arriba ──
+  const elementos = [];
+  api.StreamAllMeshes(modelo, (malla, i, total) => {
+    const f = ficha.get(malla.expressID), cuerpos = [];
+    let color = [0.75, 0.75, 0.75, 1];
+    for (let g = 0; g < malla.geometries.size(); g++) {
+      const pieza = malla.geometries.get(g);
+      if (pieza.geomType) continue;   // líneas y puntos
+      const geo = api.GetGeometry(modelo, pieza.geometryExpressID);
+      const crudo = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
+      const t = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize()).slice();
+      const m = pieza.flatTransformation, v = new Float32Array(crudo.length / 2);
+      for (let a = 0, b = 0; a < crudo.length; a += 6, b += 3) {
+        const x = crudo[a], y = crudo[a + 1], z = crudo[a + 2];
+        v[b] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        v[b + 1] = -(m[2] * x + m[6] * y + m[10] * z + m[14]);
+        v[b + 2] = m[1] * x + m[5] * y + m[9] * z + m[13];
+      }
+      if (t.length) cuerpos.push({ v, t });
+      color = [pieza.color.x, pieza.color.y, pieza.color.z, pieza.color.w];
+      geo.delete();
+    }
+    if (cuerpos.length) {
+      elementos.push({
+        id: malla.expressID, nombre: f?.nombre || '', tipo: f?.tipo || '', categoria: f?.categoria || '', cuerpos, color,
+        material: subir(malla.expressID, (x) => material.get(x)) || '', planta: numero.get(subir(malla.expressID, (x) => plantaDe.get(x))) ?? -1,
+      });
+    }
+    if (i % 50 === 0) avance(total ? i / total : 0);
+  }, true);
+  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })) };
+}

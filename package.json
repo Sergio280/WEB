@@ -4,7 +4,7 @@
   "private": true,
   "description": "Backend de pagos BIMS — Culqi + Firebase",
   "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test tests/lemonsqueezy-webhook.test.js tests/culqi-webhook.test.js tests/registro.test.js tests/google-ads.test.js tests/cuenta.test.js tests/despiece-web.test.mjs tests/presupuesto-web.test.mjs" },
+  "scripts": { "test": "node --test tests/lemonsqueezy-webhook.test.js tests/culqi-webhook.test.js tests/registro.test.js tests/google-ads.test.js tests/cuenta.test.js tests/despiece-web.test.mjs tests/presupuesto-web.test.mjs tests/modelo-web.test.mjs" },
   "dependencies": {
     "mercadopago": "^2.4.3",
     "firebase-admin": "^12.0.0"
