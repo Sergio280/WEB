@@ -8,7 +8,8 @@
 //     2. `trial_email_normalized_index/{hash}` → alias-exists en el registro;
 //     3. `trial_hardware_ledger` → el equipo sigue reclamado por ese uid;
 //     4. `trials_by_ip_hash/{hash}` → la IP sigue gastada para el rate-limit;
-//     5. `otp_codes/{clave}` → código pendiente.
+//     5. `otp_codes/{clave}` → código pendiente;
+//     6. `calculo_uso/{uid}` y `cuenta_liberaciones/{uid}` → rastro de la cuenta web.
 //   Borrar solo la licencia dejaba la cuenta a medio existir. Esto la limpia
 //   de raíz, para que el correo pueda volver a registrarse desde cero.
 //
@@ -171,13 +172,21 @@ exports.handler = async (event) => {
             try { await db.ref(`otp_codes/${otpKey(emailFinal)}`).remove(); } catch { /* no crítico */ }
         }
 
-        // ── 4. Ledger de hardware ────────────────────────────────────────────
+        // ── 4. Cuenta web: cálculos del día y equipos liberados ──────────────
+        if (uidFinal) {
+            try {
+                await Promise.all(['calculo_uso', 'cuenta_liberaciones'].map((n) => db.ref(`${n}/${uidFinal}`).remove()));
+                pasos.push('cuenta web');
+            } catch (e) { console.warn('[admin-delete] cuenta web:', e.message); }
+        }
+
+        // ── 5. Ledger de hardware ────────────────────────────────────────────
         if (uidFinal) {
             const equipos = await limpiarLedger(uidFinal);
             if (equipos.length) pasos.push(`equipos liberados (${equipos.join(', ')})`);
         }
 
-        // ── 5. Cupo de la IP ─────────────────────────────────────────────────
+        // ── 6. Cupo de la IP ─────────────────────────────────────────────────
         if (await devolverCupoIp(ipHash)) pasos.push('cupo de IP');
 
         return {

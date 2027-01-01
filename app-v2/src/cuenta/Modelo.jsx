@@ -81,12 +81,12 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   }
 
   async function abrirEjemplo() {
-    setError('');
+    setError(''); setLectura(0);   // ya mientras se descarga: el botón desaparece y no se pide dos veces
     try {
       const r = await fetch(`/ejemplo/edificio-${lang}.ifczip`);
       if (!r.ok) throw new Error(String(r.status));
       abrir(new File([await r.arrayBuffer()], `${m.ejemploNombre}.ifczip`));
-    } catch { setError(t.errores.conexion); }
+    } catch { setLectura(null); setError(t.errores.conexion); }
   }
 
   // ── La escena sigue al estado ──

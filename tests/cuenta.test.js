@@ -34,6 +34,8 @@ const fakeAuth = {
         throw Object.assign(new Error('no'), { code: 'auth/user-not-found' });
     },
     getUser: async () => ({ email: 'ana@obra.pe' }),
+    verifyIdToken: async (t) => ({ email: t === 'de-admin' ? 'jefe@bims.test' : 'ana@obra.pe' }),
+    deleteUser: async () => {},
     createCustomToken:   async (uid) => `custom-${uid}`,
     createSessionCookie: async (id) => `cookie-${id}`,
     verifySessionCookie: async (c, revocada) => {
@@ -347,4 +349,17 @@ test('sin sesión, sin servidor o con un tipo desconocido no se calcula', async 
     assert.equal((await pedir()).json.error, 'no_disponible');
     process.env.CALCULO_URL = url;
     assert.equal(peticiones.length, 0);
+});
+
+test('borrar una cuenta desde el panel no deja rastro de la cuenta web', async () => {
+    process.env.ADMIN_EMAILS = 'jefe@bims.test';
+    const { handler: borrar } = require('../netlify/functions/admin-delete-user');
+    DB = { users_v2: { u1: { email: 'ana@obra.pe' }, u9: { email: 'otra@obra.pe' } }, calculo_uso: { u1: { dia: 'x', n: 3 }, u9: { dia: 'x', n: 1 } }, cuenta_liberaciones: { u1: { mes: 'x', n: 1 } } };
+    const ajeno = await borrar({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ uid: 'u1', adminToken: 'de-ana' }) });
+    assert.equal(ajeno.statusCode, 403);
+    assert.ok(DB.users_v2.u1);
+    const r = await borrar({ httpMethod: 'POST', headers: {}, body: JSON.stringify({ uid: 'u1', adminToken: 'de-admin' }) });
+    assert.equal(r.statusCode, 200);
+    assert.ok(!JSON.stringify(DB).includes('u1') && !JSON.stringify(DB).includes('ana@'), JSON.stringify(DB));
+    assert.deepEqual([DB.users_v2.u9.email, DB.calculo_uso.u9.n], ['otra@obra.pe', 1]);
 });
