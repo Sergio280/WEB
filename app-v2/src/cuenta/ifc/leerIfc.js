@@ -34,7 +34,10 @@ export function texto(x) {
  * Lleva el modelo cerca del origen. web-ifc resta el sitio del primer elemento que dibuja; si ese
  * es una pieza suelta en el origen y la obra está en coordenadas UTM, la obra queda a miles de
  * kilómetros, donde Float32 ya no distingue un metro. Se usa la posición de la mayoría.
+ * Lo que sigue a más de LEJOS son piezas sueltas: se suben muy por encima de la obra, cada grupo en su
+ * sitio. Así se miden bien (importa a qué tocan, no dónde están) y sus coordenadas caben en la petición.
  */
+const LEJOS = 50_000, GRUPO = 1000, ALTURA = 7000;   // m. Más arriba, Float32 no llega al medio milímetro
 function acercar(elementos) {
   const cuerpos = elementos.flatMap((e) => e.cuerpos);
   if (!cuerpos.length) return;
@@ -42,8 +45,14 @@ function acercar(elementos) {
     const m = cuerpos.map((c) => c.base[k]).sort((a, b) => a - b)[cuerpos.length >> 1];
     return Math.abs(m) > 1000 ? m : 0;
   });
+  const grupos = [];   // dónde está la primera pieza de cada grupo lejano
   for (const c of cuerpos) {
-    const d = c.base.map((b, k) => b - centro[k]);
+    let d = c.base.map((b, k) => b - centro[k]);
+    if (d.some((x) => Math.abs(x) > LEJOS)) {
+      let g = grupos.findIndex((p) => p.every((x, k) => Math.abs(x - d[k]) < GRUPO));
+      if (g < 0) g = grupos.push(d) - 1;
+      d = d.map((x, k) => x - grupos[g][k] + [3 * GRUPO * g, 0, ALTURA][k]);
+    }
     if (d.some(Boolean)) for (let i = 0; i < c.v.length; i++) c.v[i] += d[i % 3];
     delete c.base;
   }
@@ -59,9 +68,10 @@ function acercar(elementos) {
 export function leerIfc(api, modelo, avance = () => {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
   const memoria = new Map();
+  const sinGuardar = (id) => { try { return api.GetLine(modelo, id); } catch { return null; } };   // referencia rota
   const linea = (id) => {
     if (id == null) return null;
-    if (!memoria.has(id)) { let l = null; try { l = api.GetLine(modelo, id); } catch { /* referencia rota */ } memoria.set(id, l); }
+    if (!memoria.has(id)) memoria.set(id, sinGuardar(id));
     return memoria.get(id);
   };
   const lista = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(valor);
@@ -135,7 +145,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
   const grupos = new Map();
   let sinLargo = 0;
   for (const id of ids(IFCREINFORCINGBAR)) {
-    const l = api.GetLine(modelo, id), t = linea(tipoDe.get(id)), dato = (k) => valor(l?.[k]) || valor(t?.[k]) || 0;
+    const l = sinGuardar(id), t = linea(tipoDe.get(id)), dato = (k) => valor(l?.[k]) || valor(t?.[k]) || 0;
     const dibujo = medirBarras(l), largos = largosDe(dato('BarLength'), mm, dibujo?.map((b) => b.largo * mm));
     const diametroMm = Math.round((dato('NominalDiameter') || dibujo?.[0].diametro || 0) * mm * 100) / 100;
     if (!(diametroMm > 0 && largos.length)) { sinLargo++; continue; }
@@ -173,7 +183,8 @@ export function leerIfc(api, modelo, avance = () => {}) {
       color = [pieza.color.x, pieza.color.y, pieza.color.z, pieza.color.w];
       geo.delete();
     }
-    if (cuerpos.length) {
+    // Una sola coordenada inválida dejaría en blanco la vista y el cálculo de todo el modelo.
+    if (cuerpos.length && cuerpos.every((c) => c.base.every(Number.isFinite) && c.v.every(Number.isFinite))) {
       elementos.push({
         id: malla.expressID, nombre: f.nombre, tipo: f.tipo || '', categoria: f.categoria || '', cuerpos, color,
         material: subir(malla.expressID, (x) => material.get(x)) || '', planta: plantaNumero(malla.expressID),

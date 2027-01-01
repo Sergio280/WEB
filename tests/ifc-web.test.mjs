@@ -223,3 +223,26 @@ test('un .ifczip roto, sin IFC o que se hincha al abrirlo se rechaza', async () 
   await assert.rejects(abrirIfcZip(comprimir([['plano.pdf', 'x']]), 1e7), /sin IFC/);
   await assert.rejects(abrirIfcZip(comprimir([['a.ifc', ' '.repeat(3e6)]]), 1e6), { codigo: 'pesado' });
 });
+
+test('unas piezas sueltas en el origen no estropean una obra en UTM: se miden bien y caben en la petición', { skip }, async () => {
+  const sueltas = [['IFCCOLUMN', 0, 0, 0, .4, .4, 3], ['IFCBEAM', .4, 0, 2.5, 4, .4, 3]];
+  const aqui = CAJAS.map(([t, x, y, z, a, b, c]) => [t, x + LIMA[0], y + LIMA[1], z + LIMA[2], a + LIMA[0], b + LIMA[1], c + LIMA[2]]);
+  const e = await leer(escribir({ modo: 'brep', cajas: [...sueltas, ...aqui, ...aqui.map(([t, x, y, z, a, b, c]) => [t, x, y + 9, z, a, b + 9, c])] }));
+  const lim = (x, k, f) => Math[f](...x.cuerpos.flatMap((c) => [...c.v].filter((_, i) => i % 3 === k)));
+  const [columna, viga] = ['E0', 'E1'].map((n) => e.find((x) => x.nombre === n));
+  for (const [x, medida] of [[columna, [.4, .4, 3]], [viga, [3.6, .4, .5]]]) medida.forEach((m, k) => assert.ok(Math.abs(lim(x, k, 'max') - lim(x, k, 'min') - m) < 2e-3, `${x.nombre} ${k}`));
+  assert.ok(Math.abs(lim(columna, 0, 'max') - lim(viga, 0, 'min')) < 1e-3, 'la viga sigue tocando su columna');
+  assert.ok(e.every((x) => x.cuerpos.every((c) => c.v.every((v) => Math.abs(v) < 2e4))), 'caben en enteros de 0,1 mm');
+  assert.ok(lim(columna, 2, 'min') > 1000, 'lejos de la obra');
+});
+
+test('una pieza o una barra dañadas se descartan con aviso, no tiran el modelo', { skip }, async () => {
+  const { edificio } = await import('../scripts/crear-ifc-ejemplo.mjs');
+  const ifc = edificio('es')
+    .replace(/(=IFCREINFORCINGBAR\('[^']*',)\$/, '$1IFCPOLYLINE(1.)')
+    .replace(/(=IFCEXTRUDEDAREASOLID\(#\d+,#\d+,#\d+),[^)]*\)/, '$1,1.E39)');
+  const r = await leerTodo(ifc);
+  assert.ok(r.elementos.every((e) => e.cuerpos.every((c) => c.v.every(Number.isFinite))));
+  assert.deepEqual([r.elementos.length, r.sinForma], [107, 1]);
+  assert.deepEqual([r.acero.barras.reduce((s, b) => s + b.cantidad, 0), r.acero.sinLargo], [3432, 1]);
+});
