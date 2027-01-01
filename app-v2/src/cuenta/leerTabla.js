@@ -48,6 +48,9 @@ export function marcasDe(piezas, diametroMm, cortesM) {
   });
 }
 
+// Excel y Word cambian solos «1/2» por «½»: «1¼"» → «1 1/4"».
+const sinFracciones = (s) => s.replace(/(\d?)[ ]?([¼½¾⅛⅜⅝⅞])/g, (_, entero, f) => (entero ? `${entero} ` : _[0] === ' ' ? ' ' : '') + f.normalize('NFKC').replace('⁄', '/'));
+
 const METROS = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048 };
 export const UNIDADES = Object.keys(METROS);
 
@@ -137,7 +140,7 @@ function ordenDe(titulos) {
  */
 export function leerTabla(texto, unidad = 'm') {
   const piezas = [], filas = [], errores = [], rotulos = {};
-  const lineas = lineasDe(texto);
+  const lineas = lineasDe(sinFracciones(String(texto || '')));
   // «1,500» barras son mil quinientas: no las hay de una y media. «1,000» podría ser 1 con tres decimales,
   // salvo que otra fila lleve una cantidad sin ellos («350»).
   let sinDecimales, orden = null, empezo = false;

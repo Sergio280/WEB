@@ -141,6 +141,16 @@ test('una hoja con columnas vacías a la izquierda, como margen, se lee igual', 
   assert.deepEqual(leerTabla('12\t3\t4\n\t3\t4').errores, [{ fila: 2, codigo: 'diametro_invalido' }]);
 });
 
+test('las fracciones que Excel y Word cambian solos: ½, ¾, 1¼', () => {
+  for (const [d, mm, nombre] of [['½"', 12.7, '1/2"'], ['½', 12.7, '1/2"'], ['Ø ¾"', 19.05, '3/4"'], ['1 ¼"', 32.26, '1 1/4"'], ['1¼"', 32.26, '1 1/4"'], ['⅜"', 9.53, '3/8"'], ['1⅜"', 35.81, '1 3/8"']]) {
+    for (const s of ['\t', ' ']) {
+      const r = leerTabla([d, '3.2', '4', 'V-1'].join(s));
+      assert.deepEqual([r.errores, r.piezas, r.rotulos], [[], [{ diametroMm: mm, longitudM: 3.2, cantidad: 4, marca: 'V-1' }], { [mm]: nombre }], `${d} con «${s}»`);
+    }
+  }
+  assert.equal(leerTabla('12\t10\' - 6 ½"\t4').piezas[0].longitudM, 3.2131);
+});
+
 test('mil barras no se leen como una', () => {
   const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
   for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);
