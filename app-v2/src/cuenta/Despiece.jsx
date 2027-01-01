@@ -126,6 +126,7 @@ function Resultado({ t, lang, salida, elegida, setElegida, alPresupuestar }) {
             className={`flex flex-col items-start rounded-xl border p-4 text-left transition-colors ${p.barraM === elegida ? 'border-brand-400 bg-brand-500/10' : 'border-white/15 hover:border-white/40'}`}>
             <span className="block text-sm font-semibold text-slate-300">{poner(d.varilla, { m: largo(p.barraM) })}</span>
             <span className="mt-1 block font-display text-2xl font-bold text-white">{n(p.barras)} <span className="text-base font-semibold">{d.comprar}</span></span>
+            {p.esMinimo && <span className="mt-1 block text-sm text-slate-300">{d.minimo}</span>}
             <span className="mt-2 block text-sm">{d.comprados}: {n(p.metrosComprados, 1)}</span>
             <span className="block text-sm">{d.chatarra}: {n(p.porcentajeChatarra, 2)} %</span>
             <span className="block text-sm">{d.retazos}: {n(p.retazoReutilizableM, 1)} m</span>
