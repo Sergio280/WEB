@@ -262,7 +262,7 @@ test('un modelo por trozos gasta un solo cálculo, y los trozos no son un atajo'
     const antes = structuredClone(DB.calculo_uso.u1);
     servidor = () => ({ ok: false, status: 422, json: async () => ({ error: 'modelo_grande' }) });
     assert.equal((await con(true)).json.error, 'modelo_grande');
-    assert.deepEqual(DB.calculo_uso.u1, { trozos: 0, ...antes });
+    assert.deepEqual(DB.calculo_uso.u1, { trozos: 0, ...antes, fallos: 1 });
     servidor = () => ({ ok: true, status: 200, json: async () => ({ planes: [] }) });
     await con(true, 'despiece');   // solo vale para el encofrado
     assert.equal(DB.calculo_uso.u1.n, 3);
@@ -281,6 +281,20 @@ test('si el servidor falla no se gasta el cupo ni se filtran detalles', async ()
     servidor = () => ({ ok: false, status: 422, json: async () => ({ error: 'longitud_invalida', fila: 3 }) });
     assert.deepEqual((await pedir()).json, { error: 'longitud_invalida', fila: 3 });
     assert.equal(DB.calculo_uso.u1.n, 0);
+});
+
+test('los cálculos que fallan no gastan, pero no se puede ocupar el servidor con ellos todo el día', async () => {
+    DB.users_v2.u1.licenseType = 'Trial';
+    servidor = () => ({ ok: false, status: 422, json: async () => ({ error: 'modelo_grande' }) });
+    const fallar = async () => (await llamar(calculo, { tipo: 'encofrado', datos: { elementos: [] } })).json.error;
+    for (let i = 0; i < 60; i++) assert.equal(await fallar(), 'modelo_grande');
+    assert.equal(DB.calculo_uso.u1.n, 0);
+    for (let i = 0; i < 5; i++) assert.equal(await fallar(), 'modelo_grande');
+    assert.equal(await fallar(), 'limite_dia');
+    assert.equal(peticiones.length, 65);
+    DB.calculo_uso.u1.dia = '2020-01-01';   // mañana empieza de cero
+    assert.equal(await fallar(), 'modelo_grande');
+    assert.deepEqual([DB.calculo_uso.u1.n, DB.calculo_uso.u1.fallos], [0, 1]);
 });
 
 test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos grandes', async () => {
