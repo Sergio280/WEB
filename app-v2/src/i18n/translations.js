@@ -379,6 +379,15 @@ export const translations = {
           auditValue: 'posición ≤ 1 mm · volumen ≤ 1 %',
           note: 'Nuevo en 1.2.1, en beta — acceso anticipado en los planes Profesional y Empresa.',
         },
+        asistente: {
+          caption: 'Esquema — Una petición con permiso',
+          ask: 'Genera el encofrado de las vigas seleccionadas',
+          answer: 'Esto es lo que haría. ¿Lo aplico?',
+          tool: 'Generar encofrado · vista previa',
+          apply: 'Aplicar',
+          reject: 'No aplicar',
+          note: 'Esquema ilustrativo de una conversación con el asistente.',
+        },
         nwc: {
           caption: 'Flujo — DWG externo a modelo federado',
           steps: ['DWG externo', 'Objeto Revit', 'NWC Navisworks'],
@@ -469,6 +478,17 @@ export const translations = {
           compliance: [
             { k: 'Interoperabilidad (openBIM / IFC):', v: 'El modelo de la especialidad externa deja de ser una referencia muerta y pasa a ser modelo editable, medible y coordinable dentro de Revit.' },
             { k: 'Trazabilidad de la conversión:', v: 'Cada elemento importado queda auditado contra la geometría original y lo que no pasa se declara en el resumen final, en lugar de darse por bueno en silencio.' },
+          ],
+        },
+        asistente: {
+          tab: '🤖 Asistente de IA',
+          title: 'Asistente de IA — Pídeselo a BIMS con tus palabras',
+          intro: 'Un chat dentro de Revit que consulta tu modelo, saca metrados y usa las herramientas de BIMS. Eliges la IA y pones tu propia clave. Incluido en las licencias de pago; no está disponible en la prueba gratuita.',
+          steps: [
+            { n: '01', t: 'Elige tu IA', d: 'Claude, Gemini, GPT, OpenRouter, un servicio compatible con OpenAI o un modelo local con Ollama. La clave se guarda cifrada en tu equipo y el consumo lo pagas directamente a tu proveedor. Lo que la IA consulta se envía a ese proveedor, no a BIMS; con un modelo local, se queda en tu equipo.' },
+            { n: '02', t: 'Pregunta por tu modelo', d: 'Por ejemplo: «¿cuántos m² de encofrado llevan las vigas del nivel 3?». El asistente resume el modelo, busca elementos y mide encofrado y acero con las herramientas de BIMS.' },
+            { n: '03', t: 'Pídele el trabajo', d: 'Puede generar o borrar encofrado, crear tarrajeo, asignar ejes, importar IFC (beta), convertir DWG y exportar láminas.' },
+            { n: '04', t: 'Revisa y aplica', d: 'Por defecto, pide tu permiso antes de cada cambio y, cuando la herramienta lo permite, te muestra antes qué haría. También puedes elegir un modo automático.' },
           ],
         },
         'dwg-nwc': {
@@ -790,7 +810,7 @@ export const translations = {
       smartFootPre: 'La firma se puede comprobar en las propiedades del archivo, y el aviso desaparece a medida que crecen las descargas. Si tienes cualquier duda, escríbenos a ',
       smartFootPost: ' o por WhatsApp.',
       privacyTitle: 'Privacidad y Seguridad',
-      privacyDesc: 'BIMS solo recopila los datos estrictamente necesarios para activar tu licencia y entregar actualizaciones. Toda la información se almacena de forma segura en servidores de Google Cloud. Nunca vendemos ni compartimos tus datos con terceros para fines de marketing. ',
+      privacyDesc: 'BIMS recopila los datos de tu cuenta y licencia, y eventos mínimos de uso y diagnóstico. Nunca recopila tu modelo. Si usas el asistente de IA, lo que consulte se envía al proveedor que elijas. No vendemos tus datos. ',
       privacyLink: '→ Leer la Política de Privacidad completa',
       privacyHref: '/privacy-policy.html',
     },
@@ -1179,6 +1199,15 @@ export const translations = {
           auditValue: 'position ≤ 1 mm · volume ≤ 1 %',
           note: 'New in 1.2.1, in beta — early access on the Professional and Company plans.',
         },
+        asistente: {
+          caption: 'Diagram — A request with permission',
+          ask: 'Generate the formwork for the selected beams',
+          answer: 'This is what it would do. Shall I apply it?',
+          tool: 'Generate formwork · preview',
+          apply: 'Apply',
+          reject: 'Do not apply',
+          note: 'Illustrative diagram of a conversation with the assistant.',
+        },
         nwc: {
           caption: 'Flow — External DWG to federated model',
           steps: ['External DWG', 'Revit object', 'NWC Navisworks'],
@@ -1269,6 +1298,17 @@ export const translations = {
           compliance: [
             { k: 'Interoperability (openBIM / IFC):', v: 'The external discipline’s model stops being a dead reference and becomes an editable, measurable, coordinatable model inside Revit.' },
             { k: 'Traceability of the conversion:', v: 'Every imported element is audited against the original geometry, and whatever fails is declared in the final summary instead of being silently accepted.' },
+          ],
+        },
+        asistente: {
+          tab: '🤖 AI Assistant',
+          title: 'AI Assistant — Ask BIMS in your own words',
+          intro: 'A chat inside Revit that reads your model, runs takeoffs and uses the BIMS tools. You choose the AI and use your own key. Included in paid licenses; not available in the free trial.',
+          steps: [
+            { n: '01', t: 'Choose your AI', d: 'Claude, Gemini, GPT, OpenRouter, an OpenAI-compatible service or a local model with Ollama. The key is stored encrypted on your computer and you pay your provider directly for usage. What the AI reads is sent to that provider, not to BIMS; with a local model, it stays on your computer.' },
+            { n: '02', t: 'Ask about your model', d: 'For example: “how many m² of formwork do the level 3 beams need?”. The assistant summarizes the model, finds elements and measures formwork and rebar with the BIMS tools.' },
+            { n: '03', t: 'Ask it to do the work', d: 'It can generate or delete formwork, create plaster, assign grids, import IFC (beta), convert DWG and export sheets.' },
+            { n: '04', t: 'Review and apply', d: 'By default it asks for your permission before each change and, when the tool supports it, shows you what it would do first. You can also choose an automatic mode.' },
           ],
         },
         'dwg-nwc': {
@@ -1581,7 +1621,7 @@ export const translations = {
       smartFootPre: 'The signature can be verified in the file’s properties, and the notice fades as downloads grow. If you have any questions, write to us at ',
       smartFootPost: ' or via WhatsApp.',
       privacyTitle: 'Privacy and Security',
-      privacyDesc: 'BIMS only collects the data strictly necessary to activate your license and deliver updates. All information is stored securely on Google Cloud servers. We never sell or share your data with third parties for marketing purposes. ',
+      privacyDesc: 'BIMS collects your account and license data, plus minimal usage and diagnostic events. It never collects your model. If you use the AI assistant, what it reads is sent to the provider you choose. We do not sell your data. ',
       privacyLink: '→ Read the full Privacy Policy',
       privacyHref: '/privacy-policy-en.html',
     },

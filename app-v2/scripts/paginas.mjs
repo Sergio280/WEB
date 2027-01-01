@@ -32,6 +32,7 @@ const T = {
     precioH: 'Cuánto cuesta',
     precio: `Desde S/${PRECIOS_PEN.individual['1m']} al mes en Perú y ${usd} al mes en otros países. Si en los primeros 7 días no te convence, te devolvemos el dinero.`,
     planes: 'Ver planes',
+    privacidad: 'Política de privacidad',
     otras: 'Más tareas que resuelve BIMS',
     inicio: 'Inicio',
     tienda: 'Ficha en la tienda de Autodesk',
@@ -47,6 +48,7 @@ const T = {
     precioH: 'Pricing',
     precio: `From ${usd} a month. If you are not happy within the first 7 days, we refund your money.`,
     planes: 'See plans',
+    privacidad: 'Privacy policy',
     otras: 'More tasks BIMS handles',
     inicio: 'Home',
     tienda: 'Autodesk store listing',
@@ -100,6 +102,9 @@ function html(p, lang) {
   }
   const url = SITIO + rutaPagina(p, lang);
   const casa = lang === 'en' ? '/en/' : '/';
+  const destino = p.soloPago ? '#precios' : '#trial';
+  const boton = p.soloPago ? t.planes : t.prueba;
+  const politica = lang === 'en' ? '/privacy-policy-en.html' : '/privacy-policy.html';
   const yt = typeof p.video === 'object' ? p.video[lang] : p.video;
   return `<!DOCTYPE html>
 <html lang="${lang}">
@@ -125,17 +130,18 @@ ${SCRIPTS}
 <main class="w">
 <h1>${esc(d.h1)}</h1>
 <p>${esc(d.resumen)}</p>
-<a class="b" href="${casa}#trial">${t.prueba}</a>
-<p class="n">${t.sinTarjeta}</p>
+<a class="b" href="${casa}${destino}">${boton}</a>
+<p class="n">${d.aviso ? esc(d.aviso) : t.sinTarjeta}</p>
 ${yt ? `<a class="v" href="https://www.youtube.com/watch?v=${yt}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${yt}/hqdefault.jpg" width="480" height="270" alt="" loading="lazy"><span>${t.video}</span></a>` : ''}
 <h2>${t.como}</h2>
 ${pasos(casos[p.caso])}
 ${p.extra ? `<h2>${t.despiece}</h2><p>${esc(casos[p.extra].intro)}</p>${pasos(casos[p.extra])}` : ''}
 <h2>${t.preguntas}</h2>
 ${d.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n')}
+${p.soloPago ? `<p><a href="${politica}">${t.privacidad}</a></p>` : ''}
 <h2>${t.precioH}</h2>
 <p>${esc(t.precio)} <a href="${casa}#precios">${t.planes}</a></p>
-<a class="b" href="${casa}#trial">${t.prueba}</a>
+<a class="b" href="${casa}${destino}">${boton}</a>
 <h2>${t.otras}</h2>
 <ul>${PAGINAS.filter((x) => x !== p).map((x) => `<li><a href="${rutaPagina(x, lang)}">${esc(x[lang].menu)}</a></li>`).join('')}</ul>
 </main>

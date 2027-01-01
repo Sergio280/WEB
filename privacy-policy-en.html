@@ -144,7 +144,7 @@
 
 <div class="container">
 
-    <p class="update-date">Last updated: August 23, 2026</p>
+    <p class="update-date">Last updated: January 1, 2027</p>
 
     <div class="highlight-box">
         <p>
@@ -152,7 +152,8 @@
             have over it. BIMS collects the minimum data essential for the operation of the licensing
             system and, in addition, a few minimal technical events that let us detect failures and know
             which features are used. <strong>We never collect your BIM model or any content from your
-            work.</strong>
+            work.</strong> If you choose to use the AI assistant, some information from your model is sent to
+            the AI provider you choose, not to us (point 1.e).
         </p>
     </div>
 
@@ -218,16 +219,42 @@
         <li><strong>Connection problems:</strong> When sign-in fails due to the network, a code summarising
             the likely cause (for example, that a corporate proxy requires authentication) and which of our
             three servers responded. This is how we detect company networks that block BIMS.</li>
+        <li><strong>AI assistant usage:</strong> The chosen provider (for example, “anthropic” or “ollama”) and
+            the name of the BIMS tool that ran (for example, “formwork takeoff”). Never what you type, what the
+            AI answers or the data in your model.</li>
+    </ul>
+
+    <p><strong>e) AI assistant (optional)</strong></p>
+    <p>
+        BIMS includes an artificial intelligence chat and a connector for external assistants such as Claude.
+        Both are optional: if you do not use them, nothing is sent to any AI provider.
+    </p>
+    <ul>
+        <li><strong>What is sent, and to whom:</strong> What you type in the chat and what the AI looks up to
+            answer you: model title, names of views, levels, types and elements, parameters, quantities,
+            takeoffs and file paths. It may include personal data if you typed it in the chat or in the model.
+            The chat sends it <strong>directly from your computer to the provider you choose</strong>
+            (Anthropic, Google, OpenAI, OpenRouter or another service you configure), using your own key. It
+            does not go through our servers.</li>
+        <li><strong>Local models:</strong> If you use a model installed on your computer, such as Ollama at its
+            default address, the conversation does not leave it.</li>
+        <li><strong>External assistants:</strong> The connector hands the results, on your own computer, to the
+            application you connect. That application may send them to its own provider.</li>
+        <li><strong>What BIMS receives:</strong> We do not receive or store your conversations or your key. The
+            key is stored encrypted on your computer. We only receive the usage events of point 1.d.</li>
+        <li><strong>Local log:</strong> So that we can support you, BIMS keeps a log of the tools that ran on
+            your computer. It is shared only if you choose to send it to us.</li>
     </ul>
 
     <div class="highlight-box">
         <p>
-            <strong>What never leaves your machine.</strong> We do not collect your BIM model, Revit project
+            <strong>What we never collect.</strong> We do not receive your BIM model, Revit project
             files, geometry, or any content of your work. Nor do we send the error <em>message</em> or its
             technical stack trace — because these typically carry file paths, project names and element
             names from your models — nor your IP address in clear text, nor your corporate proxy address.
             The full detail of any failure stays in the local log on your machine, and is shared only if
-            you choose to send it to us.
+            you choose to send it to us. The only feature that sends information from your model to a third
+            party is the AI assistant, and only if you use it (point 1.e).
         </p>
     </div>
 
@@ -240,10 +267,11 @@
             described in point 1.d.</li>
     </ul>
     <p>
-        All of that communication travels encrypted (HTTPS/TLS) to <strong>bimsaddin.com</strong> and to
+        All of that communication with us travels encrypted (HTTPS/TLS) to <strong>bimsaddin.com</strong> and to
         <strong>Firebase</strong> (Google LLC) services. When your company network blocks Google's servers,
         the plugin automatically retries through our own server at <strong>bimsaddin.com</strong>, which
-        forwards the request without storing your credentials.
+        forwards the request without storing your credentials. The AI chat communicates separately, directly
+        with the provider you choose (point 1.e).
     </p>
 
     <h2>3. Use of Information</h2>
@@ -301,7 +329,16 @@
             click resulted in an activation, using the click identifier (gclid). Neither your email nor any
             other personal data is sent.
         </li>
+        <li>
+            <strong>Microsoft Clarity (Microsoft Corporation):</strong> Heatmaps and recordings of browsing on
+            bimsaddin.com (point 9).
+        </li>
     </ul>
+    <p>
+        <strong>AI providers.</strong> Those you choose for the assistant do not act on our behalf: you
+        contract with them directly and they process the data under their own terms, including those on
+        retention and model training. Review them before use, especially if your project is confidential.
+    </p>
     <p>
         <strong>We do not sell, rent or share</strong> your data with third parties for
         commercial or marketing purposes.
@@ -359,7 +396,8 @@
     <p>
         <strong>In the plugin:</strong> BIMS is a desktop application and <strong>does not use
         cookies</strong>. Its network communications are those described in point 2: license validation,
-        free-trial sign-up, update downloads, and the usage and diagnostic events of point 1.d.
+        free-trial sign-up, update downloads, and the usage and diagnostic events of point 1.d. If you use the
+        AI assistant, communication with your provider is added (point 1.e).
     </p>
     <p>
         <strong>On this website:</strong> bimsaddin.com uses <strong>Google Analytics</strong> to measure
@@ -373,6 +411,11 @@
         ads and whether they end in a trial sign-up or a purchase. The pixel sets cookies and, when you
         sign up, sends TikTok your email in hashed form, never as readable text, only to match the
         conversion to the ad. It can be blocked the same way as Analytics.
+    </p>
+    <p>
+        We also use <strong>Microsoft Clarity</strong> to see how people browse the site and fix what does not
+        work. It records clicks, scrolling and cursor movement, allows the visit to be replayed and sets
+        cookies. It can be blocked the same way as Analytics.
     </p>
 
     <h2>10. Minors</h2>
@@ -400,7 +443,8 @@
     <p>
         Your data may be processed on Firebase servers located outside your country of residence.
         Firebase complies with international data transfer frameworks (EU SCCs) and applies
-        equivalent protection standards.
+        equivalent protection standards. If you use the AI assistant, the provider you choose may also process
+        data outside your country, under its own terms.
     </p>
 
     <div class="contact-box">

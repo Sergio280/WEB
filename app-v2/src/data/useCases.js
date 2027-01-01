@@ -25,6 +25,11 @@ export const USE_CASES = [
     },
   },
   {
+    // Los textos viven en i18n/translations.js, que es de donde los lee UseCases.jsx.
+    id: 'asistente',
+    visual: 'asistente',
+  },
+  {
     id: 'dwg-export',
     tab: '📤 Exportar Planos a DWG',
     title: 'Exportar Planos a DWG — Archivos portátiles con imágenes embebidas, sin referencias rotas',

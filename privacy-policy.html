@@ -144,7 +144,7 @@
 
 <div class="container">
 
-    <p class="update-date">Última actualización: 23 de agosto de 2026</p>
+    <p class="update-date">Última actualización: 1 de enero de 2027</p>
 
     <div class="highlight-box">
         <p>
@@ -152,7 +152,8 @@
             el usuario sobre ellos. BIMS recopila los datos mínimos indispensables para el funcionamiento
             del sistema de licencias y, además, unos eventos técnicos mínimos que nos permiten detectar
             fallos y saber qué funciones se utilizan. <strong>Nunca recopilamos su modelo BIM ni ningún
-            contenido de su trabajo.</strong>
+            contenido de su trabajo.</strong> Si usted decide usar el asistente de IA, parte de la información
+            de su modelo se envía al proveedor de IA que usted elija, no a nosotros (punto 1.e).
         </p>
     </div>
 
@@ -217,16 +218,42 @@
         <li><strong>Problemas de conexión:</strong> Cuando el inicio de sesión falla por red, un código que
             resume la causa probable (por ejemplo, que un proxy corporativo exige autenticación) y cuál de
             nuestros tres servidores respondió. Sirve para detectar redes de empresa que bloquean BIMS.</li>
+        <li><strong>Uso del asistente de IA:</strong> El proveedor elegido (por ejemplo, «anthropic» u
+            «ollama») y el nombre de la herramienta de BIMS que se ejecutó (por ejemplo, «metrado de
+            encofrado»). Nunca lo que usted escribe, lo que responde la IA ni los datos de su modelo.</li>
+    </ul>
+
+    <p><strong>e) Asistente de IA (opcional)</strong></p>
+    <p>
+        BIMS incluye un chat con inteligencia artificial y un conector para asistentes externos, como Claude.
+        Ambos son opcionales: si no los usa, no se envía nada a ningún proveedor de IA.
+    </p>
+    <ul>
+        <li><strong>Qué se envía y a quién:</strong> Lo que usted escribe en el chat y lo que la IA consulta
+            para responderle: título del modelo, nombres de vistas, niveles, tipos y elementos, parámetros,
+            cantidades, metrados y rutas de archivos. Puede incluir datos personales si usted los escribió en
+            el chat o en el modelo. El chat lo envía <strong>directamente desde su equipo al proveedor que
+            usted elija</strong> (Anthropic, Google, OpenAI, OpenRouter u otro servicio que configure), con su
+            propia clave. No pasa por nuestros servidores.</li>
+        <li><strong>Modelos locales:</strong> Si usa un modelo instalado en su equipo, como Ollama con su
+            dirección predeterminada, la conversación no sale de él.</li>
+        <li><strong>Asistentes externos:</strong> El conector entrega los resultados, en su mismo equipo, a la
+            aplicación que usted conecte. Esa aplicación puede enviarlos a su propio proveedor.</li>
+        <li><strong>Qué recibe BIMS:</strong> No recibimos ni guardamos sus conversaciones ni su clave. La
+            clave se guarda cifrada en su equipo. Solo recibimos los eventos de uso del punto 1.d.</li>
+        <li><strong>Registro local:</strong> Para poder darle soporte, BIMS guarda en su equipo un registro de
+            las herramientas ejecutadas. Solo se comparte si usted decide enviárnoslo.</li>
     </ul>
 
     <div class="highlight-box">
         <p>
-            <strong>Lo que nunca sale de su equipo.</strong> No recopilamos su modelo BIM, ni archivos de
+            <strong>Lo que nunca recopilamos.</strong> No recibimos su modelo BIM, ni archivos de
             proyecto de Revit, ni geometría, ni ningún contenido de su trabajo. Tampoco enviamos el
             <em>mensaje</em> de los errores ni su traza técnica —porque suelen arrastrar rutas de archivo,
             nombres de proyecto y nombres de elementos de sus modelos—, ni su dirección IP en claro, ni la
             dirección de su proxy corporativo. El detalle completo de cualquier fallo se queda en el registro
-            local de su equipo, y solo se comparte si usted decide enviárnoslo.
+            local de su equipo, y solo se comparte si usted decide enviárnoslo. La única función que envía
+            información de su modelo a un tercero es el asistente de IA, y solo si usted lo usa (punto 1.e).
         </p>
     </div>
 
@@ -239,10 +266,11 @@
             de los descritos en el punto 1.d.</li>
     </ul>
     <p>
-        Toda esa comunicación viaja cifrada (HTTPS/TLS) hacia <strong>bimsaddin.com</strong> y hacia los
+        Toda esa comunicación con nosotros viaja cifrada (HTTPS/TLS) hacia <strong>bimsaddin.com</strong> y hacia los
         servicios de <strong>Firebase</strong> (Google LLC). Cuando la red de su empresa bloquea los
         servidores de Google, el plugin reintenta automáticamente a través de nuestro propio servidor en
         <strong>bimsaddin.com</strong>, que reenvía la petición sin almacenar sus credenciales.
+        El chat de IA se comunica aparte, directamente con el proveedor que usted elija (punto 1.e).
     </p>
 
     <h2>3. Uso de la Información</h2>
@@ -300,7 +328,17 @@
             ese clic terminó en una activación, usando el identificador de clic (gclid). No se envía su
             correo ni ningún otro dato personal.
         </li>
+        <li>
+            <strong>Microsoft Clarity (Microsoft Corporation):</strong> Mapas de calor y grabaciones de la
+            navegación en bimsaddin.com (punto 9).
+        </li>
     </ul>
+    <p>
+        <strong>Proveedores de IA.</strong> Los que usted elija para el asistente no actúan por cuenta
+        nuestra: usted contrata directamente con ellos y tratan los datos según sus propias condiciones,
+        incluidas las de conservación y entrenamiento de modelos. Revíselas antes de usarlos, sobre todo si su
+        proyecto está sujeto a confidencialidad.
+    </p>
     <p>
         <strong>No vendemos, alquilamos ni compartimos</strong> sus datos con terceros para fines
         comerciales o de marketing.
@@ -359,7 +397,7 @@
         <strong>En el plugin:</strong> BIMS es una aplicación de escritorio y <strong>no utiliza
         cookies</strong>. Sus comunicaciones de red son las descritas en el punto 2: validación de licencia,
         registro de la prueba gratuita, descarga de actualizaciones y los eventos de uso y diagnóstico
-        del punto 1.d.
+        del punto 1.d. Si usa el asistente de IA, se suma la comunicación con su proveedor (punto 1.e).
     </p>
     <p>
         <strong>En este sitio web:</strong> bimsaddin.com utiliza <strong>Google Analytics</strong> para
@@ -373,6 +411,11 @@
         nuestros anuncios en TikTok y si terminan en un registro de prueba o una compra. El píxel instala
         cookies y, al registrarse, envía a TikTok su correo en forma cifrada (hash), nunca en texto
         legible, solo para relacionar la conversión con el anuncio. Se bloquea igual que Analytics.
+    </p>
+    <p>
+        Usamos además <strong>Microsoft Clarity</strong> para ver cómo se navega por el sitio y corregir lo que
+        no funciona. Registra clics, desplazamientos y movimientos del cursor, permite reproducir la visita e
+        instala cookies. Se bloquea igual que Analytics.
     </p>
 
     <h2>10. Menores de Edad</h2>
@@ -400,7 +443,8 @@
     <p>
         Sus datos pueden ser procesados en servidores de Firebase ubicados fuera de su país de residencia.
         Firebase cumple con los marcos de transferencia internacional de datos (SCCs de la UE) y aplica
-        estándares equivalentes de protección.
+        estándares equivalentes de protección. Si usa el asistente de IA, el proveedor que elija también puede
+        procesar datos fuera de su país, según sus propias condiciones.
     </p>
 
     <div class="contact-box">

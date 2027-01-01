@@ -265,7 +265,33 @@ function IfcVisual() {
   );
 }
 
+function AsistenteVisual() {
+  const { t } = useLang();
+  const v = t.useCases.visuals.asistente;
+  return (
+    <div>
+      <span className="mb-3 block text-xs font-bold uppercase tracking-wider text-slate-500">
+        {v.caption}
+      </span>
+      <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.02] p-5 text-sm">
+        <p className="ml-8 rounded-xl bg-brand-500/20 p-3 text-slate-200">{v.ask}</p>
+        <div className="mr-8 rounded-xl border border-white/10 bg-white/5 p-3">
+          <p className="text-xs font-semibold text-brand-200">{v.tool}</p>
+          <p className="mt-1 text-slate-300">{v.answer}</p>
+          {/* Dibujo de los botones, no botones: aquí no hay nada que pulsar. */}
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold" aria-hidden="true">
+            <span className="rounded-lg bg-brand-600 px-3 py-1.5 text-white">{v.apply}</span>
+            <span className="rounded-lg border border-white/15 px-3 py-1.5 text-slate-300">{v.reject}</span>
+          </div>
+        </div>
+      </div>
+      <p className="mt-3 text-xs text-slate-500">{v.note}</p>
+    </div>
+  );
+}
+
 const VISUALS = {
+  asistente: AsistenteVisual,
   encofrado: EncofradoVisual,
   dwg: DwgVisual,
   tarrajeo: TarrajeoVisual,

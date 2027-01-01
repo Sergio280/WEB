@@ -145,6 +145,42 @@ export const PAGINAS = [
       ],
     },
   },
+  {
+    // Solo con licencia de pago: el botón principal lleva a los planes y no a la prueba.
+    caso: 'asistente', video: '', soloPago: true,
+    es: {
+      slug: 'asistente-ia-revit', menu: 'Asistente de IA para Revit',
+      title: 'Asistente de IA para Revit: Claude, Gemini y GPT | BIMS',
+      desc: 'Chat de IA dentro de Revit: consulta tu modelo, mide encofrado y acero y usa las herramientas de BIMS con tu permiso. Claude, Gemini, GPT o modelos locales.',
+      h1: 'Un asistente de IA dentro de Revit que te pide permiso',
+      resumen: 'Escribe lo que necesitas y BIMS lo consulta o lo hace en el modelo abierto. Tú eliges la IA, usas tu propia clave y, por defecto, apruebas cada cambio antes de que se aplique.',
+      aviso: 'Incluido en las licencias de pago. No está disponible en la prueba gratuita.',
+      faq: [
+        ['¿Qué datos de mi modelo se envían?', 'Lo que escribes y lo que la IA consulta para responder: nombres, parámetros, cantidades y rutas de archivos, entre otros. Va de tu equipo al proveedor que elijas, según sus condiciones. BIMS no recibe ni guarda tus conversaciones ni tu clave.'],
+        ['¿Puedo usarlo sin enviar datos fuera?', 'Sí, con un modelo local en tu equipo, por ejemplo con Ollama. La calidad de las respuestas depende del modelo que instales.'],
+        ['¿Cuánto cuesta usar la IA?', 'El asistente viene con tu licencia de pago de BIMS. El consumo de la IA lo pagas aparte a tu proveedor, según tu plan con él. El chat muestra las unidades de texto (tokens) usadas.'],
+        ['¿Puede cambiar mi modelo sin preguntarme?', 'Por defecto, no: pide tu permiso antes de cada cambio. Si quieres, puedes activar un modo automático para cambios pequeños o para todos.'],
+        ['¿Funciona con Claude u otros asistentes externos?', 'Sí. BIMS incluye un conector MCP para Claude y otras aplicaciones compatibles, que funciona en el mismo equipo donde tienes abierto Revit. En ese caso, los permisos se gestionan en la aplicación externa.'],
+        ['¿La IA diseña la estructura?', 'No. Consulta el modelo y usa las herramientas de BIMS. La IA puede equivocarse: revisa siempre el resultado. El diseño y su firma son del ingeniero estructural.'],
+      ],
+    },
+    en: {
+      slug: 'revit-ai-assistant', menu: 'AI assistant for Revit',
+      title: 'AI Assistant for Revit: Claude, Gemini and GPT | BIMS',
+      desc: 'AI chat inside Revit: query your model, measure formwork and rebar, and run BIMS tools with your permission. Works with Claude, Gemini, GPT or local models.',
+      h1: 'An AI assistant inside Revit that asks for your permission',
+      resumen: 'Type what you need and BIMS looks it up or does it in the open model. You choose the AI, use your own key and, by default, approve each change before it is applied.',
+      aviso: 'Included in paid licenses. Not available in the free trial.',
+      faq: [
+        ['What data from my model is sent?', 'What you type and what the AI reads to answer: names, parameters, quantities and file paths, among others. It goes from your computer to the provider you choose, under its terms. BIMS does not receive or store your conversations or your key.'],
+        ['Can I use it without sending data out?', 'Yes, with a local model on your computer, for example with Ollama. The quality of the answers depends on the model you install.'],
+        ['How much does the AI cost?', 'The assistant comes with your paid BIMS license. You pay your provider separately for AI usage, under your plan with them. The chat shows the text units (tokens) used.'],
+        ['Can it change my model without asking?', 'Not by default: it asks for your permission before each change. If you prefer, you can turn on an automatic mode for small changes or for all of them.'],
+        ['Does it work with Claude or other external assistants?', 'Yes. BIMS includes an MCP connector for Claude and other compatible applications, which works on the same computer where Revit is open. In that case, permissions are managed in the external application.'],
+        ['Does the AI design the structure?', 'No. It reads the model and uses the BIMS tools. AI can make mistakes: always check the result. Designing and signing the design belong to the structural engineer.'],
+      ],
+    },
+  },
 ];
 
 /** Dirección de una página en un idioma. */
