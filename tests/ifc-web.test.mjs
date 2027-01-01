@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
+import { crc32, deflateRawSync } from 'node:zlib';
+import { abrirIfcZip } from '../app-v2/src/cuenta/ifc/ifczip.js';
 
 const NODO = new URL('../app-v2/node_modules/web-ifc/web-ifc-api-node.js', import.meta.url);
 const skip = !existsSync(NODO) && 'falta npm install en app-v2';
@@ -10,6 +12,13 @@ const { leerIfc, AJUSTES } = skip ? {} : await import('../app-v2/src/cuenta/ifc/
 
 const CAJAS = [['IFCCOLUMN', 0, 0, 0, .3, .3, 3], ['IFCCOLUMN', 5.3, 0, 0, 5.6, .3, 3], ['IFCBEAM', .3, 0, 2.5, 5.3, .3, 3]];
 const LIMA = [279431.237, 8667012.648, 154.35];   // UTM
+
+const conversion = (nombre, metros) => `#8=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#7=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n#9=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(${metros}),#8);\n#10=IFCCONVERSIONBASEDUNIT(#7,.LENGTHUNIT.,'${nombre}',#9);`;
+const PIE = 1 / 0.3048, PULGADA = 1 / 0.0254;
+const UNIDADES = {
+  1: '#10=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);', 1000: '#10=IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.);',
+  [PIE]: conversion('FOOT', 0.3048), [PULGADA]: conversion('INCH', 0.0254),
+};
 
 /** @param modo dónde van las coordenadas: 'emplazamiento' | 'brep' | 'extrusion' · @param k unidades por metro */
 function escribir({ modo = 'extrusion', en = [0, 0, 0], k = 1, cajas = CAJAS, material = 'Concreto 210', antes = '' } = {}) {
@@ -36,7 +45,7 @@ function escribir({ modo = 'extrusion', en = [0, 0, 0], k = 1, cajas = CAJAS, ma
   });
   a(`IFCRELASSOCIATESMATERIAL('${'1'.repeat(22)}',$,$,$,(${ids}),${a(`IFCMATERIAL('${material}',$,$)`)})`);
   return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('','',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;
-#1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCAXIS2PLACEMENT3D(#1,$,$);\n#10=IFCSIUNIT(*,.LENGTHUNIT.,${k === 1000 ? '.MILLI.' : '$'},.METRE.);
+#1=IFCCARTESIANPOINT((0.,0.,0.));\n#2=IFCAXIS2PLACEMENT3D(#1,$,$);\n${UNIDADES[k]}
 #11=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);\n#12=IFCUNITASSIGNMENT((#10,#11));\n#20=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-5,#2,$);
 #21=IFCPROJECT('${'2'.repeat(22)}',$,'P',$,$,$,$,(#20),#12);\n${antes}${lineas.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
 }
@@ -53,8 +62,8 @@ const volumen = ({ cuerpos: [{ v, t }] }) => {
 };
 const ESPERADO = { columnas: [.3, .3, 3], vigas: [5, .3, .5] };
 
-test('el mismo pórtico en el origen o en UTM, en metros o milímetros, mide igual', { skip }, async () => {
-  for (const modo of ['emplazamiento', 'brep', 'extrusion']) for (const en of [[0, 0, 0], LIMA]) for (const k of [1, 1000]) {
+test('el mismo pórtico en el origen o en UTM, en metros, milímetros, pies o pulgadas, mide igual', { skip }, async () => {
+  for (const modo of ['emplazamiento', 'brep', 'extrusion']) for (const en of [[0, 0, 0], LIMA]) for (const k of [1, 1000, PIE, PULGADA]) {
     const e = await leer(escribir({ modo, en, k })), caso = `${modo} ${en} ×${k}`;
     assert.deepEqual(e.map((x) => x.categoria).sort(), ['columnas', 'columnas', 'vigas'], caso);
     for (const x of e) {
@@ -80,4 +89,41 @@ test('una columna suelta en el origen no manda la obra a miles de kilómetros', 
 test('lo que no tiene categoría conserva su nombre y su clase; el material, sin el número interno', { skip }, async () => {
   const [e] = await leer(escribir({ cajas: [['IFCBUILDINGELEMENTPROXY', 0, 0, 0, 1, 1, 1]], material: 'Hormig\\X2\\00F3\\X0\\n 2747937872' }));
   assert.deepEqual([e.categoria, e.nombre, e.tipo, e.material], ['', 'E0', 'IfcBuildingElementProxy', 'Hormigón']);
+});
+
+// ── .ifczip ──
+/** ZIP mínimo, con el campo extra del archivo distinto del del índice, como hacen Windows e Info-ZIP. */
+function comprimir(archivos, { metodo = 8, comentario = '' } = {}) {
+  const partes = [], indice = []; let pos = 0;
+  for (const [nombre, texto] of archivos) {
+    const crudo = Buffer.from(texto), datos = metodo === 8 ? deflateRawSync(crudo) : crudo, n = Buffer.from(nombre);
+    const comun = Buffer.alloc(26);
+    comun.writeUInt16LE(20, 0); comun.writeUInt16LE(metodo, 4); comun.writeUInt32LE(crc32(crudo), 10);
+    comun.writeUInt32LE(datos.length, 14); comun.writeUInt32LE(crudo.length, 18); comun.writeUInt16LE(n.length, 22);
+    const extra = Buffer.from([1, 2, 3, 4, 5]); comun.writeUInt16LE(extra.length, 24);
+    const local = Buffer.concat([Buffer.from('PK\x03\x04'), comun, n, extra, datos]);
+    const fin = Buffer.alloc(14); fin.writeUInt32LE(pos, 10);
+    const sinExtra = Buffer.from(comun); sinExtra.writeUInt16LE(0, 24);
+    indice.push(Buffer.concat([Buffer.from('PK\x01\x02'), Buffer.from([20, 0]), sinExtra, fin, n]));
+    partes.push(local); pos += local.length;
+  }
+  const cd = Buffer.concat(indice), cierre = Buffer.alloc(18), nota = Buffer.from(comentario);
+  cierre.writeUInt16LE(archivos.length, 4); cierre.writeUInt16LE(archivos.length, 6); cierre.writeUInt32LE(cd.length, 8); cierre.writeUInt32LE(pos, 12); cierre.writeUInt16LE(nota.length, 16);
+  const z = Buffer.concat([...partes, cd, Buffer.from('PK\x05\x06'), cierre, nota]);
+  return z.buffer.slice(z.byteOffset, z.byteOffset + z.length);
+}
+
+test('abre un .ifczip, comprimido o sin comprimir, aunque lleve otros archivos y un comentario', async () => {
+  const ifc = escribir();
+  for (const metodo of [8, 0]) {
+    const z = comprimir([['leeme.txt', 'hola'], ['obra/Torre Ñ.IFC', ifc]], { metodo, comentario: 'PK exportado' });
+    assert.equal(new TextDecoder().decode(await abrirIfcZip(z, 1e7)), ifc);
+  }
+});
+
+test('un .ifczip roto, sin IFC o que se hincha al abrirlo se rechaza', async () => {
+  await assert.rejects(abrirIfcZip(new TextEncoder().encode('no soy un zip, de verdad que no').buffer, 1e7));
+  await assert.rejects(abrirIfcZip(new ArrayBuffer(3), 1e7));
+  await assert.rejects(abrirIfcZip(comprimir([['plano.pdf', 'x']]), 1e7), /sin IFC/);
+  await assert.rejects(abrirIfcZip(comprimir([['a.ifc', ' '.repeat(3e6)]]), 1e6), { codigo: 'pesado' });
 });

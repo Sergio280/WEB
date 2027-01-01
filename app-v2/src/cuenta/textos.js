@@ -78,8 +78,8 @@ export const TEXTOS = {
     },
     modelo: {
       titulo: 'Modelo IFC y encofrado', desc: 'Abre tu modelo, elige qué es de concreto y mira su encofrado en 3D, con los m² y los m³ por categoría.',
-      archivo: 'Archivo IFC', elegir: 'Elegir archivo', otroArchivo: 'Abrir otro', soltar: 'o arrástralo aquí', archivoAyuda: 'Hasta 200 MB. Se abre en tu navegador: el archivo no se sube. Desde Revit: Archivo > Exportar > IFC.',
-      soloIfc: 'Por ahora solo se abren archivos IFC. Si tienes un RVT, ábrelo en Revit y usa Archivo > Exportar > IFC.',
+      archivo: 'Archivo IFC', elegir: 'Elegir archivo', otroArchivo: 'Abrir otro', soltar: 'o arrástralo aquí', archivoAyuda: 'IFC o IFCZIP de hasta 200 MB. Se abre en tu navegador: el archivo no se sube. Desde Revit: Archivo > Exportar > IFC.',
+      soloIfc: 'Por ahora solo se abren archivos IFC e IFCZIP. Si tienes un RVT, ábrelo en Revit y usa Archivo > Exportar > IFC.',
       pesado: 'El archivo pasa de {n} MB. Exporta solo la estructura o una parte del modelo.',
       ilegible: 'No pudimos leer ese archivo. Comprueba que es un IFC válido o vuelve a exportarlo.',
       leyendo: 'Leyendo el modelo…', cancelar: 'Cancelar', vista: 'Vista 3D de {nombre}', sin3d: 'Tu navegador no puede mostrar 3D. Puedes calcular igualmente.',
@@ -211,8 +211,8 @@ export const TEXTOS = {
     },
     modelo: {
       titulo: 'IFC model and formwork', desc: 'Open your model, choose what is concrete and see its formwork in 3D, with m² and m³ by category.',
-      archivo: 'IFC file', elegir: 'Choose file', otroArchivo: 'Open another', soltar: 'or drop it here', archivoAyuda: 'Up to 200 MB. It opens in your browser: the file is not uploaded. From Revit: File > Export > IFC.',
-      soloIfc: 'Only IFC files can be opened for now. If you have an RVT, open it in Revit and use File > Export > IFC.',
+      archivo: 'IFC file', elegir: 'Choose file', otroArchivo: 'Open another', soltar: 'or drop it here', archivoAyuda: 'IFC or IFCZIP up to 200 MB. It opens in your browser: the file is not uploaded. From Revit: File > Export > IFC.',
+      soloIfc: 'Only IFC and IFCZIP files can be opened for now. If you have an RVT, open it in Revit and use File > Export > IFC.',
       pesado: 'The file is over {n} MB. Export only the structure or part of the model.',
       ilegible: 'We could not read that file. Check that it is a valid IFC or export it again.',
       leyendo: 'Reading the model…', cancelar: 'Cancel', vista: '3D view of {nombre}', sin3d: 'Your browser cannot show 3D. You can still calculate.',

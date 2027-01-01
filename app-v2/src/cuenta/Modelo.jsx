@@ -1,14 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
 import { MAX_BYTES, prepararEnvio } from './ifc/envio.js';
+import { abrirIfcZip } from './ifc/ifczip.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
 
-const MAX_MB = 200;
+const MAX_MB = 200, MAX_TAMANO = MAX_MB * 1024 * 1024;
 const MAX_LISTA = 200;   // filas a la vez en la lista de elementos
 
-/** Lee el IFC en un worker, que se cierra al terminar para soltar su memoria. `refCancelar.current()` lo detiene. */
-function leer(archivo, alAvanzar, refCancelar) {
+/** Lee el IFC (ArrayBuffer) en un worker, que se cierra al terminar para soltar su memoria. `refCancelar.current()` lo detiene. */
+function leer(ifc, alAvanzar, refCancelar) {
   return new Promise((si, no) => {
     const w = new Worker(new URL('./ifc/ifc.worker.js', import.meta.url), { type: 'module' });
     const fin = (f, v) => { refCancelar.current = null; w.terminate(); f(v); };
@@ -19,7 +20,7 @@ function leer(archivo, alAvanzar, refCancelar) {
       else fin(no, new Error(data.error));
     };
     w.onerror = (e) => fin(no, new Error(e.message || 'worker'));
-    archivo.arrayBuffer().then((b) => w.postMessage(b, [b]), (e) => fin(no, e));
+    w.postMessage(ifc, [ifc]);
   });
 }
 
@@ -57,15 +58,22 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   async function abrir(archivo) {
     if (!archivo || lectura !== null || ocupado) return;   // al soltar un archivo, el campo bloqueado no lo impide
     setError('');
-    if (!/\.ifc$/i.test(archivo.name)) return setError(m.soloIfc);
-    if (archivo.size > MAX_MB * 1024 * 1024) return setError(poner(m.pesado, { n: MAX_MB }));
-    if (!(await archivo.slice(0, 400).text()).includes('ISO-10303-21')) return setError(m.ilegible);
-    setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false); setLectura(0);
+    if (!/\.ifc(zip)?$/i.test(archivo.name)) return setError(m.soloIfc);
+    const pesado = poner(m.pesado, { n: MAX_MB });
+    if (archivo.size > MAX_TAMANO) return setError(pesado);
+    let ifc;
+    setLectura(0);
     try {
-      const [leido, escena] = await Promise.all([leer(archivo, setLectura, refCancelar), import('./ifc/escena.js')]);
+      ifc = await archivo.arrayBuffer();
+      if (/zip$/i.test(archivo.name)) ifc = await abrirIfcZip(ifc, MAX_TAMANO);
+      if (!new TextDecoder().decode(ifc.slice(0, 400)).includes('ISO-10303-21')) throw new Error('no es un IFC');
+    } catch (e) { setLectura(null); return setError(e.codigo === 'pesado' ? pesado : m.ilegible); }
+    setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false);
+    try {
+      const [leido, escena] = await Promise.all([leer(ifc, setLectura, refCancelar), import('./ifc/escena.js')]);
       if (!leido.elementos.length) throw new Error('vacío');
       setMateriales(materialesIniciales(leido.elementos));
-      setModelo({ nombre: archivo.name.replace(/\.ifc$/i, ''), ...leido, escena });
+      setModelo({ nombre: archivo.name.replace(/\.ifc(zip)?$/i, ''), ...leido, escena });
     } catch (e) { if (!e.cancelado) { console.error('[modelo]', e); setError(m.ilegible); } }
     setLectura(null);
   }
@@ -153,7 +161,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
         <label htmlFor={`${id}-f`} className="mb-1.5 block text-sm font-semibold text-slate-200">{m.archivo}</label>
         {/* El botón propio del navegador sale en su idioma y dice «sin archivo» con uno ya abierto. */}
         <label className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-white/25 bg-ink-900 p-4 text-sm text-slate-300 focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/40 hover:border-white/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-          <input id={`${id}-f`} type="file" accept=".ifc" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`} className="sr-only"
+          <input id={`${id}-f`} type="file" accept=".ifc,.ifczip" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`} className="sr-only"
             onChange={(e) => { abrir(e.target.files[0]); e.target.value = ''; }} />
           <span className="rounded-full bg-brand-600 px-4 py-2 font-bold text-white">{elementos ? m.otroArchivo : m.elegir}</span>
           <span className="max-sm:hidden">{m.soltar}</span>
