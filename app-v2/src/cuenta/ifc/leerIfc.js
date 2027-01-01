@@ -5,7 +5,7 @@ import {
   IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON, IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCPROJECT,
   IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES,
 } from 'web-ifc';
-import { pareceConcreto } from './concreto.js';
+import { A_LA_VISTA, pareceConcreto } from './concreto.js';
 import { medidorDeBarras, largosDe } from './barras.js';
 
 // De serie, web-ifc hace los círculos con 12 lados: una columna redonda perdía el 4,5 % del concreto.
@@ -46,8 +46,9 @@ function acercar(elementos) {
     return Math.abs(m) > 1000 ? m : 0;
   });
   const grupos = [];   // dónde está la primera pieza de cada grupo lejano
-  for (const c of cuerpos) {
+  for (const e of elementos) for (const c of e.cuerpos) {
     let d = c.base.map((b, k) => b - centro[k]);
+    if (d.some((x) => Math.abs(x) > A_LA_VISTA)) e.lejos = true;
     if (d.some((x) => Math.abs(x) > LEJOS)) {
       let g = grupos.findIndex((p) => p.every((x, k) => Math.abs(x - d[k]) < GRUPO));
       if (g < 0) g = grupos.push(d) - 1;
@@ -63,7 +64,7 @@ function acercar(elementos) {
  * @param avance (0..1) => void
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
- *   en metros y con Z hacia arriba.
+ *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra.
  */
 export function leerIfc(api, modelo, avance = () => {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };

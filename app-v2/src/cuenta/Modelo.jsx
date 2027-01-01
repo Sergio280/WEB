@@ -128,7 +128,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     return elementos.filter((e) => familia(e) === f);
   }, [elementos, elegido]);
   const recategorizar = al((c) => setCambios((s) => ({ ...s, ...Object.fromEntries((iguales ? gemelos : [elementos[elegido]]).map((e) => [e.id, c])) })));
-  const elegirDeLista = (i) => { setElegido(i); refEscena.current?.centrar((k) => k === i, 2.5); };
+  const elegirDeLista = (i) => { setElegido(i); if (!elementos[i].lejos) refEscena.current?.centrar((k) => k === i, 2.5); };
 
   const lista = useMemo(() => {
     const cuenta = new Map();
@@ -139,8 +139,9 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   // Concreto que no entra en la cuenta. Lo que el cliente ya ha decidido deja de avisarse.
   const aparte = (elementos || []).filter((e) => enPlanta(e) && !(e.id in cambios) && sinMedir(e, materiales));
   const gruposAparte = ['otros', 'pilotes'].map((g) => [g, aparte.filter((e) => sinMedir(e, materiales) === g).length]).filter(([, n]) => n);
-  const revisarAparte = () => { elegirDeLista(elementos.indexOf(aparte[0])); setIguales(true); setVerResto(true); refElegido.current?.focus(); };
-  const dejarAparte = () => setCambios((s) => ({ ...s, ...Object.fromEntries(aparte.map((e) => [e.id, ''])) }));
+  const revisar = (cuales) => { elegirDeLista(elementos.indexOf(cuales[0])); refElegido.current?.focus(); };
+  const dejar = (cuales) => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, ''])) }));
+  const lejanos = aMedir.filter((e) => e.lejos && !(e.id in cambios));   // engordan el total sin que se vean
   const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
 
@@ -295,8 +296,17 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                 <Aviso className="mb-4">
                   <p>{poner(m.aparte, { lista: gruposAparte.map(([g, k]) => poner(m.grupos[g], { n: n(k, 0) })).join('; ') })}</p>
                   <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
-                    <button type="button" className="underline hover:text-white" onClick={revisarAparte}>{m.revisarAparte}</button>
-                    <button type="button" className="underline hover:text-white" onClick={dejarAparte}>{m.dejarAparte}</button>
+                    <button type="button" className="underline hover:text-white" onClick={() => { revisar(aparte); setIguales(true); setVerResto(true); }}>{m.revisarAparte}</button>
+                    <button type="button" className="underline hover:text-white" onClick={() => dejar(aparte)}>{m.dejarAparte}</button>
+                  </div>
+                </Aviso>
+              )}
+              {lejanos.length > 0 && (
+                <Aviso className="mb-4">
+                  <p>{poner(m.lejanos, { n: n(lejanos.length, 0) })}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+                    <button type="button" className="underline hover:text-white" onClick={() => { revisar(lejanos); setIguales(false); }}>{m.revisarAparte}</button>
+                    <button type="button" className="underline hover:text-white" onClick={() => al(dejar)(lejanos)}>{m.dejarLejanos}</button>
                   </div>
                 </Aviso>
               )}

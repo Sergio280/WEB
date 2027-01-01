@@ -4,10 +4,10 @@ import {
   LineSegments, Mesh, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, ShapeUtils, Sphere, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { A_LA_VISTA } from './concreto.js';
 
 export const COLORES = { concreto: '#c9ced6', resto: '#566074', elegido: '#facc15', costado: '#3b82f6', fondo: '#f97316' };
 const color = Object.fromEntries(Object.entries(COLORES).map(([k, v]) => [k, new Color(v)]));
-const LEJOS = 5000;    // m: más allá del centro del modelo, una pieza está suelta
 const UNIDAD = 1e-4;   // el servidor responde en 0,1 mm
 
 /** Triángulos de un paño plano con huecos. Miran hacia fuera, como el contorno que manda el servidor. */
@@ -98,7 +98,7 @@ export function crearEscena(lienzo, alElegir) {
       });
       // Una pieza suelta a kilómetros no cuenta: con ella en la esfera, los planos de corte taparían la obra.
       const medio = [0, 1, 2].map((k) => cajas.map((c) => (c.min.getComponent(k) + c.max.getComponent(k)) / 2).sort((a, b) => a - b)[cajas.length >> 1] ?? 0);
-      cerca = new Box3(new Vector3(...medio).subScalar(LEJOS), new Vector3(...medio).addScalar(LEJOS));
+      cerca = new Box3(new Vector3(...medio).subScalar(A_LA_VISTA), new Vector3(...medio).addScalar(A_LA_VISTA));
       cajas.filter((c) => cerca.intersectsBox(c)).reduce((a, c) => a.union(c), new Box3()).getBoundingSphere(esfera);
       escena.add(modelo);
     },

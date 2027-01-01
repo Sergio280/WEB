@@ -1,5 +1,8 @@
 // Aparte de leerIfc.js para que la página no cargue web-ifc: eso solo lo hace el worker.
 
+/** m: más allá del centro de la obra, una pieza está suelta. Se mide, pero no se ve. */
+export const A_LA_VISTA = 5000;
+
 /** Categorías que mide el servidor. El resto del modelo solo se dibuja. */
 export const CATEGORIAS = ['cimentacion', 'columnas', 'muros', 'vigas', 'losas', 'escaleras'];
 

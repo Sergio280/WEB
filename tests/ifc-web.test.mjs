@@ -234,6 +234,7 @@ test('unas piezas sueltas en el origen no estropean una obra en UTM: se miden bi
   assert.ok(Math.abs(lim(columna, 0, 'max') - lim(viga, 0, 'min')) < 1e-3, 'la viga sigue tocando su columna');
   assert.ok(e.every((x) => x.cuerpos.every((c) => c.v.every((v) => Math.abs(v) < 2e4))), 'caben en enteros de 0,1 mm');
   assert.ok(lim(columna, 2, 'min') > 1000, 'lejos de la obra');
+  assert.deepEqual(e.filter((x) => x.lejos).map((x) => x.nombre).sort(), ['E0', 'E1']);
 });
 
 test('una pieza o una barra dañadas se descartan con aviso, no tiran el modelo', { skip }, async () => {
