@@ -73,9 +73,12 @@ const ES = {
   marca: /\b(marca|mark|posicion|pos|codigo|tag|id|elemento|element|descripcion|description)\b/,
 };
 
+/** Un título de columna, sin tildes y en minúsculas. */
+export const tituloLimpio = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[°º]/g, ' ').trim();
+
 /** Qué columna es cada dato según el encabezado: [diámetro, longitud, cantidad, marca]; null si no dice nada; 'dudoso' si no basta para saberlo. */
 function ordenDe(titulos) {
-  const t = titulos.map((x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[°º]/g, ' '));
+  const t = titulos.map(tituloLimpio);
   const cuales = (r, no) => t.flatMap((x, i) => (r.test(x) && !no?.test(x) ? [i] : []));
   const una = (c, mejor) => (c.length === 1 ? c : c.filter((i) => mejor.test(t[i])));
   const d = cuales(ES.diametro).slice(0, 1), largos = cuales(ES.longitud, /total|parcial/), cantidades = cuales(ES.cantidad, ES.veces);

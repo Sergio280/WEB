@@ -50,3 +50,27 @@ test('cuantías por m³ de concreto, solo con datos claros', async () => {
   assert.deepEqual(cuantias({ con_losas: '10', enc_losas: '50' }), { acero: null, encofrado: 5 });
   for (const m of [{}, { ace_refuerzo: '100' }, { con_losas: '10' }, { con_losas: '0', ace_refuerzo: '5' }, { con_losas: 'x', ace_refuerzo: '5' }, { con_losas: '1.500', ace_refuerzo: '5' }]) assert.equal(cuantias(m), null, JSON.stringify(m));
 });
+
+test('pega una hoja de S10 entera: ítem, capítulos, parciales y totales', () => {
+  const hoja = ['Item\tDescripción\tUnd.\tMetrado\tPrecio S/\tParcial S/', '01\tESTRUCTURAS\t\t\t\t28,318.10', '01.01\tExcavación manual\tm3\t45.50\t38.20\t1,738.10',
+    '01.02\tRelleno\tm3\t1,200.00\t22.15\t26,580.00', '\tCOSTO DIRECTO\t\t\t\t28,318.10'];
+  const espera = [{ descripcion: 'Excavación manual', unidad: 'm3', cantidad: 45.5, precio: 38.2 }, { descripcion: 'Relleno', unidad: 'm3', cantidad: 1200, precio: 22.15 }];
+  for (const t of [hoja, hoja.slice(1), ['PRESUPUESTO', '', ...hoja]]) {
+    const r = leerPartidas(t.join('\n'));
+    assert.deepEqual([r.partidas, r.errores], [espera, []]);
+  }
+  // La fila del error es la que pegó el cliente.
+  assert.deepEqual(leerPartidas([...hoja.slice(0, 3), '01.02\tRelleno\tm3\tx\t22.15\t0'].join('\n')).errores, [{ fila: 4, codigo: 'cantidad_partida' }]);
+});
+
+test('en las partidas también manda el encabezado', () => {
+  const lee = (t) => { const r = leerPartidas(t); return r.errores.length ? r.errores.map((e) => `${e.fila} ${e.codigo}`).join() : r.partidas.map((p) => Object.values(p)).join('|'); };
+  for (const [t, sale] of [
+    ['Descripción\tUnidad\tPrecio\tCantidad\nA\tm\t3\t2', 'A,m,2,3'],
+    ['Item\tPartida\tUnidad de medida\tMetrado\tCosto unitario\tCosto total\n1\tA\tm\t2\t3\t6', 'A,m,2,3'],
+    ['Item\tUnit\tQuantity\tUnit price\tAmount\nA\tm\t2\t3\t6', 'A,m,2,3'],
+    ['Partida\tUnd\tCant.\tP.U.\nA\tm\t2\t3', 'A,m,2,3'],
+    ['Descripción\tMetrado\tPrecio\nA\t2\t3', '1 orden_partidas'],
+    ['A\tm\t2\t3\t6', 'A,m,2,3'], ['2\tm\t2\t3', '2,m,2,3'],
+  ]) assert.equal(lee(t), sale, t);
+});
