@@ -59,15 +59,19 @@ async function abrirSesion(uid) {
 
 const cerrarSesion = () => `${COOKIE}=; Max-Age=0; ${ATRIBUTOS}`;
 
-/** uid de quien llama, o null si no hay sesión válida (caducada, revocada o ausente). */
+/**
+ * uid de quien llama, o null si no hay sesión válida (caducada, revocada o ausente).
+ * Si Firebase no responde, lanza: no es lo mismo que una sesión caducada.
+ */
 async function leerSesion(event) {
     const cabecera = event.headers.cookie || event.headers.Cookie || '';
     const par = cabecera.split(';').map((x) => x.trim()).find((x) => x.startsWith(`${COOKIE}=`));
     if (!par) return null;
     try {
         return (await auth.verifySessionCookie(par.slice(COOKIE.length + 1), true)).uid;
-    } catch {
-        return null;
+    } catch (e) {
+        if (/^auth\/(?!internal-error|network)/.test(e.code)) return null;
+        throw e;
     }
 }
 

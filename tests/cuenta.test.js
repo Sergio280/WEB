@@ -17,17 +17,20 @@ function escribir(r, v) {
     let o = DB; for (const k of p) o = o[k] ??= {};
     if (v === null) delete o[fin]; else o[fin] = structuredClone(v);
 }
-const snap = (r) => ({ val: () => structuredClone(leer(r)), exists: () => leer(r) !== null });
+// El valor es el del momento de leer, no el de cuando se mira: así se ven las carreras.
+const snap = (r) => { const v = structuredClone(leer(r)); return { val: () => v, exists: () => v !== null }; };
 const fakeDb = { ref: (r) => ({
     once:   async () => snap(r),
     set:    async (v) => escribir(r, v),
     remove: async () => escribir(r, null),
     update: async (c) => { for (const [k, v] of Object.entries(c)) escribir(`${r}/${k}`, v); },
-    transaction: async (f) => { const v = f(snap(r).val()); if (v !== undefined) escribir(r, v); return { committed: v !== undefined }; },
+    // Como el SDK: la primera pasada puede ver null, y espera turno entre medias.
+    transaction: async (f) => { f(null); await null; const v = f(snap(r).val()); if (v !== undefined) escribir(r, v); return { committed: v !== undefined, snapshot: snap(r) }; },
 }) };
 const fakeAuth = {
     getUserByEmail: async (e) => {
         if (e === 'ana@obra.pe') return { uid: 'u1' };
+        if (e === 'bloqueada@obra.pe') return { uid: 'u2', disabled: true };
         throw Object.assign(new Error('no'), { code: 'auth/user-not-found' });
     },
     getUser: async () => ({ email: 'ana@obra.pe' }),
@@ -35,7 +38,8 @@ const fakeAuth = {
     createSessionCookie: async (id) => `cookie-${id}`,
     verifySessionCookie: async (c, revocada) => {
         assert.equal(revocada, true);
-        if (c !== 'cookie-id-u1') throw new Error('no vale');
+        if (c === 'sin-red') throw Object.assign(new Error('ECONNRESET'), { code: 'app/network-error' });
+        if (c !== 'cookie-id-u1') throw Object.assign(new Error('no vale'), { code: 'auth/argument-error' });
         return { uid: 'u1' };
     },
 };
@@ -95,6 +99,33 @@ test('un código malo no entra, y al quinto fallo se anula', async () => {
     codigo('ana@obra.pe');
     for (let i = 0; i < 5; i++) assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '000000' })).json.error, 'incorrecto');
     assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '123456' })).json.error, 'intentos');
+});
+
+test('probar muchos códigos a la vez no da más de cinco intentos', async () => {
+    codigo('ana@obra.pe');
+    const malos = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+        llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: String(200000 + i) })));
+    assert.equal(malos.filter((r) => r.json.error === 'incorrecto').length, 5);
+    assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '123456' })).json.error, 'sin_codigo');
+});
+
+test('el mismo código, enviado dos veces a la vez, abre una sola sesión', async () => {
+    codigo('ana@obra.pe');
+    const r = await Promise.all([1, 2].map(() => llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '123456' })));
+    assert.deepEqual(r.map((x) => x.statusCode).sort(), [200, 400]);
+});
+
+test('una cuenta bloqueada recibe un aviso claro, no un error interno', async () => {
+    codigo('bloqueada@obra.pe');
+    const r = await llamar(cuenta, { accion: 'entrar', email: 'bloqueada@obra.pe', code: '123456' });
+    assert.deepEqual([r.statusCode, r.json.error, r.headers['Set-Cookie']], [403, 'cuenta_bloqueada', undefined]);
+});
+
+test('si Firebase no responde no se cierra la sesión del cliente', async () => {
+    const r = await llamar(cuenta, { accion: 'ver' }, { cookie: '__Host-bims_sesion=sin-red' });
+    assert.deepEqual([r.statusCode, r.json.error, r.headers['Set-Cookie']], [500, 'interno', undefined]);
+    assert.equal((await pedir({ cookie: '__Host-bims_sesion=sin-red' })).statusCode, 500);
+    assert.equal(peticiones.length, 0);
 });
 
 test('un correo sin cuenta no crea nada', async () => {
@@ -202,6 +233,23 @@ test('en prueba o con la licencia vencida llega una muestra, 5 veces al día', a
     assert.equal((await pedir()).json.completo, false);
 });
 
+test('la cuenta y cada cálculo dicen cuántos quedan hoy', async () => {
+    const cupo = async () => (await llamar(cuenta, { accion: 'ver' })).json.cupo;
+    assert.deepEqual(await cupo(), { limite: 200, quedan: 200 });
+    DB.users_v2.u1.licenseType = 'Trial';
+    assert.deepEqual((await pedir()).json.cupo, { limite: 5, quedan: 4 });
+    assert.deepEqual(await cupo(), { limite: 5, quedan: 4 });
+    DB.calculo_uso.u1.dia = '2020-01-01';
+    assert.deepEqual(await cupo(), { limite: 5, quedan: 5 });
+});
+
+test('pedir muchos cálculos a la vez no pasa del cupo', async () => {
+    DB.users_v2.u1.licenseType = 'Trial';
+    const r = await Promise.all(Array.from({ length: 12 }, () => pedir()));
+    assert.equal(r.filter((x) => x.statusCode === 200).length, 5);
+    assert.equal(peticiones.length, 5);
+});
+
 test('si el servidor falla no se gasta el cupo ni se filtran detalles', async () => {
     servidor = () => { throw new Error('ECONNREFUSED 10.0.0.1'); };
     const r = await pedir();
@@ -217,9 +265,9 @@ test('si el servidor falla no se gasta el cupo ni se filtran detalles', async ()
 test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos grandes', async () => {
     servidor = () => ({ ok: true, status: 200, json: async () => ({ areaM2: 10.1, elementos: [{ costadosM2: 3.45 }], panos: [{ e: 0 }] }) });
     const con = (relleno = '') => llamar(calculo, { tipo: 'encofrado', datos: { elementos: [], relleno } });
-    assert.deepEqual((await con()).json, { completo: true, areaM2: 10.1, elementos: [{ costadosM2: 3.45 }], panos: [{ e: 0 }] });
+    assert.deepEqual((await con()).json, { completo: true, cupo: { limite: 200, quedan: 199 }, areaM2: 10.1, elementos: [{ costadosM2: 3.45 }], panos: [{ e: 0 }] });
     DB.users_v2.u1.licenseType = 'Trial';
-    assert.deepEqual((await con()).json, { completo: false, areaM2: 10.1, elementos: null, panos: [{ e: 0 }] });
+    assert.deepEqual((await con()).json, { completo: false, cupo: { limite: 5, quedan: 3 }, areaM2: 10.1, elementos: null, panos: [{ e: 0 }] });
     assert.equal(DB.calculo_uso.u1.n, 2);
     assert.equal((await con('x'.repeat(5_500_000))).statusCode, 200);
     const r = await con('x'.repeat(5_800_000));
@@ -234,7 +282,7 @@ test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pag
     const con = (tipo) => llamar(calculo, { tipo, datos: { pais: 'PE' } });
     servidor = () => ({ ok: true, status: 200, json: async () => ({ total: 9812.24 }) });
     DB.users_v2.u1.licenseType = 'Trial';
-    assert.deepEqual((await con('presupuesto')).json, { completo: false, total: 9812.24 });
+    assert.deepEqual((await con('presupuesto')).json, { completo: false, cupo: { limite: 5, quedan: 4 }, total: 9812.24 });
     assert.equal(DB.calculo_uso.u1.n, 1);
     const excel = await con('presupuesto_excel');
     assert.deepEqual([excel.statusCode, excel.json.error], [403, 'licencia']);

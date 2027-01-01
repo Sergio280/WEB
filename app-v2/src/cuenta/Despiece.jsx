@@ -1,9 +1,9 @@
 import { useId, useRef, useState } from 'react';
-import { llamar } from './api.js';
 import { leerTabla, numero, UNIDADES } from './leerTabla.js';
 import { aceroDe } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+import { useBorrador } from './recordar.js';
 
 const MAX_ERRORES = 5;
 
@@ -11,20 +11,19 @@ const MAX_ERRORES = 5;
 const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
   .reduce((m, p) => (!m || p.metrosComprados < m.metrosComprados ? p : m), null);
 
-export default function Despiece({ t, lang, alFallar, alPresupuestar }) {
+export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
   const d = t.despiece;
   const id = useId();
-  const [lista, setLista] = useState('');
-  const [unidad, setUnidad] = useState('m');
-  const [barras, setBarras] = useState('9 12');
-  const [retazo, setRetazo] = useState('1');
-  const [catalogo, setCatalogo] = useState('peru');
+  const [datos, setDatos] = useBorrador('despiece', { lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru' });
+  const { lista, unidad, barras, retazo, catalogo } = datos;
   const [errores, setErrores] = useState([]);
   const [ocupado, setOcupado] = useState(false);
   const [salida, setSalida] = useState(null);
   const [elegida, setElegida] = useState(null);
   const refResultado = useRef(null);
 
+  // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
+  const poner1 = (cambios) => { setDatos((x) => ({ ...x, ...cambios })); setSalida(null); };
   const deFila = (codigo, fila) => poner(t.errores.fila, { fila, error: t.errores[codigo] });
 
   async function calcular(ev) {
@@ -42,13 +41,13 @@ export default function Despiece({ t, lang, alFallar, alPresupuestar }) {
 
     setOcupado(true);
     try {
-      const r = await llamar('/api/calculo', { tipo: 'despiece', datos: { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo } });
+      const r = await pedir('despiece', { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo });
       setSalida({ ...r, catalogo: d.catalogos[catalogo] }); // el nombre, en el idioma de la página
       setElegida((masCorto(r.planes) || r.planes[0]).barraM);
       requestAnimationFrame(() => refResultado.current?.focus());
     } catch (e) {
       // El servidor cuenta filas de la tabla ya limpia: se traduce a la línea pegada.
-      setErrores([e.fila ? deFila(e.codigo, tabla.filas[e.fila - 1]) : alFallar(e)]);
+      setErrores([e.fila ? deFila(e.codigo, tabla.filas[e.fila - 1]) : alFallar(e)].filter(Boolean));
     }
     setOcupado(false);
   }
@@ -56,28 +55,29 @@ export default function Despiece({ t, lang, alFallar, alPresupuestar }) {
   return (
     <Tarjeta titulo={d.titulo} className="mt-5">
       <p className="-mt-2 mb-5 text-sm text-slate-400">{d.desc}</p>
-      <form onSubmit={calcular} className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+      <form onSubmit={calcular}>
+        <fieldset disabled={ocupado} className="grid min-w-0 gap-5 lg:grid-cols-[3fr_2fr]">
         <div>
           <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
             <label htmlFor={`${id}-l`} className="text-sm font-semibold text-slate-200">{d.lista}</label>
-            <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={() => { setLista(d.textoEjemplo); setUnidad('m'); }}>{d.ejemplo}</button>
+            <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={() => poner1({ lista: d.textoEjemplo, unidad: 'm' })}>{d.ejemplo}</button>
           </div>
           <textarea id={`${id}-l`} aria-describedby={`${id}-la`} rows={9} spellCheck={false} wrap="off" value={lista}
-            onChange={(e) => setLista(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+            onChange={(e) => poner1({ lista: e.target.value })} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
           <p id={`${id}-la`} className="mt-1 text-xs text-slate-400">{d.ayuda}</p>
         </div>
         <div className="space-y-4">
           <div>
             <label htmlFor={`${id}-u`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.unidad}</label>
-            <select id={`${id}-u`} value={unidad} onChange={(e) => setUnidad(e.target.value)} className={claseCampo}>
+            <select id={`${id}-u`} value={unidad} onChange={(e) => poner1({ unidad: e.target.value })} className={claseCampo}>
               {UNIDADES.map((u) => <option key={u}>{u}</option>)}
             </select>
           </div>
-          <Campo etiqueta={d.barras} ayuda={d.barrasAyuda} value={barras} onChange={setBarras} />
-          <Campo etiqueta={d.retazo} ayuda={d.retazoAyuda} inputMode="decimal" value={retazo} onChange={setRetazo} />
+          <Campo etiqueta={d.barras} ayuda={d.barrasAyuda} value={barras} onChange={(v) => poner1({ barras: v })} />
+          <Campo etiqueta={d.retazo} ayuda={d.retazoAyuda} inputMode="decimal" value={retazo} onChange={(v) => poner1({ retazo: v })} />
           <div>
             <label htmlFor={`${id}-c`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.pesos}</label>
-            <select id={`${id}-c`} value={catalogo} onChange={(e) => setCatalogo(e.target.value)} className={claseCampo}>
+            <select id={`${id}-c`} value={catalogo} onChange={(e) => poner1({ catalogo: e.target.value })} className={claseCampo}>
               {Object.entries(d.catalogos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
@@ -89,6 +89,7 @@ export default function Despiece({ t, lang, alFallar, alPresupuestar }) {
           </div>
           {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
         </div>
+        </fieldset>
       </form>
       {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} elegida={elegida} setElegida={setElegida} alPresupuestar={alPresupuestar} /></div>}
     </Tarjeta>

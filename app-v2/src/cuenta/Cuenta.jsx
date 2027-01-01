@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EMAIL } from '../data/nav.js';
 import { RUTA_CUENTA } from '../data/cuenta.js';
 import { cuenta, llamar } from './api.js';
@@ -7,35 +7,76 @@ import Despiece from './Despiece.jsx';
 import Modelo from './Modelo.jsx';
 import Presupuesto from './Presupuesto.jsx';
 import { Aviso, Boton, Campo, Tarjeta } from './piezas.jsx';
+import { borradoresDe, olvidarBorradores } from './recordar.js';
 
 const Correo = () => <a className="text-brand-300 underline hover:text-white" href={`mailto:${EMAIL}`}>{EMAIL}</a>;
 const textoDe = (t, e) => poner(t.errores[e.codigo] || t.errores.interno, e);
+
+// Cada sección tiene su dirección (/cuenta/#modelo): se puede enlazar y el botón Atrás funciona.
+const SECCIONES = ['cuenta', 'modelo', 'despiece', 'presupuesto'];
+const seccionActual = () => SECCIONES.find((s) => s === window.location.hash.slice(1)) || 'cuenta';
 
 export default function Cuenta({ lang }) {
   const t = TEXTOS[lang];
   const otro = lang === 'es' ? 'en' : 'es';
   // undefined = aún no se sabe · null = sin sesión · objeto = los datos
   const [datos, setDatos] = useState(undefined);
+  const [caducada, setCaducada] = useState(false);
   const [error, setError] = useState('');
-  const [traido, setTraido] = useState(null); // del despiece o del modelo al presupuesto
+  const [traido, setTraido] = useState(null); // { de, metrados, desperdicio? } del despiece o del modelo al presupuesto
+  const [seccion, setSeccion] = useState(seccionActual);
+  // Una sección abierta no se desmonta al cambiar a otra: conserva el modelo y los resultados.
+  const abiertas = useRef(new Set()).current;
+  abiertas.add(seccion);
 
   function cargar() {
     setError('');
-    return cuenta('ver').then(setDatos, (e) => {
+    return cuenta('ver').then((d) => { borradoresDe(d.correo); setDatos(d); setCaducada(false); }, (e) => {
       if (e.codigo === 'sesion') setDatos(null);
       else setError(textoDe(t, e));
     });
   }
   useEffect(() => { cargar(); }, []);
+  useEffect(() => {
+    const alCambiar = () => setSeccion(seccionActual());
+    window.addEventListener('hashchange', alCambiar);
+    return () => window.removeEventListener('hashchange', alCambiar);
+  }, []);
+  const primera = useRef(true);
+  useEffect(() => {
+    if (primera.current) primera.current = false; else window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [seccion]);
 
   async function salir() {
-    try { await cuenta('salir'); setDatos(null); } catch (e) { setError(textoDe(t, e)); }
+    try {
+      await cuenta('salir');
+      olvidarBorradores(); setTraido(null); setCaducada(false); setDatos(null);
+    } catch (e) { setError(textoDe(t, e)); }
   }
-  // Cualquier acción con la sesión caducada devuelve a la pantalla de entrada.
+  // Con la sesión caducada se vuelve a entrar sin perder lo que hay abierto: solo se oculta.
+  // '' = no hay nada que decir en la herramienta, lo dice la pantalla de entrada.
   const alFallar = (e) => {
-    if (e.codigo === 'sesion') { setDatos(null); setError(t.errores.sesion); }
+    if (e.codigo === 'sesion') { setCaducada(true); return ''; }
     return textoDe(t, e);
   };
+  async function pedir(tipo, entrada) {
+    const conCupo = (cupo) => setDatos((d) => d && { ...d, cupo });
+    try {
+      const r = await llamar('/api/calculo', { tipo, datos: entrada });
+      if (r.cupo) conCupo(r.cupo);
+      return r;
+    } catch (e) {
+      if (e.codigo === 'limite_dia') conCupo({ limite: e.limite, quedan: 0 });
+      throw e;
+    }
+  }
+  function presupuestar(x) {
+    setTraido(x);
+    window.location.hash = 'presupuesto';
+    setSeccion('presupuesto');
+  }
+  // Con 200 al día no hace falta contarlos; cuando quedan pocos, sí.
+  const cupo = datos?.cupo && datos.cupo.quedan <= 20 ? datos.cupo : null;
 
   return (
     <div className="mx-auto min-h-screen max-w-5xl px-5 pb-16">
@@ -44,31 +85,49 @@ export default function Cuenta({ lang }) {
           <img src="/icono/favicon-32.png" alt="" className="h-7 w-7 rounded-md" />BIMS
         </a>
         <div className="flex items-center gap-4 text-sm font-semibold">
-          <a href={RUTA_CUENTA[otro]} lang={otro} hrefLang={otro} className="text-slate-300 hover:text-white">{t.otroIdioma}</a>
-          {datos && <button type="button" onClick={salir} className="text-slate-300 hover:text-white">{t.salir}</button>}
+          <a href={`${RUTA_CUENTA[otro]}${seccion === 'cuenta' ? '' : `#${seccion}`}`} lang={otro} hrefLang={otro} className="text-slate-300 hover:text-white">{t.otroIdioma}</a>
+          {datos && !caducada && <button type="button" onClick={salir} className="text-slate-300 hover:text-white">{t.salir}</button>}
         </div>
       </header>
 
       <main>
         {error && <Aviso tipo="error" className="mb-5">{error}</Aviso>}
-        {datos === undefined && !error && <p className="py-20 text-center text-slate-400">{t.cargando}</p>}
-        {datos === null && <Entrar t={t} lang={lang} alEntrar={cargar} />}
+        {datos === undefined && (error
+          ? <Boton type="button" tono="suave" onClick={cargar}>{t.reintentar}</Boton>
+          : <p role="status" className="py-20 text-center text-slate-400">{t.cargando}</p>)}
+        {(datos === null || caducada) && <Entrar t={t} lang={lang} alEntrar={cargar} aviso={caducada && t.errores.sesion} correoInicial={datos?.correo} />}
         {datos && (
-          <>
+          // key: si vuelve a entrar otra persona, no hereda lo que había abierto.
+          <div key={datos.correo} hidden={caducada}>
             <h1 className="section-title">{t.titulo}</h1>
             <p className="mt-2 break-words text-slate-400">{datos.correo}</p>
-            <div className="mt-8 grid items-start gap-5 md:grid-cols-2">
-              <Licencia t={t} lang={lang} datos={datos} />
-              <Equipos t={t} lang={lang} datos={datos} alCambiar={setDatos} alFallar={alFallar} />
+            <nav aria-label={t.navegacion} className="mt-6 flex flex-wrap gap-2 border-b border-white/10 pb-4">
+              {SECCIONES.map((s) => (
+                <a key={s} href={`#${s}`} aria-current={s === seccion ? 'page' : undefined}
+                  className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${s === seccion ? 'bg-brand-600 text-white' : 'border border-white/15 text-slate-300 hover:bg-white/10'}`}>{t.secciones[s]}</a>
+              ))}
+            </nav>
+            {seccion !== 'cuenta' && cupo && (
+              <p className="mt-4 text-sm text-slate-300">{cupo.quedan === 1 ? t.cupo.uno : poner(t.cupo.varios, { n: cupo.quedan, limite: cupo.limite })}</p>
+            )}
+            <div hidden={seccion !== 'cuenta'}>
+              <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
+                <Licencia t={t} lang={lang} datos={datos} />
+                <Equipos t={t} lang={lang} datos={datos} alCambiar={setDatos} alFallar={alFallar} />
+                <Pagos t={t} lang={lang} pagos={datos.pagos} />
+                <Perfil t={t} datos={datos} alCambiar={setDatos} alFallar={alFallar} />
+              </div>
             </div>
-            <Modelo t={t} lang={lang} alFallar={alFallar} alPresupuestar={(metrados) => setTraido({ metrados })} />
-            <Despiece t={t} lang={lang} alFallar={alFallar} alPresupuestar={(a) => setTraido({ metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} />
-            <Presupuesto t={t} lang={lang} alFallar={alFallar} traido={traido} />
-            <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
-              <Pagos t={t} lang={lang} pagos={datos.pagos} />
-              <Perfil t={t} datos={datos} alCambiar={setDatos} alFallar={alFallar} />
-            </div>
-          </>
+            {abiertas.has('modelo') && (
+              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados) => presupuestar({ de: 'modelo', metrados })} /></div>
+            )}
+            {abiertas.has('despiece') && (
+              <div hidden={seccion !== 'despiece'}><Despiece t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(a) => presupuestar({ de: 'despiece', metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} /></div>
+            )}
+            {abiertas.has('presupuesto') && (
+              <div hidden={seccion !== 'presupuesto'}><Presupuesto t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido} activa={!caducada} /></div>
+            )}
+          </div>
         )}
       </main>
       <footer className="mt-12 text-sm text-slate-500"><a className="underline hover:text-white" href={t.privacidad.href}>{t.privacidad.texto}</a></footer>
@@ -76,9 +135,9 @@ export default function Cuenta({ lang }) {
   );
 }
 
-function Entrar({ t, lang, alEntrar }) {
+function Entrar({ t, lang, alEntrar, aviso, correoInicial = '' }) {
   const e = t.entrar;
-  const [correo, setCorreo] = useState('');
+  const [correo, setCorreo] = useState(correoInicial);
   const [codigo, setCodigo] = useState('');
   const [paso, setPaso] = useState('correo');
   const [ocupado, setOcupado] = useState(false);
@@ -106,6 +165,7 @@ function Entrar({ t, lang, alEntrar }) {
   return (
     <Tarjeta className="mx-auto mt-10 max-w-md">
       <h1 className="font-display text-2xl font-bold text-white">{e.titulo}</h1>
+      {aviso && <Aviso tipo="error" className="mt-4">{aviso} {e.conservado}</Aviso>}
       {paso === 'correo' ? (
         <form onSubmit={(ev) => hacer(ev, pedir)} className="mt-3 space-y-4">
           <p className="text-sm text-slate-400">{e.desc}</p>

@@ -1,9 +1,9 @@
 // ── _lib/policy-update-email.js ──────────────────────────────────────────────
 // Aviso de ACTUALIZACIÓN DE LA POLÍTICA DE PRIVACIDAD (enero de 2027: asistente
-// de IA, medición de anuncios y Clarity). El de agosto de 2026 está en el historial.
+// de IA, medición de anuncios, Clarity y cuenta web). El de agosto de 2026 está en el historial.
 //
-// Enviarlo solo cuando la política y el cambio de report-activations.js ya estén
-// publicados: dice que Google dejó de recibir el hash. Reutiliza la
+// Enviarlo solo cuando la política, el cambio de report-activations.js y /cuenta/ ya
+// estén publicados: los describe. Reutiliza la
 // estética dark de trial-emails.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -72,16 +72,17 @@ const ES = (nombre) => ({
     html: shell([
         h('Actualizamos nuestra política de privacidad'),
         p(`Hola${nombre ? ' ' + esc(nombre) : ''},`),
-        p('Hemos actualizado la Política de Privacidad de BIMS para explicar el nuevo asistente de IA y corregir lo que decíamos sobre la medición de nuestros anuncios y de la web.'),
+        p('Hemos actualizado la Política de Privacidad de BIMS para explicar el asistente de IA y la nueva cuenta web, y para corregir lo que decíamos sobre la medición de nuestros anuncios y de la web.'),
         p('<strong style="color:#f2f6fc;">Qué cambia</strong>'),
         changeList([
             '<strong style="color:#f2f6fc;">Asistente de IA (opcional).</strong> Si lo usas, lo que escribes y lo que la IA consulta de tu modelo se envía al proveedor que tú elijas, como Anthropic, Google u OpenAI. No pasa por nuestros servidores, y no recibimos tus conversaciones ni tu clave. Con un modelo local, todo se queda en tu equipo.',
             '<strong style="color:#f2f6fc;">Eventos de uso del asistente.</strong> Solo recibimos el nombre del proveedor y de la herramienta de BIMS utilizada, nunca el contenido.',
+            '<strong style="color:#f2f6fc;">Mi cuenta (opcional).</strong> En bimsaddin.com puedes ver tu licencia y tus equipos, y calcular despieces, presupuestos y encofrados. Los datos de cada cálculo se envían a nuestro servidor, en Google Cloud, solo para devolverte el resultado: no los guardamos. Si abres un modelo IFC, el archivo no se sube; solo viaja la forma del concreto, sin nombres.',
             '<strong style="color:#f2f6fc;">Publicidad: corregimos un error.</strong> La política decía que no enviábamos tu correo a Google, pero al activar BIMS le enviábamos un código (hash) de tu correo, nunca el correo en texto legible. Ya no lo hacemos. TikTok recibe ese código cuando alguien se registra en la web, para saber si nuestros anuncios funcionan.',
             '<strong style="color:#f2f6fc;">Microsoft Clarity.</strong> Ahora indicamos que la web usa esta herramienta, que graba la navegación para ayudarnos a corregir fallos.',
         ]),
         p('<strong style="color:#f2f6fc;">Qué NO cambia</strong>'),
-        p('BIMS sigue <strong style="color:#f2f6fc;">sin recopilar tu modelo ni el contenido de tu trabajo</strong>. Si no usas el asistente, no se envía nada a ningún proveedor de IA. Tu licencia sigue igual.'),
+        p('El programa de Revit sigue <strong style="color:#f2f6fc;">sin enviarnos tu modelo ni el contenido de tu trabajo</strong>. Si no usas el asistente, no se envía nada a ningún proveedor de IA. Tu licencia sigue igual.'),
         `<div style="margin:24px 0 8px;">${btn('https://bimsaddin.com/privacy-policy.html', 'Leer la política actualizada')}</div>`,
         p(`<a href="https://bimsaddin.com/asistente-ia-revit/" style="color:${C.brandSoft};text-decoration:none;">Conocer el asistente de IA →</a>`, 'font-size:14px;'),
         p('— Sergio, BIMS', 'margin-top:22px;'),
@@ -94,16 +95,17 @@ const EN = (nombre) => ({
     html: shell([
         h('We have updated our privacy policy'),
         p(`Hello${nombre ? ' ' + esc(nombre) : ''},`),
-        p('We have updated the BIMS Privacy Policy to explain the new AI assistant and to correct what we said about how we measure our ads and website.'),
+        p('We have updated the BIMS Privacy Policy to explain the AI assistant and the new web account, and to correct what we said about how we measure our ads and website.'),
         p('<strong style="color:#f2f6fc;">What changes</strong>'),
         changeList([
             '<strong style="color:#f2f6fc;">AI assistant (optional).</strong> If you use it, what you type and what the AI reads from your model is sent to the provider you choose, such as Anthropic, Google or OpenAI. It does not go through our servers, and we do not receive your conversations or your key. With a local model, everything stays on your computer.',
             '<strong style="color:#f2f6fc;">Assistant usage events.</strong> We only receive the name of the provider and of the BIMS tool used, never the content.',
+            '<strong style="color:#f2f6fc;">My account (optional).</strong> At bimsaddin.com you can see your license and computers, and calculate cutting lists, budgets and formwork. The data for each calculation is sent to our server, on Google Cloud, only to return your result: we do not store it. If you open an IFC model, the file is not uploaded; only the shape of the concrete is sent, without names.',
             '<strong style="color:#f2f6fc;">Advertising: we are correcting an error.</strong> The policy said we did not send your email to Google, but when you activated BIMS we sent Google a code (hash) of your email, never the email as readable text. We no longer do this. TikTok receives that code when someone signs up on the website, so we can tell whether our ads work.',
             '<strong style="color:#f2f6fc;">Microsoft Clarity.</strong> We now state that the website uses this tool, which records browsing to help us fix problems.',
         ]),
         p('<strong style="color:#f2f6fc;">What does NOT change</strong>'),
-        p('BIMS still <strong style="color:#f2f6fc;">does not collect your model or the content of your work</strong>. If you do not use the assistant, nothing is sent to any AI provider. Your license is unaffected.'),
+        p('The Revit add-in still <strong style="color:#f2f6fc;">does not send us your model or the content of your work</strong>. If you do not use the assistant, nothing is sent to any AI provider. Your license is unaffected.'),
         `<div style="margin:24px 0 8px;">${btn('https://bimsaddin.com/privacy-policy-en.html', 'Read the updated policy')}</div>`,
         p(`<a href="https://bimsaddin.com/en/revit-ai-assistant/" style="color:${C.brandSoft};text-decoration:none;">Learn about the AI assistant →</a>`, 'font-size:14px;'),
         p('— Sergio, BIMS', 'margin-top:22px;'),

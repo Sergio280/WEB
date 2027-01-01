@@ -47,7 +47,9 @@ export function leerIfc(api, modelo, avance = () => {}) {
     for (const id of ids(tipo)) {
       const l = linea(id);
       const predefinido = String(valor(l?.PredefinedType) ?? '');
-      const nombre = [texto(l?.Name), texto(l?.ObjectType)].filter(Boolean).join(' · ');
+      // Revit repite el tipo dentro del nombre: no se dice dos veces.
+      const propio = texto(l?.Name), deTipo = texto(l?.ObjectType);
+      const nombre = propio.includes(deTipo) ? propio : [propio, deTipo].filter(Boolean).join(' · ');
       let c = categoria;
       if (c === 'losas' && (predefinido === 'BASESLAB' || DE_CIMENTACION.test(nombre))) c = 'cimentacion';
       else if (c === 'losas' && predefinido === 'LANDING') c = 'escaleras';

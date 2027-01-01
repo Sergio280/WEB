@@ -1,18 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { llamar } from './api.js';
-import { CATEGORIAS, materialesIniciales } from './ifc/concreto.js';
+import { CATEGORIAS, familia, materialesIniciales } from './ifc/concreto.js';
 import { MAX_BYTES, prepararEnvio } from './ifc/envio.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
 
 const MAX_MB = 200;
+const MAX_LISTA = 200;   // filas a la vez en la lista de elementos
 
-/** Lee el IFC en un worker, que se cierra al terminar para soltar su memoria. */
-function leer(archivo, alAvanzar, refWorker) {
+/** Lee el IFC en un worker, que se cierra al terminar para soltar su memoria. `refCancelar.current()` lo detiene. */
+function leer(archivo, alAvanzar, refCancelar) {
   return new Promise((si, no) => {
     const w = new Worker(new URL('./ifc/ifc.worker.js', import.meta.url), { type: 'module' });
-    refWorker.current = w;
-    const fin = (f, v) => { w.terminate(); f(v); };
+    const fin = (f, v) => { refCancelar.current = null; w.terminate(); f(v); };
+    refCancelar.current = () => fin(no, Object.assign(new Error('cancelado'), { cancelado: true }));
     w.onmessage = ({ data }) => {
       if ('avance' in data) alAvanzar(data.avance);
       else if (data.modelo) fin(si, data.modelo);
@@ -29,7 +29,7 @@ export const metradosDe = (categorias) => Object.fromEntries(CATEGORIAS.flatMap(
   return [[`enc_${c}`, dos(x ? x.costadosM2 + x.fondosM2 : 0)], [`con_${c}`, dos(x?.volumenM3)]];
 }));
 
-export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
+export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   const m = t.modelo;
   const id = useId();
   const [lectura, setLectura] = useState(null);      // null | 0..1
@@ -40,12 +40,14 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
   const [verResto, setVerResto] = useState(true);
   const [verEncofrado, setVerEncofrado] = useState(true);
   const [elegido, setElegido] = useState(-1);
+  const [iguales, setIguales] = useState(false);     // cambiar a la vez todos los del mismo tipo
+  const [busca, setBusca] = useState('');
   const [salida, setSalida] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const [sin3d, setSin3d] = useState(false);
-  const refLienzo = useRef(null), refEscena = useRef(null), refWorker = useRef(null), refResultado = useRef(null);
-  useEffect(() => () => refWorker.current?.terminate(), []);
+  const refLienzo = useRef(null), refEscena = useRef(null), refCancelar = useRef(null), refResultado = useRef(null);
+  useEffect(() => () => refCancelar.current?.(), []);
 
   const elementos = modelo?.elementos;
   const categoriaDe = (e) => cambios[e.id] ?? e.categoria;
@@ -53,18 +55,18 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
   const enPlanta = (e) => planta === '' || e.planta === Number(planta);
 
   async function abrir(archivo) {
-    if (!archivo) return;
+    if (!archivo || lectura !== null || ocupado) return;   // al soltar un archivo, el campo bloqueado no lo impide
     setError('');
     if (!/\.ifc$/i.test(archivo.name)) return setError(m.soloIfc);
     if (archivo.size > MAX_MB * 1024 * 1024) return setError(poner(m.pesado, { n: MAX_MB }));
     if (!(await archivo.slice(0, 400).text()).includes('ISO-10303-21')) return setError(m.ilegible);
-    setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setVerResto(true); setSin3d(false); setLectura(0);
+    setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false); setLectura(0);
     try {
-      const [leido, escena] = await Promise.all([leer(archivo, setLectura, refWorker), import('./ifc/escena.js')]);
+      const [leido, escena] = await Promise.all([leer(archivo, setLectura, refCancelar), import('./ifc/escena.js')]);
       if (!leido.elementos.length) throw new Error('vacío');
       setMateriales(materialesIniciales(leido.elementos));
       setModelo({ nombre: archivo.name.replace(/\.ifc$/i, ''), ...leido, escena });
-    } catch (e) { console.error('[modelo]', e); setError(m.ilegible); }
+    } catch (e) { if (!e.cancelado) { console.error('[modelo]', e); setError(m.ilegible); } }
     setLectura(null);
   }
 
@@ -101,7 +103,13 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
     setPlanta(v); setElegido(-1);
     refEscena.current?.centrar((i) => v === '' || elementos[i].planta === Number(v));
   });
-  const recategorizar = al((c) => setCambios((s) => ({ ...s, [elementos[elegido].id]: c })));
+  const gemelos = useMemo(() => {
+    if (!elementos?.[elegido]) return [];
+    const f = familia(elementos[elegido]);
+    return elementos.filter((e) => familia(e) === f);
+  }, [elementos, elegido]);
+  const recategorizar = al((c) => setCambios((s) => ({ ...s, ...Object.fromEntries((iguales ? gemelos : [elementos[elegido]]).map((e) => [e.id, c])) })));
+  const elegirDeLista = (i) => { setElegido(i); refEscena.current?.centrar((k) => k === i, 2.5); };
 
   const lista = useMemo(() => {
     const cuenta = new Map();
@@ -115,9 +123,8 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
     setError(''); setSalida(null); setOcupado(true);
     try {
       const { medidos, datos } = prepararEnvio(elementos.map((e) => ({ ...e, categoria: categoriaDe(e) })), seMide, enPlanta);
-      const cuerpo = { tipo: 'encofrado', datos };
-      if (JSON.stringify(cuerpo).length > MAX_BYTES) throw Object.assign(new Error(), { codigo: 'modelo_grande' });
-      const r = await llamar('/api/calculo', cuerpo);
+      if (JSON.stringify(datos).length > MAX_BYTES) throw Object.assign(new Error(), { codigo: 'modelo_grande' });
+      const r = await pedir('encofrado', datos);
       setSalida({ ...r, medidos }); setVerEncofrado(true); setVerResto(false); setElegido(-1);
       requestAnimationFrame(() => refResultado.current?.focus({ preventScroll: true }));
     } catch (e) { setError(alFallar(e)); }
@@ -127,7 +134,11 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
   const reg = region(lang);
   const n = (v, dec = 2) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const actual = elementos?.[elegido];
-  const medida = actual && salida?.elementos?.[salida.medidos.findIndex((e) => e.id === actual.id)];
+  const medidas = useMemo(() => new Map((salida?.elementos || []).map((x, i) => [salida.medidos[i].id, x])), [salida]);
+  const medida = actual && medidas.get(actual.id);
+  // La misma elección que con el ratón, para quien usa teclado o busca un elemento por su nombre.
+  const buscado = busca.trim().toLowerCase();
+  const filas = (elementos || []).map((e, i) => [e, i]).filter(([e]) => e.categoria && enPlanta(e) && (!buscado || `${e.nombre} ${e.tipo} ${e.material}`.toLowerCase().includes(buscado)));
   const check = 'h-4 w-4 shrink-0 accent-brand-500';
 
   return (
@@ -135,12 +146,19 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
       <p className="-mt-2 mb-5 text-sm text-slate-400">{m.desc}</p>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); abrir(e.dataTransfer.files[0]); }}>
         <label htmlFor={`${id}-f`} className="mb-1.5 block text-sm font-semibold text-slate-200">{m.archivo}</label>
-        <input id={`${id}-f`} type="file" accept=".ifc" disabled={lectura !== null} aria-describedby={`${id}-fa`}
+        <input id={`${id}-f`} type="file" accept=".ifc" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`}
           onChange={(e) => { abrir(e.target.files[0]); e.target.value = ''; }}
           className="block w-full cursor-pointer rounded-lg border border-dashed border-white/25 bg-ink-900 p-4 text-sm text-slate-300 file:mr-4 file:cursor-pointer file:rounded-full file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-sm file:font-bold file:text-white hover:border-white/50" />
         <p id={`${id}-fa`} className="mt-1 text-xs text-slate-400">{m.archivoAyuda}</p>
       </div>
-      {lectura !== null && <p role="status" className="mt-4 text-sm text-slate-300">{poner(m.leyendo, { n: Math.round(lectura * 100) })}</p>}
+      {lectura !== null && (
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          {/* El aviso se anuncia una vez; el porcentaje, que cambia sin parar, va en la barra. */}
+          <p role="status" className="text-sm text-slate-300">{m.leyendo}</p>
+          <progress value={lectura} max={1} aria-label={m.leyendo} className="h-2 min-w-32 flex-1 accent-brand-500" />
+          <Boton type="button" tono="suave" onClick={() => refCancelar.current?.()}>{m.cancelar}</Boton>
+        </div>
+      )}
       {error && <Aviso tipo="error" className="mt-4">{error}</Aviso>}
 
       {modelo && (
@@ -165,9 +183,29 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
                 {salida && !salida.panos && <Aviso className="mt-3">{m.sinPanos}</Aviso>}
               </>
             )}
+            <details className="mt-4 rounded-xl border border-white/10 px-4 py-3">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-200">{poner(m.lista, { n: n(filas.length, 0) })}</summary>
+              <label htmlFor={`${id}-b`} className="mb-1.5 mt-3 block text-sm font-semibold text-slate-200">{m.buscar}</label>
+              <input id={`${id}-b`} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} className={claseCampo} />
+              <ul className="mt-3 max-h-72 divide-y divide-white/10 overflow-auto">
+                {filas.slice(0, MAX_LISTA).map(([e, i]) => {
+                  const x = medidas.get(e.id);
+                  return (
+                    <li key={e.id}>
+                      <button type="button" aria-pressed={i === elegido} onClick={() => elegirDeLista(i)}
+                        className={`flex w-full items-baseline justify-between gap-3 px-2 py-2 text-left text-sm hover:bg-white/5 ${i === elegido ? 'bg-brand-500/15 text-white' : ''}`}>
+                        <span className="min-w-0 break-words">{e.nombre || e.tipo}</span>
+                        <span className="shrink-0 text-right text-slate-400">{seMide(e) ? m.categorias[categoriaDe(e)] : m.noMedir}{x && ` · ${n(x.costadosM2 + x.fondosM2)} m²`}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {filas.length > MAX_LISTA && <p className="mt-2 text-xs text-slate-400">{poner(m.listaCorta, { n: n(MAX_LISTA, 0) })}</p>}
+            </details>
           </div>
 
-          <div className="min-w-0 space-y-5">
+          <fieldset disabled={ocupado} className="min-w-0 space-y-5">
             <div>
               <label htmlFor={`${id}-p`} className="mb-1.5 block text-sm font-semibold text-slate-200">{m.planta}</label>
               <select id={`${id}-p`} value={planta} onChange={(e) => cambiarPlanta(e.target.value)} className={claseCampo}>
@@ -200,6 +238,11 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
                     <option value="">{m.noMedir}</option>
                     {CATEGORIAS.map((c) => <option key={c} value={c}>{m.categorias[c]}</option>)}
                   </select>
+                  {gemelos.length > 1 && (
+                    <label className="mt-3 flex items-start gap-2">
+                      <input type="checkbox" className={`${check} mt-0.5`} checked={iguales} onChange={(e) => setIguales(e.target.checked)} />{poner(m.iguales, { n: n(gemelos.length, 0) })}
+                    </label>
+                  )}
                 </>
               ) : <p className="text-slate-400">{m.elige}</p>}
             </div>
@@ -209,7 +252,7 @@ export default function Modelo({ t, lang, alFallar, alPresupuestar }) {
               <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? m.calculando : m.calcular}</Boton>
               <p className="mt-3 text-xs text-slate-400">{m.envio}</p>
             </div>
-          </div>
+          </fieldset>
         </div>
       )}
 

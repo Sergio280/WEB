@@ -51,10 +51,12 @@ export function crearEscena(lienzo, alElegir) {
     });
   };
   mandos.addEventListener('change', dibujar);
+  let encuadrar = null;   // encuadre pedido antes de conocer el tamaño (modelo cargado en otra sección)
   const tamano = new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = lienzo.parentElement;
     if (!w || !h) return;
     render.setSize(w, h, false); camara.aspect = w / h; camara.updateProjectionMatrix(); dibujar();
+    if (encuadrar) { const f = encuadrar; encuadrar = null; f(); }
   });
   tamano.observe(lienzo.parentElement);
 
@@ -123,14 +125,15 @@ export function crearEscena(lienzo, alElegir) {
       return dibujar();
     },
     mostrarEncofrado(si) { if (encofrado) { encofrado.visible = lineas.visible = si; dibujar(); } },
-    /** Encuadra los elementos que cumplan `cuales`; sin ninguno, todo el modelo. */
-    centrar(cuales) {
+    /** Encuadra los elementos que cumplan `cuales`; sin ninguno, todo el modelo. @param aire 1 = ceñido */
+    centrar(cuales, aire = 1) {
+      if (!lienzo.parentElement.clientWidth) { encuadrar = () => this.centrar(cuales, aire); return; }
       const caja = new Box3();
       cajas.forEach((c, i) => { if (cuales(i)) caja.union(c); });
       if (caja.isEmpty()) cajas.forEach((c) => caja.union(c));
       if (caja.isEmpty()) return;
       const centro = caja.getCenter(new Vector3()), radio = Math.max(caja.getSize(new Vector3()).length() / 2, 0.5);
-      const lejos = (radio / Math.sin((camara.fov * Math.PI) / 360)) * Math.max(1, 1 / camara.aspect) * 0.92;
+      const lejos = (radio / Math.sin((camara.fov * Math.PI) / 360)) * Math.max(1, 1 / camara.aspect) * 0.92 * aire;
       camara.position.copy(centro).add(new Vector3(-0.55, -0.7, 0.5).normalize().multiplyScalar(lejos));
       mandos.target.copy(centro); mandos.maxDistance = lejos * 8; mandos.update(); dibujar();
     },

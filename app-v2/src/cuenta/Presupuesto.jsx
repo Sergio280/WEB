@@ -1,21 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { llamar } from './api.js';
 import { numero } from './leerTabla.js';
 import { leerPartidas } from './leerPartidas.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+import { guardar, leerGuardado, useBorrador } from './recordar.js';
 
 const MAX_ERRORES = 5;
 const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 'GT', 'SV', 'PA'];
 
 // Los precios y porcentajes se quedan en este navegador, por país: nunca en el servidor.
+// No son parte del proyecto: siguen ahí al empezar otro y al cerrar sesión.
 const clave = (pais) => `bims_presupuesto_${pais}`;
-function guardado(pais) {
-  try { return JSON.parse(localStorage.getItem(clave(pais))) || {}; } catch { return {}; }
-}
-function guardar(pais, datos) {
-  try { localStorage.setItem(clave(pais), JSON.stringify(datos)); } catch { /* modo privado: no se recuerda */ }
-}
+const deSerie = (l) => (l.porcentaje == null ? '' : String(l.porcentaje));
+const VACIO = { nombre: '', metrados: {}, desperdicio: '5', otras: '' };
 
 const paisInicial = () => {
   const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));
@@ -31,52 +28,74 @@ function bajar(base64, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-/** @param traido {{ metrados, desperdicio? }} lo que llega del despiece o del modelo al pulsar «Usar en el presupuesto». */
-export default function Presupuesto({ t, lang, alFallar, traido }) {
+/** @param traido {{ de, metrados, desperdicio? }} lo que llega del despiece o del modelo al pulsar «Usar en el presupuesto». */
+export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }) {
   const d = t.presupuesto;
   const id = useId();
-  const [pais, setPais] = useState(paisInicial);
-  const [cat, setCat] = useState(null);
-  const [nombre, setNombre] = useState('');
+  const [pais, setPais] = useBorrador('pais', paisInicial());
+  const [cat, setCat] = useState(null);             // el catálogo, con `pais`: el país al que corresponde
+  const [proyecto, setProyecto] = useBorrador('presupuesto', VACIO);
+  const { nombre, metrados, desperdicio, otras } = proyecto;
   const [moneda, setMoneda] = useState('');
-  const [metrados, setMetrados] = useState({});
   const [precios, setPrecios] = useState({});
   const [pct, setPct] = useState({});
-  const [desperdicio, setDesperdicio] = useState('5');
-  const [otras, setOtras] = useState('');
   const [errores, setErrores] = useState([]);
   const [ocupado, setOcupado] = useState('');
   const [salida, setSalida] = useState(null);
   const [intento, setIntento] = useState(0);
+  const [avisado, setAvisado] = useState('');       // de dónde se acaban de traer metrados
   const refTitulo = useRef(null), refResultado = useRef(null);
 
   // Cada país trae sus palabras, su moneda y su pie.
   useEffect(() => {
+    if (!activa || cat?.pais === pais) return undefined;   // sin sesión espera a que se vuelva a entrar
     let vigente = true;
-    setErrores([]);
-    llamar('/api/calculo', { tipo: 'presupuesto_catalogo', datos: { pais, idioma: lang } }).then((c) => {
+    setErrores([]); setSalida(null);
+    pedir('presupuesto_catalogo', { pais, idioma: lang }).then((c) => {
       if (!vigente) return;
-      const g = guardado(pais);
-      setCat(c); setSalida(null);
+      const g = leerGuardado(clave(pais)) || {};
+      setCat({ ...c, pais });
       setPrecios(g.precios || {});
       setMoneda(c.moneda || g.moneda || '');
-      setPct(Object.fromEntries(c.pie.map((l) => [l.clave, g.pct?.[l.clave] ?? (l.porcentaje == null ? '' : String(l.porcentaje))])));
-    }, (e) => { if (vigente) setErrores([alFallar(e)]); });
+      setPct(Object.fromEntries(c.pie.map((l) => [l.clave, g.pct?.[l.clave] ?? deSerie(l)])));
+    }, (e) => {
+      if (!vigente) return;
+      // Un país que ya no existe (guardado de otra versión) no debe dejar la página sin salida.
+      if (!cat && e.codigo === 'pais_invalido') { setPais(POR_REGION[0]); return; }
+      setErrores([alFallar(e)].filter(Boolean));
+      if (cat) setPais(cat.pais);   // el formulario sigue siendo el del país anterior
+    });
     return () => { vigente = false; };
-  }, [pais, lang, intento]);
+  }, [pais, lang, intento, activa]);
+  const cargando = cat?.pais !== pais;
+
+  // Se recuerda según se escribe. De los porcentajes, solo los cambiados: si un país
+  // sube su impuesto, quien no lo tocó recibe el nuevo.
+  useEffect(() => {
+    if (!cat) return;
+    const cambiados = cat.pie.filter((l) => pct[l.clave] !== undefined && pct[l.clave] !== deSerie(l)).map((l) => [l.clave, pct[l.clave]]);
+    guardar(clave(cat.pais), { precios, moneda, pct: Object.fromEntries(cambiados) });
+  }, [cat, precios, pct, moneda]);
 
   useEffect(() => {
     if (!traido) return;
-    setMetrados((m) => ({ ...m, ...traido.metrados }));
-    if (traido.desperdicio != null) setDesperdicio(String(traido.desperdicio));
-    setSalida(null);
-    refTitulo.current?.scrollIntoView({ block: 'start' });
+    setProyecto((x) => ({ ...x, metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
+    setSalida(null); setAvisado(traido.de);
+    refTitulo.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     refTitulo.current?.focus({ preventScroll: true });
   }, [traido]);
 
   // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
   const al = (f) => (v) => { f(v); setSalida(null); };
+  const delProyecto = (k) => al((v) => setProyecto((x) => ({ ...x, [k]: v })));
   const cambiar = (f) => (k, v) => { f((m) => ({ ...m, [k]: v })); setSalida(null); };
+  const setMetrado = (k, v) => { setProyecto((x) => ({ ...x, metrados: { ...x.metrados, [k]: v } })); setSalida(null); setAvisado(''); };
+  const hayAlgo = nombre.trim() || otras.trim() || Object.values(metrados).some((v) => String(v).trim());
+  function vaciar() {
+    if (!window.confirm(d.vaciarSeguro)) return;
+    setProyecto(VACIO); setSalida(null); setErrores([]); setAvisado('');
+    refTitulo.current?.focus();
+  }
   const conMetrado = (k) => numero(metrados[k]) > 0;
   const partidas = cat ? cat.capitulos.flatMap((c) => c.partidas) : [];
   const usados = new Set(partidas.filter((p) => conMetrado(p.codigo)).flatMap((p) => p.insumos));
@@ -114,21 +133,20 @@ export default function Presupuesto({ t, lang, alFallar, traido }) {
     return { pais, idioma: lang, nombre, moneda, metrados: m, precios: p, porcentajes: pcts, desperdicioAcero: usados.has('acero') ? merma : null, adicionales: o.partidas };
   }
 
-  async function pedir(tipo, alLlegar) {
+  async function enviar(tipo, alLlegar) {
     setErrores([]);
     const datos = leer();
     if (!datos) return;
-    guardar(pais, { precios, pct, moneda });
     setOcupado(tipo);
-    try { alLlegar(await llamar('/api/calculo', { tipo, datos })); } catch (e) { setErrores([alFallar(e)]); }
+    try { alLlegar(await pedir(tipo, datos)); } catch (e) { setErrores([alFallar(e)].filter(Boolean)); }
     setOcupado('');
   }
   const calcular = (ev) => {
     ev.preventDefault();
     setSalida(null);
-    pedir('presupuesto', (r) => { setSalida(r); requestAnimationFrame(() => refResultado.current?.focus()); });
+    enviar('presupuesto', (r) => { setSalida(r); requestAnimationFrame(() => refResultado.current?.focus()); });
   };
-  const excel = () => pedir('presupuesto_excel', (r) => bajar(r.archivo, nombre.trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) || d.archivo));
+  const excel = () => enviar('presupuesto_excel', (r) => bajar(r.archivo, nombre.trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80) || d.archivo));
 
   // Etiqueta a la izquierda y número a la derecha: se recorre como una tabla.
   const dato = (k, nombreDato, unidad, valores, set) => (
@@ -144,28 +162,32 @@ export default function Presupuesto({ t, lang, alFallar, traido }) {
     <Tarjeta className="mt-5">
       <h2 ref={refTitulo} tabIndex={-1} className="scroll-mt-4 font-display text-lg font-bold text-white outline-none">{d.titulo}</h2>
       <p className="mb-5 mt-2 text-sm text-slate-400">{d.desc}</p>
-      {!cat && !errores.length && <p className="text-sm text-slate-400">{t.cargando}</p>}
+      {avisado && <p role="status" className="mb-5 rounded-xl bg-brand-500/15 px-4 py-3 text-sm text-slate-200">{d.traidos[avisado]}</p>}
+      {!cat && !errores.length && <p role="status" className="text-sm text-slate-400">{t.cargando}</p>}
       {cat && (
         <form onSubmit={calcular} className="space-y-5" noValidate>
+          {/* El país queda fuera de lo que se bloquea: con el teclado no se pierde el sitio. */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label htmlFor={`${id}-p`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.pais}</label>
-              <select id={`${id}-p`} value={pais} onChange={(e) => setPais(e.target.value)} className={claseCampo}>
+              <select id={`${id}-p`} value={pais} disabled={!!ocupado} onChange={(e) => setPais(e.target.value)} className={claseCampo}>
                 {cat.paises.map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre}</option>)}
               </select>
             </div>
-            <Campo etiqueta={d.moneda} value={moneda} onChange={al(setMoneda)} readOnly={!!cat.moneda} maxLength={3} className="uppercase read-only:text-slate-400" />
-            <div className="sm:col-span-2"><Campo etiqueta={d.nombre} value={nombre} onChange={al(setNombre)} maxLength={200} /></div>
+            <Campo etiqueta={d.moneda} value={moneda} disabled={cargando || !!ocupado} onChange={al(setMoneda)} readOnly={!!cat.moneda} maxLength={3} className="uppercase read-only:text-slate-400" />
+            <div className="sm:col-span-2"><Campo etiqueta={d.nombre} value={nombre} disabled={cargando || !!ocupado} onChange={delProyecto('nombre')} maxLength={200} /></div>
           </div>
+
+          <fieldset disabled={cargando || !!ocupado} className="min-w-0 space-y-5">
 
           <div className="grid items-start gap-4 md:grid-cols-2">
             {[0, 2, 1].map((i) => cat.capitulos[i]).map((c) => (
               <fieldset key={c.nombre} className={grupo}>
                 <legend className={leyenda}>{c.nombre}</legend>
-                {c.partidas.map((p) => dato(p.codigo, p.nombre, p.unidad, metrados, cambiar(setMetrados)))}
+                {c.partidas.map((p) => dato(p.codigo, p.nombre, p.unidad, metrados, setMetrado))}
                 {c.partidas.some((p) => p.codigo === 'ace_refuerzo') && (
                   <>
-                    {dato('d', d.desperdicio, '%', { d: desperdicio }, (_, v) => al(setDesperdicio)(v))}
+                    {dato('d', d.desperdicio, '%', { d: desperdicio }, (_, v) => delProyecto('desperdicio')(v))}
                     <p className="mt-1 text-xs text-slate-400">{d.desperdicioAyuda}</p>
                   </>
                 )}
@@ -187,17 +209,19 @@ export default function Presupuesto({ t, lang, alFallar, traido }) {
 
           <div>
             <label htmlFor={`${id}-o`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.otras}</label>
-            <textarea id={`${id}-o`} aria-describedby={`${id}-oa`} rows={4} spellCheck={false} wrap="off" value={otras} onChange={(e) => al(setOtras)(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+            <textarea id={`${id}-o`} aria-describedby={`${id}-oa`} rows={4} spellCheck={false} wrap="off" value={otras} onChange={(e) => delProyecto('otras')(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
             <p id={`${id}-oa`} className="mt-1 text-xs text-slate-400">{d.otrasAyuda}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <Boton disabled={!!ocupado}>{ocupado === 'presupuesto' ? d.calculando : d.calcular}</Boton>
+            <Boton>{cargando ? t.cargando : ocupado === 'presupuesto' ? d.calculando : d.calcular}</Boton>
+            {hayAlgo && <Boton type="button" tono="suave" onClick={vaciar}>{d.vaciar}</Boton>}
             <p className="min-w-0 flex-1 basis-64 text-xs text-slate-400">{d.envio}</p>
           </div>
+          </fieldset>
         </form>
       )}
-      {!cat && errores.length > 0 && <Boton type="button" tono="suave" onClick={() => setIntento((n) => n + 1)}>{d.reintentar}</Boton>}
+      {!cat && errores.length > 0 && <Boton type="button" tono="suave" onClick={() => setIntento((n) => n + 1)}>{t.reintentar}</Boton>}
       {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
       {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} excel={excel} ocupado={ocupado} /></div>}
     </Tarjeta>

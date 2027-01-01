@@ -8,6 +8,9 @@ const ES_CONCRETO = /concret|hormig|\bh[oº°]\s?a[oº°]|beton|béton|bet[aã]o
 const NO_ES = /block|bloque|ladrill|brick|mason|mampost|alba[nñ]il|mauerwerk|screed|estrich|contrapiso|mortero|prefab|pre-?cast|fertigbeton|fertigteil|premoldad|prefabric/i;
 export const pareceConcreto = (material) => ES_CONCRETO.test(material) && !NO_ES.test(material);
 
+/** Elementos iguales: mismo tipo, material y nombre. Revit añade a cada nombre su número: «Muro básico:Placa 20:345678». */
+export const familia = (e) => [e.tipo, e.material, e.nombre.replace(/:\d{3,}$/, '')].join('|');
+
 /** Materiales que se proponen marcados. Si ninguno dice ser concreto, los elementos sin material. */
 export function materialesIniciales(elementos) {
   const nombres = [...new Set(elementos.filter((e) => e.categoria).map((e) => e.material))];

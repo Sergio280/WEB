@@ -5,6 +5,12 @@
 const crypto = require('crypto');
 
 const MAX_ATTEMPTS = 5; // intentos por código antes de invalidarlo
+const FALLOS = {
+    sin_codigo: { status: 400, error: 'No hay un código activo para este correo. Solicita uno nuevo.' },
+    caducado:   { status: 400, error: 'El código caducó. Solicita uno nuevo.' },
+    intentos:   { status: 429, error: 'Demasiados intentos. Solicita un código nuevo.' },
+    incorrecto: { status: 401, error: 'Código incorrecto. Verifica e intenta de nuevo.' },
+};
 
 // Clave estable (no reversible) para indexar el correo en la RTDB.
 const emailKey = (email) =>
@@ -17,24 +23,22 @@ const hashCode = (code) => crypto.createHash('sha256').update(String(code)).dige
  */
 async function consumirCodigo(db, email, code) {
     const ref = db.ref(`otp_codes/${emailKey(email)}`);
-    const rec = (await ref.once('value')).val();
-
-    if (!rec) return { status: 400, codigo: 'sin_codigo', error: 'No hay un código activo para este correo. Solicita uno nuevo.' };
-    if (Date.now() > rec.expiresAt) {
-        await ref.remove();
-        return { status: 400, codigo: 'caducado', error: 'El código caducó. Solicita uno nuevo.' };
-    }
-    if ((rec.attempts || 0) >= MAX_ATTEMPTS) {
-        await ref.remove();
-        return { status: 429, codigo: 'intentos', error: 'Demasiados intentos. Solicita un código nuevo.' };
-    }
-    // Comparación en tiempo constante del hash.
-    if (!crypto.timingSafeEqual(Buffer.from(hashCode(code)), Buffer.from(rec.codeHash))) {
-        await ref.update({ attempts: (rec.attempts || 0) + 1 });
-        return { status: 401, codigo: 'incorrecto', error: 'Código incorrecto. Verifica e intenta de nuevo.' };
-    }
-    await ref.remove();
-    return null;
+    const probado = Buffer.from(hashCode(code));
+    let estado;
+    // Todo en una transacción: con leer y escribir por separado, mil peticiones a la
+    // vez leían «0 intentos» y podían probar mil códigos en lugar de cinco.
+    const r = await ref.transaction((rec) => {
+        estado = 'sin_codigo';
+        if (!rec) return rec;   // también la primera pasada, con la copia local vacía
+        if (Date.now() > rec.expiresAt) { estado = 'caducado'; return null; }
+        if ((rec.attempts || 0) >= MAX_ATTEMPTS) { estado = 'intentos'; return null; }
+        // Comparación en tiempo constante del hash.
+        if (!crypto.timingSafeEqual(probado, Buffer.from(rec.codeHash))) { estado = 'incorrecto'; return { ...rec, attempts: (rec.attempts || 0) + 1 }; }
+        estado = 'correcto';
+        return null;            // gastado: dos peticiones con el mismo código no entran las dos
+    });
+    if (!r.committed) estado = 'sin_codigo';
+    return estado === 'correcto' ? null : { codigo: estado, ...FALLOS[estado] };
 }
 
 module.exports = { emailKey, hashCode, consumirCodigo };

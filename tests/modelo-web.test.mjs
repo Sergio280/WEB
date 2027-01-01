@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { materialesIniciales, pareceConcreto } from '../app-v2/src/cuenta/ifc/concreto.js';
+import { familia, materialesIniciales, pareceConcreto } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { prepararEnvio } from '../app-v2/src/cuenta/ifc/envio.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
@@ -18,6 +18,15 @@ test('reconoce el concreto vaciado en obra por su nombre', () => {
   const e = (material, categoria = 'muros') => ({ material, categoria });
   assert.deepEqual([...materialesIniciales([e('Concreto'), e(''), e('Ladrillo'), e('Concreto', '')])], ['Concreto']);
   assert.deepEqual([...materialesIniciales([e(''), e('Ladrillo')])], ['']);   // sin pistas: lo que no tiene material
+});
+
+test('los elementos iguales se reconocen sin el número que añade Revit', () => {
+  const e = (nombre, material = 'Concreto', tipo = 'IFCWALL') => familia({ nombre, material, tipo });
+  assert.equal(e('Muro básico:Placa 20:345678'), e('Muro básico:Placa 20:345999'));
+  assert.notEqual(e('Muro básico:Placa 20:345678'), e('Muro básico:Placa 25:345678'));
+  assert.notEqual(e('Muro 20'), e('Muro 25'));                 // aquí el número es la medida
+  assert.notEqual(e('V-1'), e('V-1', 'Acero'));
+  assert.notEqual(e('V-1'), e('V-1', 'Concreto', 'IFCBEAM'));
 });
 
 test('lee el IFC: metros, Z hacia arriba, material, planta y categoría', { skip }, async () => {

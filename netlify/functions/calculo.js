@@ -10,6 +10,7 @@
 const crypto = require('crypto');
 const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
+const { limiteDe, contarUso, vistaCupo } = require('./_lib/cupo');
 
 // gratis: no gasta cupo · soloPago: 403 sin licencia de pago · recortar: lo que se
 // quita de la respuesta sin licencia de pago · max: tamaño de la petición.
@@ -25,8 +26,6 @@ const MAX_CUERPO = 1024 * 1024;
 // Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
 // corta Netlify, no da tiempo a devolver el cupo ni a responder con un error claro.
 const PLAZO_MS = 8_000;
-// Sin licencia de pago se ve una muestra: totales y los primeros patrones.
-const POR_DIA = { muestra: 5, completo: 200 };
 const PATRONES_MUESTRA = 2;
 
 function firmar(secreto, fecha, ruta, cuerpo) {
@@ -42,17 +41,6 @@ function recortar(salida) {
         }
     }
     return salida;
-}
-
-// Suma (o devuelve) un uso del día. false = límite alcanzado.
-async function contarUso(uid, limite, delta = 1) {
-    const dia = new Date().toISOString().slice(0, 10);
-    const r = await db.ref(`calculo_uso/${uid}`).transaction((u) => {
-        // Solo se guarda el día en curso.
-        const n = (u?.dia === dia ? u.n : 0) + delta;
-        return n > limite ? undefined : { dia, n: Math.max(0, n) };
-    });
-    return r.committed;
 }
 
 exports.firmar = firmar;
@@ -78,10 +66,10 @@ exports.handler = async (event) => {
         if (!uid) return responder(401, { error: 'sesion' });
 
         const u = (await db.ref(`users_v2/${uid}`).once('value')).val() || {};
-        const completo = leerLicencia(u).dePago;
-        const limite = completo ? POR_DIA.completo : POR_DIA.muestra;
+        const licencia = leerLicencia(u), completo = licencia.dePago, limite = limiteDe(licencia);
         if (tipo.soloPago && !completo) return responder(403, { error: 'licencia' });
-        if (!tipo.gratis && !(await contarUso(uid, limite))) return responder(429, { error: 'limite_dia', limite });
+        const usados = tipo.gratis ? 0 : await contarUso(uid, limite);
+        if (usados === null) return responder(429, { error: 'limite_dia', limite });
 
         const cuerpo = JSON.stringify(b.datos);
         const fecha = String(Math.floor(Date.now() / 1000));
@@ -108,7 +96,10 @@ exports.handler = async (event) => {
             if (r) console.error('[calculo] el servidor respondió', r.status);
             return responder(502, { error: 'servidor' });
         }
-        return responder(200, { completo, ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)) });
+        return responder(200, {
+            completo, ...(!tipo.gratis && { cupo: vistaCupo(usados, limite) }),
+            ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)),
+        });
     } catch (e) {
         console.error('[calculo]', e.code || e.message);
         return responder(500, { error: 'interno' });

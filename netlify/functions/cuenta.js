@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const { db, auth, origenPermitido, responder, abrirSesion, cerrarSesion, leerSesion } = require('./_lib/sesion');
 const { consumirCodigo } = require('./_lib/otp');
 const { campo, leerLicencia } = require('./_lib/licencia');
+const { limiteDe, leerCupo } = require('./_lib/cupo');
 
 // Cambiar de equipo es normal; rotar uno entre varias personas, no. Cada equipo
 // contratado da una liberación cada 30 días, con un mínimo de 3.
@@ -62,16 +63,18 @@ async function entrar({ email, code }) {
     const fallo = await consumirCodigo(db, email, code);
     if (fallo) return responder(fallo.status, { error: fallo.codigo });
 
-    let uid;
+    let usuario;
     try {
-        uid = (await auth.getUserByEmail(email)).uid;
+        usuario = await auth.getUserByEmail(email);
     } catch (e) {
         if (e.code !== 'auth/user-not-found') throw e;
         // Ya demostró que el correo es suyo, así que decírselo no revela nada a otros.
         // No se crea la cuenta aquí: el alta tiene sus propias defensas (/api/trial).
         return responder(404, { error: 'sin_cuenta' });
     }
-    return responder(200, { ok: true }, await abrirSesion(uid));
+    // Firebase tampoco le abriría la sesión, pero con un error que parece un fallo nuestro.
+    if (usuario.disabled) return responder(403, { error: 'cuenta_bloqueada' });
+    return responder(200, { ok: true }, await abrirSesion(usuario.uid));
 }
 
 async function liberar(uid, u, equipo) {
@@ -118,7 +121,8 @@ exports.handler = async (event) => {
             return responder(400, { error: 'accion' });
         }
 
-        const datos = vista(await leer());
+        const u = await leer(), datos = vista(u);
+        datos.cupo = await leerCupo(uid, limiteDe(leerLicencia(u)));
         datos.correo ||= (await auth.getUser(uid)).email || '';
         return responder(200, datos);
     } catch (e) {
