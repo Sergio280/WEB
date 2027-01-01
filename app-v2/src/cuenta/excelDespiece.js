@@ -2,6 +2,8 @@
 // del sitio (script-src sin blob:) los bloquea.
 import writeExcelFile from 'write-excel-file/universal-single-thread';
 import { marcasDe, nombreBarra } from './leerTabla.js';
+import { faltanEn } from './acero.js';
+import { poner } from './textos.js';
 
 const cab = (textos) => textos.map((value) => ({ value, fontWeight: 'bold', backgroundColor: '#DCE6F7' }));
 const num = (value, format = '#,##0') => ({ value, type: Number, format });
@@ -32,6 +34,7 @@ export function hojasDespiece(salida, d) {
       fuerte(num(p.kg, '#,##0.0')), fuerte(num(p.barras)), fuerte(num(p.chatarraM, '#,##0.00')), fuerte(num(p.porcentajeChatarra, '0.00')), fuerte(num(p.retazoReutilizableM, '#,##0.00'))], []);
     for (const q of p.noCaben) noCaben.push([num(p.barraM, '0.##'), { value: q.marca || '—' }, ...barra(q.diametroMm), num(q.diametroMm, '0.0#'), num(q.longitudM, '0.000'), num(q.cantidad)]);
   }
+  for (const p of salida.planes) if (p.noCaben.length) resumen.push([{ value: poner(d.faltanBarras, faltanEn(p, (v, dec) => v.toFixed(dec))), fontWeight: 'bold' }]);
   resumen.push([{ value: `${d.catalogoUsado}: ${salida.catalogo}. ${d.aviso}` }]);
   const ancho = (...w) => w.map((width) => ({ width }));
   return [

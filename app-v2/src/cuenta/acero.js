@@ -5,6 +5,15 @@ export const aceroDe = (plan) => ({
   desperdicio: Math.round(plan.diametros.reduce((s, x) => s + x.chatarraM * x.kgPorMetro, 0) / plan.kg * 1e4) / 100,
 });
 
+/** Las piezas más largas que la varilla quedan fuera del plan: cuántos metros suman y cuáles son. */
+export function faltanEn(plan, f, max = 6) {
+  const filas = [...plan.noCaben].sort((a, b) => b.longitudM * b.cantidad - a.longitudM * a.cantidad);
+  return {
+    m: f(filas.reduce((s, x) => s + x.cantidad * x.longitudM, 0), 1), v: f(plan.barraM, Number.isInteger(plan.barraM) ? 0 : 2),
+    lista: filas.slice(0, max).map((x) => `${f(x.cantidad, 0)} × Ø ${f(x.diametroMm, Number.isInteger(x.diametroMm) ? 0 : 1)} mm × ${f(x.longitudM, 2)} m`).join('; ') + (filas.length > max ? '…' : ''),
+  };
+}
+
 /** Las barras de un IFC como lista para el despiece, en mm. @param planta índice, o '' para todas */
 export function listaDeBarras(barras, planta, cabecera) {
   const suma = new Map();

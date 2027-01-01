@@ -90,3 +90,15 @@ test('devuelve las barras con el nombre que les puso el cliente, y de qué marca
   assert.deepEqual(marcasDe(r.piezas, 9.53, [1.1]), []);
   assert.deepEqual(leerTabla('Ø 12 2.5 4 V 1\n12 mm 2.5 4\n# 4 2.5 4').piezas.map((p) => [p.diametroMm, p.cantidad, p.marca]), [[12, 4, 'V 1'], [12, 4, ''], [12.7, 4, '']]);
 });
+
+test('lo que no cabe en la varilla se dice con sus metros, en pantalla y en el Excel', async () => {
+  const { faltanEn } = await import('../app-v2/src/cuenta/acero.js');
+  const { hojasDespiece } = await import('../app-v2/src/cuenta/excelDespiece.js');
+  const { TEXTOS } = await import('../app-v2/src/cuenta/textos.js');
+  const plan = { barraM: 12, diametros: [], noCaben: [{ marca: '', diametroMm: 14, longitudM: 12.091, cantidad: 2 }, { marca: '', diametroMm: 12, longitudM: 15.656, cantidad: 21 }] };
+  const f = (v, dec) => v.toFixed(dec);
+  assert.deepEqual(faltanEn(plan, f), { m: '353.0', v: '12', lista: '21 × Ø 12 mm × 15.66 m; 2 × Ø 14 mm × 12.09 m' });
+  assert.equal(faltanEn(plan, f, 1).lista, '21 × Ø 12 mm × 15.66 m…');
+  const [resumen] = hojasDespiece({ planes: [plan], catalogo: 'Perú', piezas: [] }, TEXTOS.es.despiece);
+  assert.ok(resumen.data.some((r) => /^El plan no incluye 353\.0 m de barras más largas que la varilla de 12 m: 21 × /.test(r[0]?.value)));
+});
