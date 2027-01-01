@@ -179,8 +179,8 @@ function Entrar({ t, lang, alEntrar, aviso, correoInicial = '' }) {
       ) : (
         <form onSubmit={(ev) => hacer(ev, entrar)} className="mt-3 space-y-4">
           <p className="break-words text-sm text-slate-400" role="status">{poner(e.enviado, { correo: correo.trim() })}</p>
-          <Campo etiqueta={e.codigo} required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6}
-            value={codigo} onChange={(v) => setCodigo(v.replace(/\D/g, ''))} className="text-center text-2xl tracking-[0.4em]" />
+          <Campo etiqueta={e.codigo} required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}"
+            value={codigo} onChange={(v) => setCodigo(v.replace(/\D/g, '').slice(0, 6))} className="text-center text-2xl tracking-[0.4em]" />
           <Boton disabled={ocupado || codigo.length !== 6} className="w-full">{ocupado ? e.entrando : e.boton}</Boton>
           <div className="flex flex-wrap justify-between gap-2 text-sm">
             <button type="button" className="text-slate-300 underline hover:text-white" onClick={() => { setPaso('correo'); setError(''); }}>{e.otro}</button>

@@ -12,6 +12,9 @@ const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
 const { limiteDe, contar, vistaCupo } = require('./_lib/cupo');
 
+// La geometría del concreto pesa; una función de Netlify admite 6 MB, de ida y de vuelta.
+const MAX_NETLIFY = 5_800_000;
+
 // gratis: no gasta cupo · soloPago: 403 sin licencia de pago · recortar: lo que se
 // quita de la respuesta sin licencia de pago · max: tamaño de la petición · porTrozos:
 // admite seguir un cálculo ya contado.
@@ -20,8 +23,7 @@ const TIPOS = {
     presupuesto_catalogo: { ruta: '/v1/presupuesto/catalogo', gratis: true },
     presupuesto:          { ruta: '/v1/presupuesto' },
     presupuesto_excel:    { ruta: '/v1/presupuesto/excel', soloPago: true },
-    // La geometría del concreto pesa; 6 MB es lo que admite una función de Netlify.
-    encofrado:            { ruta: '/v1/encofrado', max: 5_800_000, porTrozos: true, recortar: (s) => ({ ...s, elementos: null }) },
+    encofrado:            { ruta: '/v1/encofrado', max: MAX_NETLIFY, porTrozos: true, recortar: (s) => ({ ...s, elementos: null }) },
 };
 const MAX_CUERPO = 1024 * 1024;
 // Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
@@ -53,7 +55,7 @@ exports.handler = async (event) => {
     const secreto = (process.env.CALCULO_SECRETO || '').trim();
     if (!url || !secreto) return responder(503, { error: 'no_disponible' });
     const largo = (event.body || '').length;
-    if (largo > TIPOS.encofrado.max) return responder(413, { error: 'modelo_grande' });
+    if (largo > MAX_NETLIFY) return responder(413, { error: 'modelo_grande' });
 
     try {
         // Antes de leer nada: un cuerpo de 6 MB sin sesión no merece ni abrirse.
@@ -98,10 +100,15 @@ exports.handler = async (event) => {
             if (r) console.error('[calculo] el servidor respondió', r.status);
             return responder(502, { error: 'servidor' });
         }
-        return responder(200, {
+        const respuesta = responder(200, {
             completo, ...(uso && { cupo: vistaCupo(uso.n, limite) }),
             ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)),
         });
+        if (Buffer.byteLength(respuesta.body) > MAX_NETLIFY) {   // la web lo parte en dos y repite
+            await uso?.devolver();
+            return responder(413, { error: 'modelo_grande' });
+        }
+        return respuesta;
     } catch (e) {
         console.error('[calculo]', e.code || e.message);
         return responder(500, { error: 'interno' });

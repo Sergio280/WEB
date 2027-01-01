@@ -297,6 +297,11 @@ test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos
     const d = await llamar(calculo, { tipo: 'despiece', datos: { piezas: 'x'.repeat(1_100_000) } });
     assert.deepEqual([d.statusCode, d.json.error], [413, 'demasiadas_filas']);
     assert.equal(peticiones.length, 3);
+    // Tampoco cabe una respuesta de más de 6 MB: se dice a tiempo, sin gastar cupo, y la web parte el modelo.
+    const antes = DB.calculo_uso.u1.n;
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ panos: ['ñ'.repeat(3_000_000)] }) });
+    const g = await con();
+    assert.deepEqual([g.statusCode, g.json.error, DB.calculo_uso.u1.n], [413, 'modelo_grande', antes]);
 });
 
 test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pago', async () => {
