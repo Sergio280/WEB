@@ -13,8 +13,10 @@ const cerca = (a, b, e = 2e-3) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`
 const caja = (e) => [0, 1, 2].map((k) => { const v = e.cuerpos.flatMap((c) => [...c.v].filter((_, i) => i % 3 === k)); return [Math.min(...v), Math.max(...v)]; });
 
 test('reconoce el concreto vaciado en obra por su nombre', () => {
-  for (const s of ["Concreto f'c=210 kg/cm²", 'Hormigón armado', 'CONCRETE/280', 'Concrete - Cast In Situ', 'Stahlbeton - Ortbeton', 'Concreto Armado', 'C25/30', 'Béton armé', 'Hº Aº']) assert.ok(pareceConcreto(s), s);
-  for (const s of ['', 'Ladrillo', 'Masonry - Concrete Block', 'Bloque de concreto', 'Beton - Estrich', 'Concrete - Precast', 'Stahlbeton - Fertigbeton', 'STEEL/S235JR', 'Vidrio', 'Tarrajeo']) assert.ok(!pareceConcreto(s), s);
+  for (const s of ["Concreto f'c=210 kg/cm²", 'Hormigón armado', 'CONCRETE/280', 'Concrete - Cast In Situ', 'Stahlbeton - Ortbeton', 'Concreto Armado', 'C25/30', 'Béton armé', 'Hº Aº',
+    'AWF02-C25-30-WU-BIM', 'HA-25/B/20/IIa', 'H30', 'Fck = 25 MPa', '280 kg/cm2', '4000 psi', 'Żelbet', 'Железобетон B25', '混凝土 C30', 'コンクリート-構造2', 'Bê tông cốt thép', 'Betong Plasstøpt', 'Calcestruzzo armato']) assert.ok(pareceConcreto(s), s);
+  for (const s of ['', 'Ladrillo', 'Masonry - Concrete Block', 'Bloque de concreto', 'Beton - Estrich', 'Concrete - Precast', 'Stahlbeton - Fertigbeton', 'STEEL/S235JR', 'Vidrio', 'Tarrajeo',
+    'Porenbeton', 'Béton cellulaire', 'Concreto celular autoclavado', 'Газобетон', 'Concreto asfáltico', 'Asphalt, Bitumen Concrete', 'Betonstein', 'Blocchi di calcestruzzo', 'Bloco de concreto', 'Concrete Roof Tile', 'concrete_reinforced_prefab', '预制混凝土', 'Béton préfabriqué', 'Madera C24', 'Acero fy=4200 kg/cm2', 'Steel 60000 psi', 'Metal - Steel - 345 MPa']) assert.ok(!pareceConcreto(s), s);
   const e = (material, categoria = 'muros') => ({ material, categoria });
   assert.deepEqual([...materialesIniciales([e('Concreto'), e(''), e('Ladrillo'), e('Concreto', '')])], ['Concreto']);
   assert.deepEqual([...materialesIniciales([e(''), e('Ladrillo')])], ['']);   // sin pistas: lo que no tiene material
