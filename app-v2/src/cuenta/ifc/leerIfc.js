@@ -52,7 +52,7 @@ function acercar(elementos) {
 /**
  * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
  * @param avance (0..1) => void
- * @returns {{ elementos, plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
+ * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
  *   en metros y con Z hacia arriba.
  */
@@ -189,6 +189,10 @@ export function leerIfc(api, modelo, avance = () => {}) {
     e.categoria = ficha.get(de).categoria;
     e.nombre = [ficha.get(de).nombre, e.nombre].filter(Boolean).join(' · ');
   }
+  // Una forma que web-ifc no entiende no se dibuja ni se mide: hay que decirlo. Una escalera por tramos sí está.
+  const conPartes = new Set();
+  for (const { id } of elementos) for (let n = 0, x = padre.get(id); x !== undefined && n < 8; n++, x = padre.get(x)) conPartes.add(x);
+  const sinForma = [...ficha.keys()].filter((id) => !dibujados.has(id) && !conPartes.has(id) && linea(id)?.Representation).length;
   acercar(elementos);
-  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
+  return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }

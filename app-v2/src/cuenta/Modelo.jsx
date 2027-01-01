@@ -278,6 +278,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
             <div>
               <p className="mb-3 text-sm text-slate-300">{porCategoria.length ? poner(m.seMediran, { lista: porCategoria.map(([c, k]) => `${m.categorias[c].toLowerCase()} (${n(k, 0)})`).join(', ') }) : m.nada}</p>
+              {modelo.sinForma > 0 && <Aviso className="mb-4">{poner(m.sinForma, { n: n(modelo.sinForma, 0) })}</Aviso>}
               {aparte.length > 0 && (
                 <Aviso className="mb-4">
                   <p>{poner(m.aparte, { lista: gruposAparte.map(([g, k]) => poner(m.grupos[g], { n: n(k, 0) })).join('; ') })}</p>

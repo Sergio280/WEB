@@ -105,6 +105,13 @@ test('un muro exportado por partes se mide por sus partes, salvo que también es
   assert.deepEqual(e.map((x) => [x.nombre, x.categoria]).sort(), [['E2', ''], ['E3', 'vigas'], ['Muro 1 · E0', 'muros'], ['Muro 1 · E1', 'muros']]);
 });
 
+test('dice cuántos muros o vigas no se pudieron leer; una escalera por tramos sí está', { skip }, async () => {
+  const ifc = escribir({ cajas: [['IFCSTAIRFLIGHT', 0, 0, 0, 3, 1, 1]] }), tramo = ifc.match(/#(\d+)=IFCSTAIRFLIGHT/)[1];
+  const eje = "#80=IFCPOLYLINE((#1,#81));\n#81=IFCCARTESIANPOINT((3.,0.,0.));\n#82=IFCSHAPEREPRESENTATION(#20,'Axis','Curve2D',(#80));\n#83=IFCPRODUCTDEFINITIONSHAPE($,$,(#82));\n";
+  const r = await leerTodo(ifc.replace('ENDSEC;\nEND-ISO', `${eje}#90=IFCWALL('${'W'.repeat(22)}',$,'Muro sin forma',$,$,$,#83,$,$);\n#91=IFCSTAIR('${'S'.repeat(22)}',$,'Escalera',$,$,$,#83,$,$);\n#92=IFCRELAGGREGATES('${'X'.repeat(22)}',$,$,$,#91,(#${tramo}));\n#93=IFCWALL('${'V'.repeat(22)}',$,'Muro vacío',$,$,$,$,$,$);\nENDSEC;\nEND-ISO`));
+  assert.deepEqual([r.elementos.length, r.sinForma], [1, 1]);
+});
+
 // ── Acero ──
 const disco = (n, puntos) => `#${n}=IFCPOLYLINE((${puntos.map((_, i) => `#${n + 10 + i}`)}));\n${puntos.map((p, i) => `#${n + 10 + i}=IFCCARTESIANPOINT((${p.map((v) => v.toFixed(4))}));`).join('\n')}
 #${n + 1}=IFCSWEPTDISKSOLID(#${n},0.006,$,$,$);\n#${n + 2}=IFCSHAPEREPRESENTATION(#20,'Body','AdvancedSweptSolid',(#${n + 1}));\n#${n + 3}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 2}));\n#${n + 4}=IFCLOCALPLACEMENT($,#2);\n`;
