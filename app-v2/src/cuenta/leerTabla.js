@@ -1,6 +1,6 @@
 // Lee la lista de barras que el cliente pega desde Excel o escribe a mano.
 // Columnas: diámetro · longitud · cantidad · marca (opcional).
-import { numero } from './numero.js';
+import { ambiguo, numero } from './numero.js';
 
 // Diámetro NOMINAL de las barras en pulgadas, por octavos. Las mayores de 1" no
 // miden su fracción: la de 1 1/4" (#10) mide 32,26 mm, no 31,75, y pesa un 3 % más.
@@ -70,6 +70,9 @@ function separar(linea) {
 export function leerTabla(texto, unidad = 'm') {
   const piezas = [], filas = [], errores = [], rotulos = {};
   const lineas = String(texto || '').split(/\r?\n/);
+  // «1,500» barras son mil quinientas: no las hay de una y media. «1,000» podría ser 1 con tres decimales,
+  // salvo que otra fila lleve una cantidad sin ellos («350»).
+  const sinDecimales = lineas.some((l) => /^\d{1,3}$/.test(separar(l).map(sinComillas)[2] ?? ''));
   let primera = true;
   lineas.forEach((linea, i) => {
     if (!linea.trim()) return;
@@ -83,10 +86,11 @@ export function leerTabla(texto, unidad = 'm') {
     // «3,200» en mm son 3200, no 3,2: ahí el separador es de millares.
     const largo = /^(mm|cm)$/.test(unidad) && /^[1-9]\d{0,2}[.,]\d{3}$/.test(l) ? l.replace(/[.,]/, '') : l;
     const longitudM = Math.round(numero(largo) * METROS[unidad] * 1e4) / 1e4;
-    const cantidad = numero(n);
+    const miles = ambiguo(n), cantidad = numero(miles ? n.replace(/[.,]/, '') : n);
     const codigo = Number.isNaN(diametroMm) ? 'diametro_invalido'
       : !(longitudM > 0) ? 'longitud_invalida'
-      : !(Number.isInteger(cantidad) && cantidad > 0) ? 'cantidad_invalida' : null;
+      : !(Number.isInteger(cantidad) && cantidad > 0) ? 'cantidad_invalida'
+      : miles && /000$/.test(n.trim()) && !sinDecimales ? 'numero_ambiguo' : null;
     if (codigo) errores.push({ fila: i + 1, codigo });
     else {
       piezas.push({ diametroMm, longitudM, cantidad, marca: resto.join(' ').trim() });

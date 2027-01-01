@@ -76,6 +76,16 @@ test('«1,500» no se adivina: se aclara con los demás números o se pregunta',
   assert.equal(decimalDe(['1,5', '1.5']), undefined);   // mezcla: no se fía
 });
 
+test('mil barras no se leen como una', () => {
+  const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
+  for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);
+  // Sola, puede ser 1 con tres decimales: se pregunta. Con otra cantidad sin decimales al lado, son millares.
+  for (const x of ['1,000', '12.000']) assert.deepEqual(lee(x, '2.000'), [[], [{ fila: 1, codigo: 'numero_ambiguo' }, { fila: 2, codigo: 'numero_ambiguo' }]], x);
+  assert.deepEqual(lee('1,000', '350', '12.000'), [[1000, 350, 12000], []]);
+  assert.deepEqual(lee('1.5'), [[], [{ fila: 1, codigo: 'cantidad_invalida' }]]);
+  assert.ok(TEXTOS.es.errores.numero_ambiguo && TEXTOS.en.errores.numero_ambiguo);
+});
+
 test('entiende celdas copiadas entre comillas', () => {
   assert.deepEqual(leerTabla('"1/2"""\t3.2\t4\t"V-1, eje A"').piezas, [{ diametroMm: 12.7, longitudM: 3.2, cantidad: 4, marca: 'V-1, eje A' }]);
 });
