@@ -26,6 +26,25 @@ export function texto(x) {
 }
 
 /**
+ * Lleva el modelo cerca del origen. web-ifc resta el sitio del primer elemento que dibuja; si ese
+ * es una pieza suelta en el origen y la obra está en coordenadas UTM, la obra queda a miles de
+ * kilómetros, donde Float32 ya no distingue un metro. Se usa la posición de la mayoría.
+ */
+function acercar(elementos) {
+  const cuerpos = elementos.flatMap((e) => e.cuerpos);
+  if (!cuerpos.length) return;
+  const centro = [0, 1, 2].map((k) => {
+    const m = cuerpos.map((c) => c.base[k]).sort((a, b) => a - b)[cuerpos.length >> 1];
+    return Math.abs(m) > 1000 ? m : 0;
+  });
+  for (const c of cuerpos) {
+    const d = c.base.map((b, k) => b - centro[k]);
+    if (d.some(Boolean)) for (let i = 0; i < c.v.length; i++) c.v[i] += d[i % 3];
+    delete c.base;
+  }
+}
+
+/**
  * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
  * @param avance (0..1) => void
  * @returns {{ elementos, plantas: {nombre, cota}[] }} Cada elemento:
@@ -106,14 +125,15 @@ export function leerIfc(api, modelo, avance = () => {}) {
       const geo = api.GetGeometry(modelo, pieza.geometryExpressID);
       const crudo = api.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize());
       const t = api.GetIndexArray(geo.GetIndexData(), geo.GetIndexDataSize()).slice();
-      const m = pieza.flatTransformation, v = new Float32Array(crudo.length / 2);
+      // `base` es el sitio de la pieza en metros enteros; los vértices van respecto a ella (ver `acercar`).
+      const m = pieza.flatTransformation, v = new Float32Array(crudo.length / 2), base = [Math.round(m[12]), -Math.round(m[14]), Math.round(m[13])];
       for (let a = 0, b = 0; a < crudo.length; a += 6, b += 3) {
         const x = crudo[a], y = crudo[a + 1], z = crudo[a + 2];
-        v[b] = m[0] * x + m[4] * y + m[8] * z + m[12];
-        v[b + 1] = -(m[2] * x + m[6] * y + m[10] * z + m[14]);
-        v[b + 2] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        v[b] = m[0] * x + m[4] * y + m[8] * z + m[12] - base[0];
+        v[b + 1] = -(m[2] * x + m[6] * y + m[10] * z + m[14]) - base[1];
+        v[b + 2] = m[1] * x + m[5] * y + m[9] * z + m[13] - base[2];
       }
-      if (t.length) cuerpos.push({ v, t });
+      if (t.length) cuerpos.push({ v, t, base });
       color = [pieza.color.x, pieza.color.y, pieza.color.z, pieza.color.w];
       geo.delete();
     }
@@ -125,5 +145,6 @@ export function leerIfc(api, modelo, avance = () => {}) {
     }
     if (i % 50 === 0) avance(total ? i / total : 0);
   }, true);
+  acercar(elementos);
   return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })) };
 }

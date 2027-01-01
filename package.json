@@ -7,7 +7,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test tests/lemonsqueezy-webhook.test.js tests/culqi-webhook.test.js tests/registro.test.js tests/google-ads.test.js tests/cuenta.test.js tests/despiece-web.test.mjs tests/presupuesto-web.test.mjs tests/modelo-web.test.mjs tests/borradores-web.test.mjs"
+    "test": "node --test tests/lemonsqueezy-webhook.test.js tests/culqi-webhook.test.js tests/registro.test.js tests/google-ads.test.js tests/cuenta.test.js tests/despiece-web.test.mjs tests/presupuesto-web.test.mjs tests/modelo-web.test.mjs tests/ifc-web.test.mjs tests/borradores-web.test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^12.0.0"

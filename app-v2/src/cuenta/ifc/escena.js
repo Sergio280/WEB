@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 export const COLORES = { concreto: '#c9ced6', resto: '#566074', elegido: '#facc15', costado: '#3b82f6', fondo: '#f97316' };
 const color = Object.fromEntries(Object.entries(COLORES).map(([k, v]) => [k, new Color(v)]));
+const LEJOS = 5000;    // m: más allá del centro del modelo, una pieza está suelta
 const UNIDAD = 1e-4;   // el servidor responde en 0,1 mm
 
 /** Triángulos de un paño plano con huecos. Miran hacia fuera, como el contorno que manda el servidor. */
@@ -61,7 +62,7 @@ export function crearEscena(lienzo, alElegir) {
   });
   tamano.observe(lienzo.parentElement);
 
-  let modelo = null, cajas = [], encofrado = null, lineas = null, tramos = [];
+  let modelo = null, cajas = [], cerca = new Box3(), encofrado = null, lineas = null, tramos = [];
   const quitar = (o) => { if (o) { escena.remove(o); o.geometry?.dispose(); o.material?.dispose(); o.dispose?.(); } };
 
   // ── Elegir con un clic, no al girar ──
@@ -91,7 +92,10 @@ export function crearEscena(lienzo, alElegir) {
         modelo.setColorAt(modelo.addInstance(modelo.addGeometry(g)), color.resto);
         return new Box3().setFromBufferAttribute(g.attributes.position);
       });
-      cajas.reduce((a, c) => a.union(c), new Box3()).getBoundingSphere(esfera);
+      // Una pieza suelta a kilómetros no cuenta: con ella en la esfera, los planos de corte taparían la obra.
+      const medio = [0, 1, 2].map((k) => cajas.map((c) => (c.min.getComponent(k) + c.max.getComponent(k)) / 2).sort((a, b) => a - b)[cajas.length >> 1] ?? 0);
+      cerca = new Box3(new Vector3(...medio).subScalar(LEJOS), new Vector3(...medio).addScalar(LEJOS));
+      cajas.filter((c) => cerca.intersectsBox(c)).reduce((a, c) => a.union(c), new Box3()).getBoundingSphere(esfera);
       escena.add(modelo);
     },
     /** @param estado (i) => 'concreto' | 'resto' | 'elegido' | '' (oculto) */
@@ -129,9 +133,9 @@ export function crearEscena(lienzo, alElegir) {
     /** Encuadra los elementos que cumplan `cuales`; sin ninguno, todo el modelo. @param aire 1 = ceñido */
     centrar(cuales, aire = 1) {
       if (!lienzo.parentElement.clientWidth) { encuadrar = () => this.centrar(cuales, aire); return; }
-      const caja = new Box3();
-      cajas.forEach((c, i) => { if (cuales(i)) caja.union(c); });
-      if (caja.isEmpty()) cajas.forEach((c) => caja.union(c));
+      const caja = new Box3(), obra = (c) => cerca.intersectsBox(c);
+      cajas.forEach((c, i) => { if (cuales(i) && obra(c)) caja.union(c); });
+      if (caja.isEmpty()) cajas.filter(obra).forEach((c) => caja.union(c));
       if (caja.isEmpty()) return;
       const centro = caja.getCenter(new Vector3()), radio = Math.max(caja.getSize(new Vector3()).length() / 2, 0.5);
       const lejos = (radio / Math.sin((camara.fov * Math.PI) / 360)) * Math.max(1, 1 / camara.aspect) * 0.92 * aire;
