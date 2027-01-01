@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { familia, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
-import { prepararEnvio } from '../app-v2/src/cuenta/ifc/envio.js';
+import { medirModelo } from '../app-v2/src/cuenta/ifc/envio.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
 const deApp = new URL('../app-v2/', import.meta.url);
@@ -60,19 +60,59 @@ test('lee el IFC: metros, Z hacia arriba, material, planta y categoría', { skip
   caja(de('Muro')).forEach(([a, b], k) => { cerca(a, [7.85, 0, 0.5][k]); cerca(b, [8, 3, 3][k]); });   // girado 90°
 
   const esConcreto = (e) => materialesIniciales(elementos).has(e.material);
-  const todo = prepararEnvio(elementos, esConcreto, () => true);
-  assert.deepEqual(todo.datos.elementos.map((e) => e.c).sort(), ['cimentacion', 'columnas', 'muros', 'vigas']);
+  const envios = [];
+  const pedir = async (datos) => { envios.push(datos); return respuesta(datos); };
+  await medirModelo(elementos, esConcreto, () => true, pedir);
+  assert.deepEqual(envios[0].elementos.map((e) => e.c).sort(), ['cimentacion', 'columnas', 'muros', 'vigas']);
   // Solo la planta 1: la zapata va como contexto porque la columna nace en ella.
-  const piso = prepararEnvio(elementos, esConcreto, (e) => e.planta === 1);
-  assert.deepEqual(piso.datos.elementos.map((e) => [e.c, !!e.x]), [['columnas', false], ['vigas', false], ['muros', false], ['cimentacion', true]].sort((a, b) => piso.datos.elementos.findIndex((e) => e.c === a[0]) - piso.datos.elementos.findIndex((e) => e.c === b[0])));
-  assert.equal(piso.medidos.at(-1).nombre, 'Zapata Z-1');
+  const piso = await medirModelo(elementos, esConcreto, (e) => e.planta === 1, pedir);
+  assert.deepEqual(envios[1].elementos.map((e) => [e.c, !!e.x]).sort(), [['cimentacion', true], ['columnas', false], ['muros', false], ['vigas', false]]);
+  assert.deepEqual(piso.medidos.map((e) => e.nombre), elementos.filter((e) => e.planta === 1 && esConcreto(e)).map((e) => e.nombre));
   // Lo que viaja es geometría: ni nombres, ni materiales, ni plantas.
-  assert.ok(!/Zapata|Columna|Concreto|Piso|nombre|material/.test(JSON.stringify(piso.datos)));
+  assert.ok(!/Zapata|Columna|Concreto|Piso|nombre|material/.test(JSON.stringify(envios)));
 });
 
-test('el envío une vértices y usa enteros relativos al primero', () => {
+// Hace de servidor: el área de cada elemento es cuántos viajan con él, y su paño lleva su categoría.
+function respuesta({ elementos }) {
+  const propios = elementos.map((e, i) => [e, i]).filter(([e]) => !e.x);
+  return {
+    completo: true, areaM2: propios.length, volumenM3: 1, volumenCompartidoM3: 0.5,
+    categorias: [...new Set(propios.map(([e]) => e.c))].map((c) => ({ categoria: c, elementos: propios.filter(([e]) => e.c === c).length, costadosM2: 1, fondosM2: 2, volumenM3: 3 })),
+    elementos: propios.map(([e]) => ({ costadosM2: e.m[0].v[0] })), abiertos: propios.filter(([e]) => e.c === 'vigas').map(([, i]) => i),
+    panos: propios.map(([e, i]) => ({ e: i, f: 0, p: [[e.m[0].v[0]]] })),
+  };
+}
+
+test('un modelo grande va por trozos y se suma como uno solo', async () => {
+  const cubo = (x, z) => ({ v: Float32Array.from([x, 0, z, x + 1, 0, z, x, 1, z, x, 0, z + 1]), t: Uint32Array.from([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]) });
+  const elementos = Array.from({ length: 30 }, (_, i) => ({ nombre: `e${i}`, categoria: i % 3 ? 'vigas' : 'losas', cuerpos: [cubo((i * 7) % 10, Math.floor(i / 10) * 3)] }));
+  const ver = async (limites, falla = () => false) => {
+    const envios = [], avances = [];
+    const r = await medirModelo(elementos, () => true, () => true, async (d, sigue) => {
+      if (falla(d)) throw Object.assign(new Error(), { codigo: 'modelo_grande' });
+      envios.push([d, sigue]); return respuesta(d);
+    }, (i, n) => avances.push([i, n]), limites);
+    return { r, envios, avances };
+  };
+  const uno = await ver(), varios = await ver({ elementos: 7, bytes: 1e6 }), partido = await ver(undefined, (d) => d.elementos.filter((e) => !e.x).length > 8);
+  assert.equal(uno.envios.length, 1);
+  assert.deepEqual(varios.avances, [[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]);
+  assert.deepEqual(varios.envios.map(([, s]) => s), [false, true, true, true, true]);
+  assert.ok(varios.envios.some(([d]) => d.elementos.some((e) => e.x)));          // con los vecinos que tapan
+  assert.ok(partido.envios.length > 3);                                          // el servidor no pudo: a la mitad
+  for (const { r } of [varios, partido]) {
+    assert.deepEqual(r.medidos.map((e) => e.nombre), elementos.map((e) => e.nombre));
+    assert.deepEqual(r.elementos, uno.r.elementos); assert.deepEqual(r.abiertos, uno.r.abiertos); assert.equal(r.areaM2, 30);
+    for (const p of r.panos) assert.equal(p.p[0][0], r.elementos[p.e].costadosM2);
+    assert.deepEqual(r.categorias.map((c) => [c.categoria, c.elementos]), [['vigas', 20], ['losas', 10]]);
+  }
+  await assert.rejects(ver({ elementos: 1, bytes: 1e6 }), { codigo: 'modelo_grande' });   // pasaría de 20 trozos
+});
+
+test('el envío une vértices y usa enteros relativos al primero', async () => {
   const cuerpo = { v: Float32Array.from([1, 2, 3, 2, 2, 3, 2, 3, 3, 1, 2, 3, 2, 3, 3, 1, 3, 3.00001]), t: Uint32Array.from([0, 1, 2, 3, 4, 5, 0, 3, 1]) };
-  const { datos } = prepararEnvio([{ categoria: 'losas', cuerpos: [cuerpo] }], () => true, () => true);
+  let datos;
+  await medirModelo([{ categoria: 'losas', cuerpos: [cuerpo] }], () => true, () => true, async (d) => { datos = d; return respuesta(d); });
   assert.deepEqual(datos.elementos, [{ c: 'losas', m: [{ v: [10000, 20000, 30000, 10000, 0, 0, 10000, 10000, 0, 0, 10000, 0], t: [0, 1, 2, 0, 2, 3] }] }]);
 });
 

@@ -63,10 +63,10 @@ export default function Cuenta({ lang }) {
     if (e.codigo === 'sesion') { setCaducada(true); return ''; }
     return textoDe(t, e);
   };
-  async function pedir(tipo, entrada) {
+  async function pedir(tipo, entrada, sigue) {
     const conCupo = (cupo) => setDatos((d) => d && { ...d, cupo });
     try {
-      const r = await llamar('/api/calculo', { tipo, datos: entrada });
+      const r = await llamar('/api/calculo', { tipo, datos: entrada, ...(sigue && { sigue }) });
       if (r.cupo) conCupo(r.cupo);
       return r;
     } catch (e) {

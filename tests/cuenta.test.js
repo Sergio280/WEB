@@ -25,7 +25,7 @@ const fakeDb = { ref: (r) => ({
     remove: async () => escribir(r, null),
     update: async (c) => { for (const [k, v] of Object.entries(c)) escribir(`${r}/${k}`, v); },
     // Como el SDK: la primera pasada puede ver null, y espera turno entre medias.
-    transaction: async (f) => { f(null); await null; const v = f(snap(r).val()); if (v !== undefined) escribir(r, v); return { committed: v !== undefined, snapshot: snap(r) }; },
+    transaction: async (f) => { if (f(null) === undefined) return { committed: false }; await null; const v = f(snap(r).val()); if (v !== undefined) escribir(r, v); return { committed: v !== undefined, snapshot: snap(r) }; },
 }) };
 const fakeAuth = {
     getUserByEmail: async (e) => {
@@ -248,6 +248,27 @@ test('pedir muchos cálculos a la vez no pasa del cupo', async () => {
     const r = await Promise.all(Array.from({ length: 12 }, () => pedir()));
     assert.equal(r.filter((x) => x.statusCode === 200).length, 5);
     assert.equal(peticiones.length, 5);
+});
+
+test('un modelo por trozos gasta un solo cálculo, y los trozos no son un atajo', async () => {
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ elementos: [], panos: [] }) });
+    DB.users_v2.u1.licenseType = 'Trial';
+    const con = (sigue, tipo = 'encofrado') => llamar(calculo, { tipo, datos: { elementos: [] }, sigue });
+    // Sin un cálculo previo al que seguir, cuenta como uno nuevo.
+    assert.deepEqual((await con(true)).json.cupo, { limite: 5, quedan: 4 });
+    for (let i = 0; i < 19; i++) assert.deepEqual((await con(true)).json.cupo, { limite: 5, quedan: 4 });
+    assert.deepEqual((await con(true)).json.cupo, { limite: 5, quedan: 3 });   // el 21.º ya es otro cálculo
+    // Un trozo que falla se devuelve.
+    const antes = structuredClone(DB.calculo_uso.u1);
+    servidor = () => ({ ok: false, status: 422, json: async () => ({ error: 'modelo_grande' }) });
+    assert.equal((await con(true)).json.error, 'modelo_grande');
+    assert.deepEqual(DB.calculo_uso.u1, { trozos: 0, ...antes });
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ planes: [] }) });
+    await con(true, 'despiece');   // solo vale para el encofrado
+    assert.equal(DB.calculo_uso.u1.n, 3);
+    // Sin cálculos que gastar tampoco hay trozos infinitos.
+    DB.calculo_uso.u1 = { ...DB.calculo_uso.u1, n: 5, trozos: 95 };
+    assert.equal((await con(true)).json.error, 'limite_dia');
 });
 
 test('si el servidor falla no se gasta el cupo ni se filtran detalles', async () => {

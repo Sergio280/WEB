@@ -240,7 +240,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
         </form>
       )}
       {!cat && errores.length > 0 && <Boton type="button" tono="suave" onClick={() => setIntento((n) => n + 1)}>{t.reintentar}</Boton>}
-      {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e.texto}>{e.campo ? <button type="button" className="text-left underline decoration-red-200/40 underline-offset-2 hover:text-white" onClick={() => irA(`[data-campo="${e.campo}"]`)}>{e.texto}</button> : e.texto}</p>)}</Aviso>}
+      {errores.length > 0 && <Aviso tipo="error" className="mt-4 space-y-1.5">{errores.map((e) => <p key={e.texto}>{e.campo ? <button type="button" className="text-left underline decoration-red-200/40 underline-offset-2 hover:text-white" onClick={() => irA(`[data-campo="${e.campo}"]`)}>{e.texto}</button> : e.texto}</p>)}</Aviso>}
       {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} excel={excel} ocupado={ocupado} irAPrecios={irAPrecios} /></div>}
     </Tarjeta>
   );

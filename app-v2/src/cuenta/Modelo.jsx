@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
-import { MAX_BYTES, prepararEnvio } from './ifc/envio.js';
+import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
 import { listaDeBarras } from './acero.js';
 import { poner, region } from './textos.js';
@@ -46,6 +46,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const [busca, setBusca] = useState('');
   const [salida, setSalida] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  const [avance, setAvance] = useState('');          // «Calculando 2 de 5…» en los modelos que van por trozos
   const [error, setError] = useState('');
   const [sin3d, setSin3d] = useState(false);
   const refLienzo = useRef(null), refEscena = useRef(null), refCancelar = useRef(null), refResultado = useRef(null), refElegido = useRef(null);
@@ -137,13 +138,12 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   async function calcular() {
     setError(''); setSalida(null); setOcupado(true);
     try {
-      const { medidos, datos } = prepararEnvio(elementos.map((e) => ({ ...e, categoria: categoriaDe(e) })), seMide, enPlanta);
-      if (JSON.stringify(datos).length > MAX_BYTES) throw Object.assign(new Error(), { codigo: 'modelo_grande' });
-      const r = await pedir('encofrado', datos);
-      setSalida({ ...r, medidos }); setVerEncofrado(true); setVerResto(false); setElegido(-1);
+      const r = await medirModelo(elementos.map((e) => ({ ...e, categoria: categoriaDe(e) })), seMide, enPlanta,
+        (datos, sigue) => pedir('encofrado', datos, sigue), (i, de) => setAvance(de > 1 ? poner(m.calculandoParte, { i, de }) : ''));
+      setSalida(r); setVerEncofrado(true); setVerResto(false); setElegido(-1);
       requestAnimationFrame(() => refResultado.current?.focus({ preventScroll: true }));
     } catch (e) { setError(alFallar(e)); }
-    setOcupado(false);
+    setOcupado(false); setAvance('');
   }
 
   const reg = region(lang);
@@ -287,7 +287,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                   </div>
                 </Aviso>
               )}
-              <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? m.calculando : m.calcular}</Boton>
+              <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? avance || m.calculando : m.calcular}</Boton>
               <p className="mt-3 text-xs text-slate-400">{m.envio}</p>
             </div>
             {cajaAcero}

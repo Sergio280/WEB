@@ -10,17 +10,18 @@
 const crypto = require('crypto');
 const { db, origenPermitido, responder, leerSesion } = require('./_lib/sesion');
 const { leerLicencia } = require('./_lib/licencia');
-const { limiteDe, contarUso, vistaCupo } = require('./_lib/cupo');
+const { limiteDe, contar, vistaCupo } = require('./_lib/cupo');
 
 // gratis: no gasta cupo · soloPago: 403 sin licencia de pago · recortar: lo que se
-// quita de la respuesta sin licencia de pago · max: tamaño de la petición.
+// quita de la respuesta sin licencia de pago · max: tamaño de la petición · porTrozos:
+// admite seguir un cálculo ya contado.
 const TIPOS = {
     despiece:             { ruta: '/v1/despiece', recortar },
     presupuesto_catalogo: { ruta: '/v1/presupuesto/catalogo', gratis: true },
     presupuesto:          { ruta: '/v1/presupuesto' },
     presupuesto_excel:    { ruta: '/v1/presupuesto/excel', soloPago: true },
     // La geometría del concreto pesa; 6 MB es lo que admite una función de Netlify.
-    encofrado:            { ruta: '/v1/encofrado', max: 5_800_000, recortar: (s) => ({ ...s, elementos: null }) },
+    encofrado:            { ruta: '/v1/encofrado', max: 5_800_000, porTrozos: true, recortar: (s) => ({ ...s, elementos: null }) },
 };
 const MAX_CUERPO = 1024 * 1024;
 // Por debajo del límite de una función de Netlify (10 s en algunos planes): si lo
@@ -69,8 +70,8 @@ exports.handler = async (event) => {
         const u = (await db.ref(`users_v2/${uid}`).once('value')).val() || {};
         const licencia = leerLicencia(u), completo = licencia.dePago, limite = limiteDe(licencia);
         if (tipo.soloPago && !completo) return responder(403, { error: 'licencia' });
-        const usados = tipo.gratis ? 0 : await contarUso(uid, limite);
-        if (usados === null) return responder(429, { error: 'limite_dia', limite });
+        const uso = tipo.gratis ? null : await contar(uid, limite, b.sigue === true && tipo.porTrozos);
+        if (!uso && !tipo.gratis) return responder(429, { error: 'limite_dia', limite });
 
         const cuerpo = JSON.stringify(b.datos);
         const fecha = String(Math.floor(Date.now() / 1000));
@@ -91,14 +92,14 @@ exports.handler = async (event) => {
             r = null;
         }
         if (!r?.ok) {
-            if (!tipo.gratis) await contarUso(uid, Infinity, -1); // un fallo no gasta el cupo
+            await uso?.devolver(); // un fallo no gasta el cupo
             // 422 = dato del cliente, con su código y su fila. El resto es nuestro.
             if (r?.status === 422) return responder(422, { error: salida.error, fila: salida.fila ?? null });
             if (r) console.error('[calculo] el servidor respondió', r.status);
             return responder(502, { error: 'servidor' });
         }
         return responder(200, {
-            completo, ...(!tipo.gratis && { cupo: vistaCupo(usados, limite) }),
+            completo, ...(uso && { cupo: vistaCupo(uso.n, limite) }),
             ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)),
         });
     } catch (e) {
