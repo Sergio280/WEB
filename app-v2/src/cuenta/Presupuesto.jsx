@@ -266,7 +266,7 @@ function Resultado({ t, lang, salida, excel, ocupado, irAPrecios }) {
                 <tr key={p.item} className="border-t border-white/10">
                   <th scope="row" className="px-2 py-2 text-left font-normal text-slate-200"><span className="text-slate-400">{p.item}</span> {p.nombre}{p.incompleta && <span className="text-accent-amber"> · {d.incompleta}</span>}
                     <span className="block text-slate-400 sm:hidden">{n(p.metrado)} {p.unidad} × {plata(p.precioUnitario)}</span></th>
-                  <td className={`px-2 ${MOVIL}`}>{p.unidad}</td><td className={`px-2 ${MOVIL}`}>{n(p.metrado)}</td><td className={`px-2 ${MOVIL}`}>{plata(p.precioUnitario)}</td><td className="px-2 align-top max-sm:py-2">{plata(p.parcial)}</td>
+                  <td className={`px-2 ${MOVIL}`}>{p.unidad}</td><td className={`px-2 ${MOVIL}`}>{n(p.metrado)}</td><td className={`px-2 ${MOVIL}`}>{plata(p.precioUnitario)}</td><td className="px-2 max-sm:py-2 max-sm:align-top">{plata(p.parcial)}</td>
                 </tr>
               ))}
             </tbody>

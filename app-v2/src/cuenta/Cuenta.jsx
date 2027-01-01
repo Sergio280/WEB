@@ -277,14 +277,14 @@ function Pagos({ t, lang, pagos }) {
       {pagos.length === 0 ? <p className="text-sm text-slate-400">{p.vacio}</p> : (
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={p.titulo}>
           <table className="w-full text-left text-sm tabular-nums">
-            <thead className="text-slate-400"><tr>{[p.fecha, p.plan, p.importe, p.comprobante].map((c) => <th key={c} scope="col" className="py-2 pr-3 font-semibold">{c}</th>)}</tr></thead>
+            <thead className="text-slate-400"><tr>{[p.fecha, p.plan, p.importe, p.comprobante].map((c, i) => <th key={c} scope="col" className={`py-2 pr-3 font-semibold ${i === 3 ? 'max-sm:hidden' : ''}`}>{c}</th>)}</tr></thead>
             <tbody>
               {pagos.map((x, i) => (
                 <tr key={i} className="border-t border-white/10">
                   <td className="py-2 pr-3">{new Date(x.fecha).toLocaleDateString(region(lang))}</td>
-                  <td className="py-2 pr-3">{t.licencia.planes[x.plan] || x.plan}</td>
+                  <td className="py-2 pr-3">{t.licencia.planes[x.plan] || x.plan}{p.tipos[x.comprobante] && <span className="block text-slate-400 sm:hidden">{p.tipos[x.comprobante]}</span>}</td>
                   <td className="whitespace-nowrap py-2 pr-3 text-white">{importe(x)}{x.devuelto && <span className="text-accent-amber"> · {p.devuelto}</span>}</td>
-                  <td className="py-2">{p.tipos[x.comprobante] || p.sinImporte}</td>
+                  <td className="py-2 max-sm:hidden">{p.tipos[x.comprobante] || p.sinImporte}</td>
                 </tr>
               ))}
             </tbody>
