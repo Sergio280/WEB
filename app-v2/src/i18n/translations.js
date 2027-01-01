@@ -561,8 +561,9 @@ export const translations = {
       priceFrom: 'desde ', // el símbolo de moneda (S/ o $) lo añade Pricing según la región de pago
       perMonth: ' /mes',
       custom: 'A medida',
-      contactSales: 'Contactar ventas',
-      contactNote: 'Cotización a medida · Respuesta el mismo día',
+      perYear: ' /año',
+      verEmpresa: 'Ver plan Empresa',
+      verEmpresaNota: 'Empieza con un piloto sobre tu proyecto',
       buy: 'Comprar ',
       buyNote: 'Pago seguro con tarjeta · Clave por email en minutos',
       orTrial: 'o prueba 14 días gratis →',
@@ -609,14 +610,14 @@ export const translations = {
         empresa: {
           badge: 'Empresa', name: 'BIMS Empresa',
           desc: 'Para constructoras y empresas con varios usuarios.',
-          features: ['Equipos ilimitados', 'Soporte dedicado', 'Capacitación incluida', 'Factura a nombre de tu empresa'],
+          features: ['5, 10 o más equipos', 'Soporte dedicado', 'Capacitación incluida', 'Factura a nombre de tu empresa'],
         },
       },
       compare: {
         cols: ['Individual', 'Profesional ⭐', 'Empresa'],
         rows: [
           { label: 'Todos los paneles BIMS desbloqueados', cells: ['✓', '✓', '✓'] },
-          { label: 'Equipos (PCs) por licencia', cells: ['1', 'hasta 3', 'ilimitados'] },
+          { label: 'Equipos (PCs) por licencia', cells: ['1', 'hasta 3', '5 o más'] },
           { label: 'Soporte por email', cells: ['48 h', 'prioritario 24 h', 'dedicado'] },
           { label: 'Acceso anticipado a funciones beta', cells: ['—', '✓', '✓'] },
           { label: 'Capacitación incluida', cells: ['—', '—', '✓'] },
@@ -784,7 +785,7 @@ export const translations = {
         { q: '¿Qué pasa al terminar los 14 días?', a: 'BIMS deja de ejecutar comandos, pero tus proyectos y modelos en Revit no se ven afectados — todo lo que hiciste durante la prueba queda intacto. Para seguir usándolo basta con elegir un plan y se reactiva en la misma cuenta.' },
         { q: '¿Es compatible con mi versión de Revit?', a: 'BIMS funciona en Revit 2024, 2025, 2026 y 2027 sobre Windows 10 / 11. La instalación toma menos de un minuto y no requiere configuración manual.' },
         { q: '¿Cómo es la garantía de devolución?', a: 'Si dentro de los primeros 7 días después de comprar decides que BIMS no es para ti, nos escribes a soporte@bimsaddin.com o por WhatsApp y te devolvemos el 100 % de tu dinero. Sin preguntas, sin formularios largos.' },
-        { q: '¿Puedo cambiar de plan o instalar en varios equipos?', a: 'Sí. El plan Individual cubre 1 equipo, el Profesional hasta 3, y el plan Empresa no tiene límite. Puedes subir de plan en cualquier momento — solo pagas la diferencia prorrateada.' },
+        { q: '¿Puedo cambiar de plan o instalar en varios equipos?', a: 'Sí. El plan Individual cubre 1 equipo, el Profesional hasta 3, y el plan Empresa, 5, 10 o más. Puedes subir de plan en cualquier momento — solo pagas la diferencia prorrateada.' },
         { q: '¿Por qué Windows muestra una advertencia al instalar BIMS?', a: 'BIMS está firmado digitalmente, así que Windows muestra un editor verificado en lugar de “editor desconocido”. Como el certificado es reciente, SmartScreen todavía puede mostrar un aviso hasta que acumule descargas: si aparece, haz clic en “Más información” y luego en “Ejecutar de todas formas”. El instalador está firmado y su firma se puede comprobar en las propiedades del archivo.' },
         { q: '¿En qué se diferencia importar un IFC con BIMS de vincularlo en Revit?', a: 'El vínculo de Revit trae la geometría como bloques que no se editan ni se cuantifican por tipo. BIMS lee los datos paramétricos del IFC y crea elementos nativos —muros, vigas, columnas, losas, escaleras— que se editan, se miden y entran en tus tablas. Cada elemento se audita contra la geometría original (1 mm de posición, 1 % de volumen) y lo que no pasa se cuenta en el resumen final. Desde la 1.2.6 trae además las uniones de acero de Tekla y Advance Steel como conexiones de Revit. La función está en beta: se entrega con el acceso anticipado de los planes Profesional y Empresa.' },
         { q: '¿El despiece de acero y el metrado de encofrado modifican mi modelo?', a: 'No. El despiece es de solo lectura: lee la armadura ya modelada y escribe un Excel aparte, sin tocar el proyecto. El metrado de encofrado tampoco cambia la geometría: crea tablas de planificación en el Navegador de proyectos con el área de contacto agrupada por categoría, y te avisa de los paños que no pudo medir en lugar de omitirlos del total.' },
@@ -831,8 +832,6 @@ export const translations = {
         { href: '#precios', label: 'Desde S/{price}/mes' }, // {price} lo rellena Footer desde pricing.js
         { href: '#precios', label: 'Plan Profesional' },
       ],
-      pricingEnterprise: 'Empresa — Consultar',
-      enterpriseSubject: 'BIMS%20Licencia%20Empresa',
       legal: [
         { href: '/privacy-policy.html', label: 'Política de Privacidad' },
         { href: '/terminos.html', label: 'Términos y Condiciones' },
@@ -1381,8 +1380,9 @@ export const translations = {
       priceFrom: 'from ', // el símbolo de moneda (S/ o $) lo añade Pricing según la región de pago
       perMonth: ' /mo',
       custom: 'Custom',
-      contactSales: 'Contact sales',
-      contactNote: 'Custom quote · Same-day response',
+      perYear: ' /year',
+      verEmpresa: 'See the Enterprise plan',
+      verEmpresaNota: 'Start with a pilot on your project',
       buy: 'Buy ',
       buyNote: 'Secure card payment · Key by email in minutes',
       orTrial: 'or try 14 days free →',
@@ -1421,14 +1421,14 @@ export const translations = {
         empresa: {
           badge: 'Enterprise', name: 'BIMS Enterprise',
           desc: 'For contractors and companies with several users.',
-          features: ['Unlimited machines', 'Dedicated support', 'Training included', 'Invoice in your company’s name'],
+          features: ['5, 10 or more machines', 'Dedicated support', 'Training included', 'Invoice in your company’s name'],
         },
       },
       compare: {
         cols: ['Individual', 'Professional ⭐', 'Enterprise'],
         rows: [
           { label: 'All BIMS panels unlocked', cells: ['✓', '✓', '✓'] },
-          { label: 'Machines (PCs) per license', cells: ['1', 'up to 3', 'unlimited'] },
+          { label: 'Machines (PCs) per license', cells: ['1', 'up to 3', '5 or more'] },
           { label: 'Email support', cells: ['48 h', 'priority 24 h', 'dedicated'] },
           { label: 'Early access to beta features', cells: ['—', '✓', '✓'] },
           { label: 'Training included', cells: ['—', '—', '✓'] },
@@ -1595,7 +1595,7 @@ export const translations = {
         { q: 'What happens when the 14 days end?', a: 'BIMS stops running commands, but your Revit projects and models are unaffected — everything you did during the trial stays intact. To keep using it, just choose a plan and it reactivates on the same account.' },
         { q: 'Is it compatible with my version of Revit?', a: 'BIMS works on Revit 2024, 2025, 2026 and 2027 on Windows 10 / 11. Installation takes less than a minute and requires no manual setup.' },
         { q: 'How does the money-back guarantee work?', a: 'If within the first 7 days after buying you decide BIMS isn’t for you, write to us at soporte@bimsaddin.com or via WhatsApp and we’ll refund 100% of your money. No questions, no long forms.' },
-        { q: 'Can I change plans or install on several machines?', a: 'Yes. The Individual plan covers 1 machine, Professional up to 3, and the Enterprise plan has no limit. You can upgrade at any time — you only pay the prorated difference.' },
+        { q: 'Can I change plans or install on several machines?', a: 'Yes. The Individual plan covers 1 machine, Professional up to 3, and the Enterprise plan covers 5, 10 or more. You can upgrade at any time — you only pay the prorated difference.' },
         { q: 'Why does Windows show a warning when installing BIMS?', a: 'BIMS is digitally signed, so Windows shows a verified publisher instead of “unknown publisher”. Because the certificate is recent, SmartScreen may still show a notice until it builds download reputation: if it appears, click “More info” and then “Run anyway”. The installer is signed and its signature can be verified in the file’s properties.' },
         { q: 'How is importing an IFC with BIMS different from linking it in Revit?', a: 'A Revit link brings the geometry in as blocks you cannot edit or schedule by type. BIMS reads the parametric data in the IFC and creates native elements — walls, beams, columns, slabs, stairs — that you can edit, measure and put in your schedules. Every element is audited against the original geometry (1 mm on position, 1 % on volume) and whatever fails is counted in the final summary. Since 1.2.6 it also brings Tekla and Advance Steel steel joints in as Revit connections. The feature is in beta: it ships with the early access of the Professional and Company plans.' },
         { q: 'Do the rebar cutting list and the formwork quantities modify my model?', a: 'No. The cutting list is read-only: it reads the rebar already modelled and writes a separate Excel file without touching the project. Formwork quantities do not change the geometry either: they create schedules in the Project Browser with the contact area grouped by category, and report the panels that could not be measured instead of dropping them from the total.' },
@@ -1642,8 +1642,6 @@ export const translations = {
         { href: '#precios', label: 'From ${usd}/mo' }, // {usd} lo rellena Footer desde pricing.js
         { href: '#precios', label: 'Professional plan' },
       ],
-      pricingEnterprise: 'Enterprise — Inquire',
-      enterpriseSubject: 'BIMS%20Enterprise%20License',
       legal: [
         { href: '/privacy-policy-en.html', label: 'Privacy Policy' },
         { href: '/terminos-en.html', label: 'Terms & Conditions' },

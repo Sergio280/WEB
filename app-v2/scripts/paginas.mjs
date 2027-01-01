@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// paginas.mjs — Escribe en dist/ una página HTML por tarea e idioma y las añade
-// al sitemap. El contenido está en src/data/paginas.js; los pasos, en useCases
-// de src/i18n/translations.js.
+// paginas.mjs — Escribe en dist/ una página HTML por tarea e idioma, más la del
+// plan Empresa, y las añade al sitemap. El contenido está en src/data/paginas.js
+// y src/data/empresa.js; los pasos, en useCases de src/i18n/translations.js.
 //
 // Son HTML sin React: cargan rápido y el buscador lo lee todo a la primera.
 // Un fallo aquí SÍ corta la compilación: publicar enlaces rotos en el pie sería
@@ -11,6 +11,7 @@ import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PAGINAS, rutaPagina } from '../src/data/paginas.js';
+import { EMPRESA, RUTA_EMPRESA } from '../src/data/empresa.js';
 import { translations } from '../src/i18n/translations.js';
 import { PRECIOS_PEN, PRECIOS_USD } from '../src/data/pricing.js';
 import { APPSTORE_URL, EMAIL } from '../src/data/nav.js';
@@ -69,6 +70,9 @@ h3{font-size:19px;margin:26px 0 6px}p{margin:0 0 14px}
 .b:hover{background:#0f4d9e}.n{color:#94a3b8;font-size:15px}
 .v{display:block;margin:30px 0;text-decoration:none}.v span{display:block;margin-top:8px}
 .v img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:14px;display:block}
+table{width:100%;border-collapse:collapse;margin:0 0 16px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #1c2740}thead th{color:#94a3b8;font-size:15px}tbody th,tbody td:nth-child(2){color:#fff}
+.p{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:700;font-size:23px;color:#fff;margin-bottom:6px}
 ol,ul{padding-left:22px}li{margin-bottom:10px}
 footer{border-top:1px solid #1c2740;margin-top:60px;padding:26px 0;color:#94a3b8;font-size:15px}`;
 
@@ -92,20 +96,12 @@ try{
 const pasos = (caso) =>
   `<ol>${caso.steps.map((s) => `<li><strong>${esc(s.t)}.</strong> ${esc(s.d)}</li>`).join('')}</ol>`;
 
-function html(p, lang) {
-  const d = p[lang];
+// Armazón común: cabecera, metadatos y pie. `ruta` es { es, en }.
+function marco({ lang, d, ruta, cuerpo }) {
   const t = T[lang];
   const otro = lang === 'es' ? 'en' : 'es';
-  const casos = translations[lang].useCases.cases;
-  if (!casos[p.caso] || (p.extra && !casos[p.extra])) {
-    throw new Error(`[paginas] falta el caso «${p.caso}» en ${lang}`);
-  }
-  const url = SITIO + rutaPagina(p, lang);
+  const url = SITIO + ruta[lang];
   const casa = lang === 'en' ? '/en/' : '/';
-  const destino = p.soloPago ? '#precios' : '#trial';
-  const boton = p.soloPago ? t.planes : t.prueba;
-  const politica = lang === 'en' ? '/privacy-policy-en.html' : '/privacy-policy.html';
-  const yt = typeof p.video === 'object' ? p.video[lang] : p.video;
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -113,9 +109,9 @@ function html(p, lang) {
 <title>${esc(d.title)}</title>
 <meta name="description" content="${esc(d.desc)}">
 <link rel="canonical" href="${url}">
-<link rel="alternate" hreflang="es" href="${SITIO}${rutaPagina(p, 'es')}">
-<link rel="alternate" hreflang="en" href="${SITIO}${rutaPagina(p, 'en')}">
-<link rel="alternate" hreflang="x-default" href="${SITIO}${rutaPagina(p, 'es')}">
+<link rel="alternate" hreflang="es" href="${SITIO}${ruta.es}">
+<link rel="alternate" hreflang="en" href="${SITIO}${ruta.en}">
+<link rel="alternate" hreflang="x-default" href="${SITIO}${ruta.es}">
 <meta property="og:type" content="article"><meta property="og:url" content="${url}">
 <meta property="og:title" content="${esc(d.h1)}"><meta property="og:description" content="${esc(d.desc)}">
 <meta property="og:image" content="${SITIO}/icono/og-cover.jpg"><meta name="twitter:card" content="summary_large_image">
@@ -126,9 +122,30 @@ function html(p, lang) {
 ${SCRIPTS}
 </head>
 <body>
-<header><div class="w"><a class="m" href="${casa}">BIMS</a><a href="${rutaPagina(p, otro)}" hreflang="${otro}" lang="${otro}">${t.otroIdioma}</a></div></header>
+<header><div class="w"><a class="m" href="${casa}">BIMS</a><a href="${ruta[otro]}" hreflang="${otro}" lang="${otro}">${t.otroIdioma}</a></div></header>
 <main class="w">
-<h1>${esc(d.h1)}</h1>
+${cuerpo}
+</main>
+<footer><div class="w"><a href="${casa}">${t.inicio}</a> · <a href="${APPSTORE_URL[lang]}">${t.tienda}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a></div></footer>
+</body>
+</html>
+`;
+}
+
+
+function html(p, lang) {
+  const d = p[lang];
+  const t = T[lang];
+  const casos = translations[lang].useCases.cases;
+  if (!casos[p.caso] || (p.extra && !casos[p.extra])) {
+    throw new Error(`[paginas] falta el caso «${p.caso}» en ${lang}`);
+  }
+  const casa = lang === 'en' ? '/en/' : '/';
+  const destino = p.soloPago ? '#precios' : '#trial';
+  const boton = p.soloPago ? t.planes : t.prueba;
+  const politica = lang === 'en' ? '/privacy-policy-en.html' : '/privacy-policy.html';
+  const yt = typeof p.video === 'object' ? p.video[lang] : p.video;
+  const cuerpo = `<h1>${esc(d.h1)}</h1>
 <p>${esc(d.resumen)}</p>
 <a class="b" href="${casa}${destino}">${boton}</a>
 <p class="n">${d.aviso ? esc(d.aviso) : t.sinTarjeta}</p>
@@ -143,25 +160,56 @@ ${p.soloPago ? `<p><a href="${politica}">${t.privacidad}</a></p>` : ''}
 <p>${esc(t.precio)} <a href="${casa}#precios">${t.planes}</a></p>
 <a class="b" href="${casa}${destino}">${boton}</a>
 <h2>${t.otras}</h2>
-<ul>${PAGINAS.filter((x) => x !== p).map((x) => `<li><a href="${rutaPagina(x, lang)}">${esc(x[lang].menu)}</a></li>`).join('')}</ul>
-</main>
-<footer><div class="w"><a href="${casa}">${t.inicio}</a> · <a href="${APPSTORE_URL[lang]}">${t.tienda}</a> · <a href="mailto:${EMAIL}">${EMAIL}</a></div></footer>
-</body>
-</html>
-`;
+<ul>${PAGINAS.filter((x) => x !== p).map((x) => `<li><a href="${rutaPagina(x, lang)}">${esc(x[lang].menu)}</a></li>`).join('')}</ul>`;
+  return marco({ lang, d, ruta: { es: rutaPagina(p, 'es'), en: rutaPagina(p, 'en') }, cuerpo });
+}
+
+// Plan Empresa: no es una tarea, así que tiene su propio cuerpo.
+function htmlEmpresa(lang) {
+  const d = EMPRESA[lang];
+  const boton = (contexto) =>
+    `<a class="b" href="${esc(d.whatsapp)}" target="_blank" rel="noopener" onclick="gtag('event','whatsapp_click',{context:'${contexto}'})">${esc(d.boton)}</a>
+<p class="n">${esc(d.nota)} <a href="mailto:${EMAIL}?subject=${encodeURIComponent(d.asunto)}">${EMAIL}</a>.</p>`;
+  const lista = (items) => `<ul>${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const cuerpo = `<h1>${esc(d.h1)}</h1>
+<p>${esc(d.resumen)}</p>
+${boton('empresa_inicio')}
+<h2>${esc(d.pilotoH)}</h2>
+<p class="p">${esc(d.pilotoPrecio)}</p>
+<p>${esc(d.pilotoDetalle)}</p>
+${pasos({ steps: d.pasos.map(([t, x]) => ({ t, d: x })) })}
+<h3>${esc(d.noIncluyeH)}</h3>
+<p>${esc(d.noIncluye)}</p>
+<h2>${esc(d.planH)}</h2>
+${d.tabla ? `<table><thead><tr>${d.tabla.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+<tbody>${d.tabla.filas.map(([eq, ...r]) => `<tr><th scope="row">${esc(eq)}</th>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : ''}
+<p>${esc(d.tablaNota)}</p>
+<h3>${esc(d.incluyeH)}</h3>
+${lista(d.incluye)}
+${boton('empresa_plan')}
+<h2>${esc(d.tareasH)}</h2>
+<ul>${PAGINAS.map((x) => `<li><a href="${rutaPagina(x, lang)}">${esc(x[lang].menu)}</a></li>`).join('')}</ul>
+<h2>${esc(d.faqH)}</h2>
+${d.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n')}
+<p><a href="${lang === 'en' ? '/privacy-policy-en.html' : '/privacy-policy.html'}">${T[lang].privacidad}</a></p>`;
+  return marco({ lang, d, ruta: RUTA_EMPRESA, cuerpo });
 }
 
 const entradas = [];
-for (const p of PAGINAS) {
+const salidas = [
+  ...PAGINAS.map((p) => ({ ruta: { es: rutaPagina(p, 'es'), en: rutaPagina(p, 'en') }, html: (lang) => html(p, lang) })),
+  { ruta: RUTA_EMPRESA, html: htmlEmpresa },
+];
+for (const { ruta, html: escribir } of salidas) {
   for (const lang of ['es', 'en']) {
-    const dir = join(dist, ...rutaPagina(p, lang).split('/').filter(Boolean));
+    const dir = join(dist, ...ruta[lang].split('/').filter(Boolean));
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'index.html'), html(p, lang));
+    writeFileSync(join(dir, 'index.html'), escribir(lang));
     entradas.push(`  <url>
-    <loc>${SITIO}${rutaPagina(p, lang)}</loc>
-    <xhtml:link rel="alternate" hreflang="es" href="${SITIO}${rutaPagina(p, 'es')}"/>
-    <xhtml:link rel="alternate" hreflang="en" href="${SITIO}${rutaPagina(p, 'en')}"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="${SITIO}${rutaPagina(p, 'es')}"/>
+    <loc>${SITIO}${ruta[lang]}</loc>
+    <xhtml:link rel="alternate" hreflang="es" href="${SITIO}${ruta.es}"/>
+    <xhtml:link rel="alternate" hreflang="en" href="${SITIO}${ruta.en}"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="${SITIO}${ruta.es}"/>
   </url>`);
   }
 }
@@ -170,4 +218,4 @@ const mapa = join(dist, 'sitemap.xml');
 const xml = readFileSync(mapa, 'utf8');
 if (!xml.includes('</urlset>')) throw new Error('[paginas] sitemap.xml sin </urlset>');
 writeFileSync(mapa, xml.replace('</urlset>', `${entradas.join('\n')}\n</urlset>`));
-console.log(`[paginas] ${entradas.length} páginas por tarea escritas y añadidas al sitemap`);
+console.log(`[paginas] ${entradas.length} páginas escritas y añadidas al sitemap`);

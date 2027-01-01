@@ -4,7 +4,7 @@ import Reveal from '../ui/Reveal.jsx';
 import CulqiModal from './CulqiModal.jsx';
 import { CATALOG } from '../../data/culqi.js';
 import {
-  PRECIOS_USD, ahorroMaximoPct, ahorroMaximoPctUsd, formatoUsd,
+  PRECIOS_USD, ahorroMaximoPct, ahorroMaximoPctUsd, formatoPen, formatoUsd,
   precioListaMensualPen, precioListaUsd,
 } from '../../data/pricing.js';
 import { leerPromo, consultarPromo } from '../../lib/promo.js';
@@ -25,7 +25,7 @@ const USD_FROM = {
 };
 
 export default function Pricing() {
-  const { t, region, setRegionOverride } = useLang();
+  const { t, lang, region, setRegionOverride } = useLang();
   const p = t.pricing;
   // Moneda y monto por REGIÓN (no por idioma): un visitante de México ve el sitio
   // en español pero con precios en USD (Culqi/soles solo aplica a Perú). Ver
@@ -183,22 +183,28 @@ export default function Pricing() {
                       )}
                     </>
                   ) : (
-                    <p className="font-display text-2xl font-extrabold text-white">{p.custom}</p>
+                    // Empresa: precio anual en soles; fuera de Perú se cotiza.
+                    intlPay ? (
+                      <p className="font-display text-2xl font-extrabold text-white">{p.custom}</p>
+                    ) : (
+                      <p className="font-display text-3xl font-extrabold text-white">
+                        {p.priceFrom}{formatoPen(c.anualDesde)}
+                        <span className="text-sm font-semibold text-slate-500">{p.perYear}</span>
+                      </p>
+                    )
                   )}
                 </div>
 
-                {c.whatsapp ? (
+                {c.pagina ? (
                   <>
                     <a
-                      href={c.whatsapp}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => track('whatsapp_click', { context: 'pricing_empresa' })}
+                      href={c.pagina[lang]}
+                      onClick={() => track('select_plan', { plan: c.key })}
                       className={`mt-5 rounded-xl ${a.btn} px-5 py-3 text-center font-bold text-white transition-colors`}
                     >
-                      {p.contactSales}
+                      {p.verEmpresa}
                     </a>
-                    <p className="mt-2 text-center text-xs text-slate-500">{p.contactNote}</p>
+                    <p className="mt-2 text-center text-xs text-slate-500">{p.verEmpresaNota}</p>
                   </>
                 ) : (
                   <>

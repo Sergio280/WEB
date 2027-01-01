@@ -18,7 +18,7 @@ export const FAQ = [
   },
   {
     q: '¿Puedo cambiar de plan o instalar en varios equipos?',
-    a: 'Sí. El plan Individual cubre 1 equipo, el Profesional hasta 3, y el plan Empresa no tiene límite. Puedes subir de plan en cualquier momento — solo pagas la diferencia prorrateada.',
+    a: 'Sí. El plan Individual cubre 1 equipo, el Profesional hasta 3, y el plan Empresa, 5, 10 o más. Puedes subir de plan en cualquier momento — solo pagas la diferencia prorrateada.',
   },
   {
     q: '¿Por qué Windows muestra una advertencia al instalar BIMS?',

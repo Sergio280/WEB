@@ -54,6 +54,23 @@ export const PRECIOS_USD = {
   profesional: { monthly: 26.90, yearly: 269 },
 };
 
+// Plan Empresa: precio por AÑO según los equipos, en soles con IGV incluido.
+// Se contrata con factura, no por el checkout: por eso no tiene gemelo en el
+// backend. Fuera de Perú y por encima del último tramo se cotiza.
+export const PRECIOS_EMPRESA_PEN = [
+  { equipos: 5,  anual: 4720 },
+  { equipos: 10, anual: 7080 },
+];
+
+// Piloto de Empresa: precio DESDE, en soles con IGV incluido. Se descuenta del
+// plan si se contrata dentro del plazo.
+export const PILOTO_EMPRESA = { desde: 1770, diasHabiles: 5, diasParaDescontar: 30 };
+
+/** Importe en soles con separador de miles: 4720 → "S/4,720". */
+export function formatoPen(valor) {
+  return `S/${String(Math.round(valor)).replace(/\B(?=(\d{3})+$)/g, ',')}`;
+}
+
 /**
  * Formatea un importe en dólares para enseñarlo: dos decimales si los tiene,
  * ninguno si es redondo. 16.9 → "16.90"; 159 → "159". Es la regla que seguían

@@ -9,8 +9,10 @@
 // La forma de los objetos exportados NO cambió respecto a la versión anterior,
 // para no tocar a sus consumidores (CulqiModal, Pricing, useCulqi).
 // ─────────────────────────────────────────────────────────────────────────────
+import { RUTA_EMPRESA } from './empresa.js';
 import {
   PRECIOS_PEN,
+  PRECIOS_EMPRESA_PEN,
   DURACIONES,
   precioPen,
   precioDesde,
@@ -112,11 +114,11 @@ export const CATALOG = [
     badge: 'Empresa',
     name: 'BIMS Empresa',
     desc: 'Licencias para todo tu equipo, facturación a nombre de la empresa y capacitación incluida.',
-    priceFrom: null, // "A medida"
+    priceFrom: null, // no pasa por el checkout: se contrata con factura
+    anualDesde: PRECIOS_EMPRESA_PEN[0].anual,
     accent: 'emerald',
     featured: false,
-    whatsapp:
-      'https://wa.me/51989455558?text=Hola%2C%20quiero%20una%20cotizaci%C3%B3n%20de%20BIMS%20Empresa',
+    pagina: RUTA_EMPRESA,
   },
 ];
 
@@ -125,7 +127,7 @@ export const PLAN_COMPARE = {
   cols: ['Individual', 'Profesional ⭐', 'Empresa'],
   rows: [
     { label: 'Todos los paneles BIMS desbloqueados', cells: ['✓', '✓', '✓'] },
-    { label: 'Equipos (PCs) por licencia', cells: ['1', 'hasta 3', 'ilimitados'] },
+    { label: 'Equipos (PCs) por licencia', cells: ['1', 'hasta 3', '5 o más'] },
     { label: 'Soporte por email', cells: ['48 h', 'prioritario 24 h', 'dedicado'] },
     { label: 'Acceso anticipado a funciones beta', cells: ['—', '✓', '✓'] },
     { label: 'Capacitación incluida', cells: ['—', '—', '✓'] },

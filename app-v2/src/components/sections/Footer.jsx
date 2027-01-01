@@ -3,6 +3,7 @@ import AppStoreBadge from '../ui/AppStoreBadge.jsx';
 import { useLang } from '../../i18n/LanguageProvider.jsx';
 import { precioDesde, PRECIOS_USD } from '../../data/pricing.js';
 import { PAGINAS, rutaPagina } from '../../data/paginas.js';
+import { EMPRESA, RUTA_EMPRESA } from '../../data/empresa.js';
 
 export default function Footer() {
   const { t, lang } = useLang();
@@ -44,7 +45,7 @@ export default function Footer() {
             {f.pricing.map((l) => (
               <li key={l.label}><a href={l.href} className="text-slate-400 hover:text-white">{conPrecio(l.label)}</a></li>
             ))}
-            <li><a href={`mailto:${EMAIL}?subject=${f.enterpriseSubject}`} className="text-slate-400 hover:text-white">{f.pricingEnterprise}</a></li>
+            <li><a href={RUTA_EMPRESA[lang]} className="text-slate-400 hover:text-white">{EMPRESA[lang].menu}</a></li>
           </ul>
         </div>
 
