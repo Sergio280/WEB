@@ -6,6 +6,7 @@ import {
   IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES,
 } from 'web-ifc';
 import { pareceConcreto } from './concreto.js';
+import { medidorDeBarras, largosDe } from './barras.js';
 
 // De serie, web-ifc hace los círculos con 12 lados: una columna redonda perdía el 4,5 % del concreto.
 export const AJUSTES = { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: 40 };
@@ -51,7 +52,7 @@ function acercar(elementos) {
 /**
  * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
  * @param avance (0..1) => void
- * @returns {{ elementos, plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo} }} Cada elemento:
+ * @returns {{ elementos, plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
  *   en metros y con Z hacia arriba.
  */
@@ -63,7 +64,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
     return memoria.get(id);
   };
   const lista = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(valor);
-  /** Metros que mide una unidad de longitud del IFC. */
+  /** Cuánto mide una unidad del IFC en metros o en radianes. */
   const metrosDe = (u) => {
     const m = linea(valor(u?.ConversionFactor));   // pies, pulgadas…
     if (m) return valor(m.ValueComponent) * metrosDe(linea(valor(m.UnitComponent)));
@@ -127,18 +128,22 @@ export function leerIfc(api, modelo, avance = () => {}) {
 
   const plantaNumero = (id) => numero.get(subir(id, (x) => plantaDe.get(x))) ?? -1;
 
-  // ── Acero: Revit y otros escriben el diámetro y el largo desarrollado de cada barra, o los de su tipo ──
-  const deProyecto = lista(linea(valor(linea(ids(IFCPROJECT)[0])?.UnitsInContext))?.Units).map(linea).find((u) => valor(u?.UnitType) === 'LENGTHUNIT');
-  const mm = 1000 * metrosDe(deProyecto);
+  // ── Acero: el diámetro y el largo escritos en cada barra o en su tipo; si faltan, los del dibujo ──
+  const unidades = lista(linea(valor(linea(ids(IFCPROJECT)[0])?.UnitsInContext))?.Units).map(linea), unidad = (cual) => metrosDe(unidades.find((u) => valor(u?.UnitType) === cual));
+  const mm = 1000 * unidad('LENGTHUNIT'), medirBarras = medidorDeBarras(api, modelo, unidad('PLANEANGLEUNIT'));
   const grupos = new Map();
   let sinLargo = 0;
   for (const id of ids(IFCREINFORCINGBAR)) {
-    const l = api.GetLine(modelo, id), t = linea(tipoDe.get(id)), dato = (k) => (valor(l?.[k]) || valor(t?.[k]) || 0) * mm;
-    const diametroMm = Math.round(dato('NominalDiameter') * 100) / 100, largoMm = Math.round(dato('BarLength'));
-    if (!(diametroMm > 0 && largoMm > 0)) { sinLargo++; continue; }
-    const planta = plantaNumero(id), clave = `${diametroMm}|${largoMm}|${planta}`;
-    if (!grupos.has(clave)) grupos.set(clave, { diametroMm, largoMm, planta, cantidad: 0 });
-    grupos.get(clave).cantidad++;
+    const l = api.GetLine(modelo, id), t = linea(tipoDe.get(id)), dato = (k) => valor(l?.[k]) || valor(t?.[k]) || 0;
+    const dibujo = medirBarras(l), largos = largosDe(dato('BarLength'), mm, dibujo?.map((b) => b.largo * mm));
+    const diametroMm = Math.round((dato('NominalDiameter') || dibujo?.[0].diametro || 0) * mm * 100) / 100;
+    if (!(diametroMm > 0 && largos.length)) { sinLargo++; continue; }
+    const planta = plantaNumero(id);
+    for (const largoMm of largos.map(Math.round)) {
+      const clave = `${diametroMm}|${largoMm}|${planta}`;
+      if (!grupos.has(clave)) grupos.set(clave, { diametroMm, largoMm, planta, cantidad: 0 });
+      grupos.get(clave).cantidad++;
+    }
   }
 
   // ── Geometría. web-ifc la da con Y hacia arriba ──
@@ -176,5 +181,5 @@ export function leerIfc(api, modelo, avance = () => {}) {
     if (i++ % 50 === 0) avance(Math.min(1, i / total));
   }, true);
   acercar(elementos);
-  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo } };
+  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }

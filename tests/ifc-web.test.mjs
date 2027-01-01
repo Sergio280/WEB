@@ -11,6 +11,7 @@ const NODO = new URL('../app-v2/node_modules/web-ifc/web-ifc-api-node.js', impor
 const skip = !existsSync(NODO) && 'falta npm install en app-v2';
 const { IfcAPI } = skip ? {} : await import(NODO);
 const { leerIfc, AJUSTES } = skip ? {} : await import('../app-v2/src/cuenta/ifc/leerIfc.js');
+const { largosDe } = skip ? {} : await import('../app-v2/src/cuenta/ifc/barras.js');
 
 const CAJAS = [['IFCCOLUMN', 0, 0, 0, .3, .3, 3], ['IFCCOLUMN', 5.3, 0, 0, 5.6, .3, 3], ['IFCBEAM', .3, 0, 2.5, 5.3, .3, 3]];
 const LIMA = [279431.237, 8667012.648, 154.35];   // UTM
@@ -104,12 +105,43 @@ const barra = (n, d, l, forma = '$') => `#${n}=IFCREINFORCINGBAR('${String(n).pa
 test('las barras de acero se cuentan por diámetro y largo, en milímetros, y no se dibujan', { skip }, async () => {
   // En pies, como un Revit en inglés: 0,0416667 ft = 12,7 mm; 10,5 ft = 3200,4 mm. Las dos últimas: una la mide su tipo y otra no dice su largo.
   const antes = disco(30, [[0, 0, 0], [1, 0, 0], [1, 1, 0]]) + barra(60, '0.0416667', '10.5', 30) + barra(61, '0.0416667', '10.5002') + barra(62, '0.0416667', '5.') + barra(63, '$', '$') + barra(64, '0.0416667', '$')
-    + `#65=IFCREINFORCINGBARTYPE('${'T'.repeat(22)}',$,'#3',$,$,$,$,$,$,.MAIN.,0.03125,$,4.,$,$,$);\n#66=IFCRELDEFINESBYTYPE('${'R'.repeat(22)}',$,$,$,(#63),#65);\n`;
+    + `#65=IFCREINFORCINGBARTYPE('${'T'.repeat(22)}',$,'#3',$,$,$,$,$,$,.MAIN.,0.03125,$,4.,$,$,$);\n#66=IFCRELDEFINESBYTYPE('${'R'.repeat(22)}',$,$,$,(#63),#65);\n#67=IFCREINFORCINGMESH('${'M'.repeat(22)}',$,'Malla',$,$,$,$,$,$,$,$,$,$,$,$,$,$,$);\n`;
   const r = await leerTodo(escribir({ k: PIE, antes }));
-  assert.deepEqual(r.acero, { sinLargo: 1, barras: [
+  assert.deepEqual(r.acero, { sinLargo: 1, mallas: 1, barras: [
     { diametroMm: 12.7, largoMm: 3200, planta: -1, cantidad: 2 }, { diametroMm: 12.7, largoMm: 1524, planta: -1, cantidad: 1 }, { diametroMm: 9.53, largoMm: 1219, planta: -1, cantidad: 1 },
   ] });
   assert.equal(r.elementos.length, 3);
+});
+
+test('sin largo escrito se mide el dibujo, doblez incluido, y cada barra dibujada cuenta', { skip }, async () => {
+  // Como Tekla: una barra en L (1 m + cuarto de vuelta de 0,1 m + 0,5 m) repetida tres veces dentro de un solo elemento.
+  const p = (n, ...c) => `#${n}=IFCCARTESIANPOINT((${c.map((v) => v.toFixed(3)).join()}));\n`, tramo = (n, c) => `#${n}=IFCCOMPOSITECURVESEGMENT(.CONTINUOUS.,.T.,#${c});\n`;
+  const ele = (giro) => p(30, 0, 0, 0) + p(31, 1, 0, 0) + p(32, 1, .1, 0) + p(33, 1.1, .1, 0) + p(34, 1.1, .6, 0)
+    + `#35=IFCPOLYLINE((#30,#31));\n#36=IFCAXIS2PLACEMENT3D(#32,$,$);\n#37=IFCCIRCLE(#36,0.1);\n#38=IFCTRIMMEDCURVE(#37,(IFCPARAMETERVALUE(${giro[0]})),(IFCPARAMETERVALUE(${giro[1]})),${giro[2] || '.T.'},.PARAMETER.);\n#39=IFCPOLYLINE((#33,#34));\n`
+    + tramo(40, 35) + tramo(41, 38) + tramo(42, 39) + '#43=IFCCOMPOSITECURVE((#40,#41,#42),.F.);\n#44=IFCSWEPTDISKSOLID(#43,0.006,$,0.,3.);\n'
+    + `#45=IFCSHAPEREPRESENTATION(#20,'Body','AdvancedSweptSolid',(#44));\n#46=IFCREPRESENTATIONMAP(#36,#45);\n`
+    + [0, 1, 2].map((i) => `${p(50 + 3 * i, 0, 0, i * .2)}#${51 + 3 * i}=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#${50 + 3 * i},1.,$);\n#${52 + 3 * i}=IFCMAPPEDITEM(#46,#${51 + 3 * i});\n`).join('')
+    + `#62=IFCSHAPEREPRESENTATION(#20,'Body','MappedRepresentation',(#52,#55,#58));\n#63=IFCPRODUCTDEFINITIONSHAPE($,$,(#62));\n#64=IFCLOCALPLACEMENT($,#2);\n`;
+  const PI = Math.PI;
+  // El arco va de −90° a 0°: cruza el cero, o se recorre al revés.
+  for (const giro of [[1.5 * PI, 0], [0, 1.5 * PI, '.F.'], [1.5 * PI, 2 * PI]]) {
+    const r = await leerTodo(escribir({ antes: ele(giro) + barra(70, '0.012', '$', 60) }));
+    assert.deepEqual(r.acero, { sinLargo: 0, mallas: 0, barras: [{ diametroMm: 12, largoMm: 1657, planta: -1, cantidad: 3 }] }, String(giro));
+  }
+  // El largo escrito manda si se parece al dibujo, también cuando Revit lo deja en pies en un archivo en metros.
+  for (const [escrito, largoMm] of [['1.64', 1640], ['5.4', 1646]]) {
+    const r = await leerTodo(escribir({ antes: ele([1.5 * PI, 0]) + barra(70, '0.012', escrito, 60) }));
+    assert.deepEqual(r.acero.barras, [{ diametroMm: 12, largoMm, planta: -1, cantidad: 3 }], escrito);
+  }
+});
+
+test('concilia el largo escrito con el dibujado', { skip }, () => {
+  assert.deepEqual(largosDe(0, 1000, null), []);
+  assert.deepEqual(largosDe(2, 1000, null), [2000]);
+  assert.deepEqual(largosDe(0, 1, [960, 0.0006, 980]), [960, 980]);       // restos de Tekla
+  assert.deepEqual(largosDe(3000, 1, [1000, 1000, 1000]), [3000]);        // una barra dibujada en tramos
+  assert.deepEqual(largosDe(3000, 1, [500]), [3000]);                     // dibujo simplificado: manda lo escrito
+  assert.deepEqual(largosDe(10, 304.8, [3050]), [3048]);                  // pies de verdad
 });
 
 test('las barras del modelo llegan al despiece tal cual, por planta o todas juntas', () => {

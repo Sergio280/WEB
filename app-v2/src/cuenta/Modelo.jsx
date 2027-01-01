@@ -158,7 +158,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
   const cajaAcero = acero?.cantidad > 0 && (
     <div className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">
-      <p>{poner(m.acero, { n: n(acero.cantidad, 0) })}{modelo.acero.sinLargo > 0 && ` ${poner(m.aceroSinLargo, { n: n(modelo.acero.sinLargo, 0) })}`}</p>
+      <p>{poner(m.acero, { n: n(acero.cantidad, 0) })}{modelo.acero.sinLargo > 0 && ` ${poner(m.aceroSinLargo, { n: n(modelo.acero.sinLargo, 0) })}`}{modelo.acero.mallas > 0 && ` ${poner(m.aceroMallas, { n: n(modelo.acero.mallas, 0) })}`}</p>
       <Boton type="button" tono="suave" className="mt-3" onClick={() => alDespiezar(acero.lista)}>{m.despiezar}</Boton>
       <p className="mt-2 text-xs text-slate-400">{m.despiezarAyuda}</p>
     </div>
