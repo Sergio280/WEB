@@ -97,6 +97,14 @@ test('lo que no tiene categoría conserva su nombre y su clase; el material, sin
   assert.deepEqual([e.categoria, e.nombre, e.tipo, e.material], ['', 'E0', 'IfcBuildingElementProxy', 'Hormigón']);
 });
 
+test('un muro exportado por partes se mide por sus partes, salvo que también esté dibujado entero', { skip }, async () => {
+  // E0 y E1 son partes (#…) de un muro sin forma; E2, de una viga que sí la tiene.
+  const cajas = [['IFCBUILDINGELEMENTPART', 0, 0, 0, 3, .2, 3], ['IFCBUILDINGELEMENTPART', 3, 0, 0, 6, .2, 3], ['IFCBUILDINGELEMENTPART', 0, 1, 2.5, 5, 1.3, 3], ['IFCBEAM', 0, 1, 2.5, 5, 1.3, 3]];
+  const ifc = escribir({ cajas }), id = (i) => ifc.match(new RegExp(`#(\\d+)=[A-Z]+\\('${String(i).padStart(22, '0')}'`))[1];
+  const e = await leer(ifc.replace('ENDSEC;\nEND-ISO', `#90=IFCWALL('${'W'.repeat(22)}',$,'Muro 1',$,$,$,$,$,$);\n#91=IFCRELAGGREGATES('${'X'.repeat(22)}',$,$,$,#90,(#${id(0)},#${id(1)}));\n#92=IFCRELAGGREGATES('${'Y'.repeat(22)}',$,$,$,#${id(3)},(#${id(2)}));\nENDSEC;\nEND-ISO`));
+  assert.deepEqual(e.map((x) => [x.nombre, x.categoria]).sort(), [['E2', ''], ['E3', 'vigas'], ['Muro 1 · E0', 'muros'], ['Muro 1 · E1', 'muros']]);
+});
+
 // ── Acero ──
 const disco = (n, puntos) => `#${n}=IFCPOLYLINE((${puntos.map((_, i) => `#${n + 10 + i}`)}));\n${puntos.map((p, i) => `#${n + 10 + i}=IFCCARTESIANPOINT((${p.map((v) => v.toFixed(4))}));`).join('\n')}
 #${n + 1}=IFCSWEPTDISKSOLID(#${n},0.006,$,$,$);\n#${n + 2}=IFCSHAPEREPRESENTATION(#20,'Body','AdvancedSweptSolid',(#${n + 1}));\n#${n + 3}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 2}));\n#${n + 4}=IFCLOCALPLACEMENT($,#2);\n`;

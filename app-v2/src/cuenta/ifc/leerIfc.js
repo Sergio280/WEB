@@ -180,6 +180,15 @@ export function leerIfc(api, modelo, avance = () => {}) {
     }
     if (i++ % 50 === 0) avance(Math.min(1, i / total));
   }, true);
+  // Un muro o una losa exportados por partes: se miden las partes, salvo que el conjunto también esté dibujado.
+  const dibujados = new Set(elementos.map((e) => e.id));
+  for (const e of elementos) {
+    if (!/^IfcBuildingElementPart$/i.test(e.tipo)) continue;
+    const de = subir(padre.get(e.id), (x) => (ficha.has(x) ? x : undefined));
+    if (de === undefined || dibujados.has(de)) continue;
+    e.categoria = ficha.get(de).categoria;
+    e.nombre = [ficha.get(de).nombre, e.nombre].filter(Boolean).join(' · ');
+  }
   acercar(elementos);
   return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }
