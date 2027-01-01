@@ -83,7 +83,9 @@ function ordenDe(titulos) {
   const una = (c, mejor) => (c.length === 1 ? c : c.filter((i) => mejor.test(t[i])));
   const d = cuales(ES.diametro).slice(0, 1), largos = cuales(ES.longitud, /total|parcial/), cantidades = cuales(ES.cantidad, ES.veces);
   const l = una(largos, /corte|cut/), totales = cantidades.filter((i) => /total/.test(t[i]));
-  const n = cuales(ES.veces).length ? totales : una(cantidades, /total/);
+  // La planilla de BIMS: «Por grupo», «Veces» y «Total». Sin «Por grupo» al lado, un «Total» a secas pueden ser metros.
+  if (t.some((x) => /^(por grupo|per group)$/.test(x))) totales.push(...cuales(/^total$/));
+  const n = totales.length || cuales(ES.veces).length ? totales : una(cantidades, /total/);
   if (d.length && l.length === 1 && n.length === 1) return [d[0], l[0], n[0], cuales(ES.marca).find((i) => ![d[0], l[0], n[0]].includes(i)) ?? -1];
   const enSuSitio = [d, largos, cantidades].every((c, k) => c.every((i) => i === k));
   return enSuSitio && !cuales(ES.veces).length ? null : 'dudoso';
@@ -91,7 +93,7 @@ function ordenDe(titulos) {
 
 /**
  * Las columnas van en el orden que diga el encabezado; sin él: diámetro, longitud, cantidad y marca.
- * @returns {{ piezas: {diametroMm, longitudM, cantidad, marca}[], filas: number[], errores: {fila, codigo}[], rotulos: Object }}
+ * @returns {{ piezas: {diametroMm, longitudM, cantidad, marca}[], filas: number[], errores: {fila, codigo, unidad?}[], rotulos: Object }}
  *          `filas[i]` es la línea del texto de la que sale `piezas[i]`; `rotulos`, cómo llama a cada diámetro.
  */
 export function leerTabla(texto, unidad = 'm') {
@@ -107,12 +109,13 @@ export function leerTabla(texto, unidad = 'm') {
     if (!empezo && celdas.every((x) => Number.isNaN(numero(x)) && Number.isNaN(diametro(x)))) {
       const suyo = ordenDe(celdas), enTitulo = suyo && celdas[suyo[1]]?.match(/\b(mm|cm|m|ft)\b/i)?.[1].toLowerCase();
       const codigo = suyo === 'dudoso' ? 'orden_columnas' : enTitulo && enTitulo !== unidad ? 'unidad_columna' : null;
-      if (codigo) return { piezas: [], filas: [], errores: [{ fila: i + 1, codigo }], rotulos };
+      if (codigo) return { piezas: [], filas: [], errores: [{ fila: i + 1, codigo, ...(codigo === 'unidad_columna' && { unidad: enTitulo }) }], rotulos };
       orden = suyo ?? orden;
       continue;
     }
     empezo = true;
     const [d, l, n, ...resto] = orden ? orden.map((k) => celdas[k] ?? '') : celdas;
+    if (orden && !d && !l && !n) continue;   // un total o un subtítulo
     sinDecimales ??= lineas.some((x) => /^\d{1,3}$/.test(separar(x).map(sinComillas)[orden ? orden[2] : 2] ?? ''));
 
     const diametroMm = diametro(d);

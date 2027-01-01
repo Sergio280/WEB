@@ -94,6 +94,24 @@ test('el encabezado dice el orden de las columnas; si no queda claro, se pregunt
   for (const l of ['es', 'en']) for (const c of ['orden_columnas', 'unidad_columna']) assert.ok(TEXTOS[l].errores[c]);
 });
 
+test('lee la planilla de acero que exporta BIMS, entera y en los dos idiomas', () => {
+  const columnas = {
+    es: 'Marca,Grupo,Capa,Ø (mm),Acero,Por grupo,Veces,Total,Long. (mm),Total (m),kg/m,Peso (kg),Forma,A,B,C,D,E,F,R,Mandril (mm),Comentario,Croquis (mm)',
+    en: 'Mark,Group,Layer,Ø (mm),Steel,Per group,Times,Total,Length (mm),Total (m),kg/m,Weight (kg),Shape,A,B,C,D,E,F,R,Mandrel (mm),Comment,Sketch (mm)',
+  };
+  for (const l of ['es', 'en']) {
+    const hoja = ['Planilla de acero', 'Torre Norte  ·  Losa 1', 'Fecha: 01/01/2027   Revisión: A', '', columnas[l].replaceAll(',', '\t'),
+      '12\tV-1\tSup\t12.7\tGr 60\t4\t3\t12\t3200\t38.4\t0.994\t38.17\t00\t3200\t\t\t\t\t\t\t\t\t', '13\tV-1\tInf\t9.5\tGr 60\t2\t3\t6\t1850\t11.1\t0.56\t6.22\t00\t1850\t\t\t\t\t\t\t\t\t',
+      'Peso total\t\t\t\t\t\t\t\t\t\t\t44.39'].join('\n');
+    assert.deepEqual(leerTabla(hoja).errores, [{ fila: 5, codigo: 'unidad_columna', unidad: 'mm' }], l);
+    const r = leerTabla(hoja, 'mm');
+    assert.deepEqual(r.errores, [], l);
+    assert.deepEqual(r.piezas.map(Object.values), [[12.7, 3.2, 12, '12'], [9.5, 1.85, 6, '13']], l);
+  }
+  // Un «Total» sin «Por grupo» al lado pueden ser metros: no se toma como cantidad.
+  assert.equal(leerTabla('Ø\tN° elementos\tCant.\tLongitud\tTotal\n12\t3\t4\t3\t36').errores[0].codigo, 'orden_columnas');
+});
+
 test('mil barras no se leen como una', () => {
   const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
   for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);

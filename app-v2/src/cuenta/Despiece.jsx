@@ -26,6 +26,11 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
 
   // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
   const poner1 = (cambios) => { setDatos((x) => ({ ...x, ...cambios })); setSalida(null); };
+  // Si lo pegado dice «Longitud (mm)», se elige mm: el cliente lo ve y puede cambiarlo.
+  const pegar = (v) => {
+    const suya = v.length > lista.length + 20 && leerTabla(v, unidad).errores[0]?.unidad;
+    poner1({ lista: v, ...(suya && { unidad: suya }) });
+  };
   useEffect(() => {
     if (!traido) return;
     poner1({ lista: traido.lista, unidad: 'mm', ...nombreTras(nombre, datos.delModelo, traido.nombre) }); setErrores([]);
@@ -74,7 +79,7 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
             <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={() => poner1({ lista: d.textoEjemplo, unidad: 'm' })}>{d.ejemplo}</button>
           </div>
           <textarea id={`${id}-l`} aria-describedby={`${id}-la`} rows={9} spellCheck={false} wrap="off" value={lista}
-            onChange={(e) => poner1({ lista: e.target.value })} className={`${claseCampo} font-mono sm:text-sm`} style={{ tabSize: 12 }} />
+            onChange={(e) => pegar(e.target.value)} className={`${claseCampo} font-mono sm:text-sm`} style={{ tabSize: 12 }} />
           <p id={`${id}-la`} className="mb-4 mt-1 text-xs text-slate-400">{d.ayuda}</p>
           <Campo etiqueta={d.nombre} value={nombre} maxLength={120} onChange={(v) => setDatos((x) => ({ ...x, nombre: v }))} />
         </div>
