@@ -1,7 +1,7 @@
 // Lee IFC de verdad con web-ifc: un pórtico de dos columnas y una viga, escrito de varias formas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { abrirIfcZip } from '../app-v2/src/cuenta/ifc/ifczip.js';
 import { listaDeBarras } from '../app-v2/src/cuenta/acero.js';
@@ -110,6 +110,26 @@ test('dice cuántos muros o vigas no se pudieron leer; una escalera por tramos s
   const eje = "#80=IFCPOLYLINE((#1,#81));\n#81=IFCCARTESIANPOINT((3.,0.,0.));\n#82=IFCSHAPEREPRESENTATION(#20,'Axis','Curve2D',(#80));\n#83=IFCPRODUCTDEFINITIONSHAPE($,$,(#82));\n";
   const r = await leerTodo(ifc.replace('ENDSEC;\nEND-ISO', `${eje}#90=IFCWALL('${'W'.repeat(22)}',$,'Muro sin forma',$,$,$,#83,$,$);\n#91=IFCSTAIR('${'S'.repeat(22)}',$,'Escalera',$,$,$,#83,$,$);\n#92=IFCRELAGGREGATES('${'X'.repeat(22)}',$,$,$,#91,(#${tramo}));\n#93=IFCWALL('${'V'.repeat(22)}',$,'Muro vacío',$,$,$,$,$,$);\nENDSEC;\nEND-ISO`));
   assert.deepEqual([r.elementos.length, r.sinForma], [1, 1]);
+});
+
+test('el edificio de ejemplo se abre, está al día con su script y mide lo que debe', { skip }, async () => {
+  const { edificio } = await import('../scripts/crear-ifc-ejemplo.mjs');
+  const { materialesIniciales } = await import('../app-v2/src/cuenta/ifc/concreto.js');
+  for (const [lang, concreto] of [['es', "Concreto f'c 210 kg/cm²"], ['en', 'Concrete 3000 psi']]) {
+    const z = readFileSync(new URL(`../app-v2/public/ejemplo/edificio-${lang}.ifczip`, import.meta.url));
+    const ifc = new TextDecoder().decode(await abrirIfcZip(z.buffer.slice(z.byteOffset, z.byteOffset + z.length), 1e7));
+    assert.ok(ifc === edificio(lang), 'vuelve a ejecutar scripts/crear-ifc-ejemplo.mjs');
+    const { elementos, plantas, sinForma, acero } = await leerTodo(ifc);
+    assert.deepEqual([elementos.length, plantas.length, sinForma, acero.barras.reduce((s, b) => s + b.cantidad, 0), acero.sinLargo], [108, 3, 0, 3433, 0]);
+    assert.deepEqual([...materialesIniciales(elementos)], [concreto]);
+    const m3 = {};
+    for (const e of elementos.filter((x) => x.material === concreto)) for (const { v, t } of e.cuerpos) for (let i = 0; i < t.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => v.slice(3 * t[i + k], 3 * t[i + k] + 3));
+      m3[e.categoria] = (m3[e.categoria] || 0) + (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+    // A mano: p. ej. columnas, 12 × 0.30² × (4.20 + 3.20) = 7.992 m³.
+    for (const [k, v] of Object.entries({ cimentacion: 30.5525, columnas: 7.992, muros: 11.875, vigas: 25.542, losas: 63.126, escaleras: 1.4784 })) assert.ok(Math.abs(m3[k] - v) < 0.002, `${k}: ${m3[k]}`);
+  }
 });
 
 // ── Acero ──

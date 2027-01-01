@@ -60,6 +60,7 @@ export function leerIfc(api, modelo, avance = () => {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
   const memoria = new Map();
   const linea = (id) => {
+    if (id == null) return null;
     if (!memoria.has(id)) { let l = null; try { l = api.GetLine(modelo, id); } catch { /* referencia rota */ } memoria.set(id, l); }
     return memoria.get(id);
   };

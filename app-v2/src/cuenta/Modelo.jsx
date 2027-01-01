@@ -80,6 +80,15 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     setLectura(null);
   }
 
+  async function abrirEjemplo() {
+    setError('');
+    try {
+      const r = await fetch(`/ejemplo/edificio-${lang}.ifczip`);
+      if (!r.ok) throw new Error(String(r.status));
+      abrir(new File([await r.arrayBuffer()], `${m.ejemploNombre}.ifczip`));
+    } catch { setError(t.errores.conexion); }
+  }
+
   // ── La escena sigue al estado ──
   useEffect(() => {
     if (!modelo?.elementos.length) return undefined;
@@ -168,7 +177,10 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     <Tarjeta titulo={m.titulo} className="mt-5">
       <p className="-mt-2 mb-5 text-sm text-slate-400">{m.desc}</p>
       <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); abrir(e.dataTransfer.files[0]); }}>
-        <label htmlFor={`${id}-f`} className="mb-1.5 block text-sm font-semibold text-slate-200">{m.archivo}</label>
+        <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+          <label htmlFor={`${id}-f`} className="text-sm font-semibold text-slate-200">{m.archivo}</label>
+          {!modelo && lectura === null && <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={abrirEjemplo}>{m.ejemplo}</button>}
+        </div>
         {/* El botón propio del navegador sale en su idioma y dice «sin archivo» con uno ya abierto. */}
         <label className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-dashed border-white/25 bg-ink-900 p-4 text-sm text-slate-300 focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-500/40 hover:border-white/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
           <input id={`${id}-f`} type="file" accept=".ifc,.ifczip" disabled={lectura !== null || ocupado} aria-describedby={`${id}-fa`} className="sr-only"

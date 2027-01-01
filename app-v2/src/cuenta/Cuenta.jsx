@@ -192,6 +192,13 @@ function Entrar({ t, lang, alEntrar, aviso, correoInicial = '' }) {
       {sinCuenta && (
         <Aviso className="mt-4">{e.sinCuenta} <a className="font-semibold text-brand-300 underline hover:text-white" href={`${t.inicio}#trial`}>{e.probar}</a></Aviso>
       )}
+      {paso === 'correo' && !aviso && (
+        <div className="mt-6 border-t border-white/10 pt-5 text-sm text-slate-300">
+          <p className="font-semibold text-slate-200">{e.dentro}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-brand-400">{e.cosas.map((x) => <li key={x}>{x}</li>)}</ul>
+          {!sinCuenta && <p className="mt-4">{e.nuevo} <a className="font-semibold text-brand-300 underline hover:text-white" href={`${t.inicio}#trial`}>{e.probar}</a></p>}
+        </div>
+      )}
     </Tarjeta>
   );
 }

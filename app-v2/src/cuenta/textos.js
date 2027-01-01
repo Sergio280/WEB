@@ -12,7 +12,8 @@ export const TEXTOS = {
       correo: 'Correo', enviar: 'Enviar código', enviando: 'Enviando…',
       codigo: 'Código de 6 dígitos', enviado: 'Enviamos un código a {correo}. Caduca en 10 minutos.',
       boton: 'Entrar', entrando: 'Entrando…', otro: 'Usar otro correo', reenviar: 'Enviar otro código',
-      sinCuenta: 'Ese correo no tiene cuenta en BIMS.', probar: 'Probar BIMS gratis 14 días',
+      sinCuenta: 'Ese correo no tiene cuenta en BIMS.', probar: 'Probar BIMS gratis 14 días', nuevo: '¿Aún no usas BIMS?',
+      dentro: 'Con tu cuenta puedes:', cosas: ['Medir el encofrado y el concreto de un modelo IFC, en 3D', 'Calcular qué varillas comprar y cómo cortarlas', 'Armar el presupuesto de la estructura en Excel', 'Ver tu licencia y tus pagos, y liberar equipos'],
       conservado: 'Lo que tenías abierto seguirá aquí.',
     },
     licencia: {
@@ -86,6 +87,7 @@ export const TEXTOS = {
       pesado: 'El archivo pasa de {n} MB. Exporta solo la estructura o una parte del modelo.',
       ilegible: 'No pudimos leer ese archivo. Comprueba que es un IFC válido o vuelve a exportarlo.',
       leyendo: 'Leyendo el modelo…', cancelar: 'Cancelar', vista: 'Vista 3D de {nombre}', sin3d: 'Tu navegador no puede mostrar 3D. Puedes calcular igualmente.',
+      ejemplo: 'Probar con un edificio de ejemplo', ejemploNombre: 'Edificio de ejemplo',
       centrar: 'Centrar', verResto: 'Mostrar lo que no se mide', verEncofrado: 'Mostrar el encofrado', leyenda: { costado: 'Costados', fondo: 'Fondos' },
       sinPanos: 'Hay demasiados paños para dibujarlos. Las medidas están completas; para verlos, elige una planta.',
       planta: 'Planta', todo: 'Todo el modelo', materiales: '¿Qué materiales son concreto vaciado en obra?', sinMaterial: 'Sin material',
@@ -108,7 +110,7 @@ export const TEXTOS = {
       presupuestar: 'Usar en el presupuesto', presupuestarAyuda: 'Sustituye los metrados de encofrado y concreto que haya en el presupuesto.',
       excel: 'Descargar Excel detallado', excelNombre: 'Encofrado BIMS', muestra: 'Con una licencia de pago ves la medida de cada elemento y la descargas en Excel.',
       nombre: 'Elemento', material: 'Material', hojas: { resumen: 'Resumen', plantas: 'Por planta', elementos: 'Por elemento' },
-      aviso: 'Se miden las caras que no tocan otro elemento de concreto incluido en la selección. Las zapatas y cimientos llevan solo costados. Revisa el resultado antes de ofertar.',
+      aviso: 'Se miden las caras que no tocan otro elemento de concreto incluido en la selección. Las zapatas, los cimientos y los muros llevan solo costados: añade aparte los dinteles de puertas y ventanas. Revisa el resultado antes de ofertar.',
       creditos: 'El visor usa software libre:',
     },
     errores: {
@@ -151,7 +153,8 @@ export const TEXTOS = {
       correo: 'Email', enviar: 'Send code', enviando: 'Sending…',
       codigo: '6-digit code', enviado: 'We sent a code to {correo}. It expires in 10 minutes.',
       boton: 'Sign in', entrando: 'Signing in…', otro: 'Use another email', reenviar: 'Send another code',
-      sinCuenta: 'That email has no BIMS account.', probar: 'Try BIMS free for 14 days',
+      sinCuenta: 'That email has no BIMS account.', probar: 'Try BIMS free for 14 days', nuevo: 'New to BIMS?',
+      dentro: 'With your account you can:', cosas: ['Measure the formwork and concrete of an IFC model, in 3D', 'Find out which stock bars to buy and how to cut them', 'Build the structural budget in Excel', 'See your license and payments, and release computers'],
       conservado: 'What you had open will still be here.',
     },
     licencia: {
@@ -225,6 +228,7 @@ export const TEXTOS = {
       pesado: 'The file is over {n} MB. Export only the structure or part of the model.',
       ilegible: 'We could not read that file. Check that it is a valid IFC or export it again.',
       leyendo: 'Reading the model…', cancelar: 'Cancel', vista: '3D view of {nombre}', sin3d: 'Your browser cannot show 3D. You can still calculate.',
+      ejemplo: 'Try a sample building', ejemploNombre: 'Sample building',
       centrar: 'Center', verResto: 'Show what is not measured', verEncofrado: 'Show formwork', leyenda: { costado: 'Sides', fondo: 'Soffits' },
       sinPanos: 'There are too many panels to draw. The quantities are complete; to see the panels, choose a storey.',
       planta: 'Storey', todo: 'Whole model', materiales: 'Which materials are cast-in-place concrete?', sinMaterial: 'No material',
@@ -247,7 +251,7 @@ export const TEXTOS = {
       presupuestar: 'Use in the budget', presupuestarAyuda: 'It replaces any formwork and concrete quantities in the budget.',
       excel: 'Download detailed Excel', excelNombre: 'BIMS formwork', muestra: 'With a paid license you see the quantities of each element and download them in Excel.',
       nombre: 'Element', material: 'Material', hojas: { resumen: 'Summary', plantas: 'By storey', elementos: 'By element' },
-      aviso: 'Faces are measured when they do not touch another concrete element in the selection. Footings and foundations have sides only. Check the result before bidding.',
+      aviso: 'Faces are measured when they do not touch another concrete element in the selection. Footings, foundations and walls have sides only: add door and window lintels separately. Check the result before bidding.',
       creditos: 'The viewer uses open-source software:',
     },
     errores: {
