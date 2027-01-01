@@ -10,10 +10,9 @@
 //   real (cuando el plugin corre por primera vez en una máquina) para que el
 //   algoritmo de pujas optimice hacia instalaciones, no hacia formularios vacíos.
 //
-// Atribución (estrategia "ambos", máxima cobertura):
-//   - gclid           → si lo capturamos en la landing al venir del anuncio.
-//   - hashedEmail     → Enhanced Conversions for Leads como RESPALDO (SHA-256 del
-//                       email normalizado). Cubre los casos sin gclid.
+// Atribución: SOLO por gclid, el identificador del clic que capturamos en la
+// landing. El correo del usuario no se envía a Google, tampoco como hash: así lo
+// dice la política de privacidad. Si eso cambia, hay que cambiarla antes.
 //
 // Requisitos de cuenta (variables de entorno en Netlify):
 //   GOOGLE_ADS_DEVELOPER_TOKEN     Token de desarrollador (API Center de Google Ads)
@@ -27,20 +26,7 @@
 // Nota: requiere Node 18+ por usar fetch global (Netlify corre Node 20).
 // ─────────────────────────────────────────────────────────────────────────────
 
-const crypto = require('crypto');
-
 const API_VERSION = process.env.GOOGLE_ADS_API_VERSION || 'v18';
-
-// ── Normalización + hash de email para Enhanced Conversions ──────────────────
-// Google exige: quitar espacios al inicio/fin y pasar a minúsculas, luego
-// SHA-256 en hex minúsculas. (No exige quitar puntos/alias de Gmail; con
-// trim+lowercase basta para que Google haga el match contra el clic.)
-function hashEmail(email) {
-    if (!email || typeof email !== 'string') return null;
-    const norm = email.trim().toLowerCase();
-    if (!norm) return null;
-    return crypto.createHash('sha256').update(norm, 'utf8').digest('hex');
-}
 
 // ── ISO 8601 → formato que exige la Google Ads API ───────────────────────────
 // La API quiere "yyyy-MM-dd HH:mm:ss+HH:mm". Nuestras fechas vienen en ISO UTC
@@ -98,14 +84,14 @@ function getConfig() {
 }
 
 // ── Subida de conversiones offline ───────────────────────────────────────────
-// items: [{ gclid?, email?, activatedAt (ISO), value?, currency? }]
+// items: [{ gclid, activatedAt (ISO), value?, currency? }]
 // Devuelve { uploaded, skipped, partialFailureError, raw } y NO lanza por fallos
 // parciales (usamos partialFailure:true) — así una conversión rechazada no tumba
 // las demás. Lanza solo si la request entera falla (auth, red, config).
 async function uploadActivationConversions(items) {
     const cfg = getConfig();
 
-    // Construir cada ClickConversion. Necesita al menos gclid O un userIdentifier.
+    // Construir cada ClickConversion. Sin gclid no hay forma de atribuir.
     const conversions = [];
     const skipped = [];
     for (const it of items) {
@@ -118,13 +104,8 @@ async function uploadActivationConversions(items) {
             conversionValue:    typeof it.value === 'number' ? it.value : 1,
             currencyCode:       it.currency || 'PEN',
         };
-        if (it.gclid) conv.gclid = it.gclid;
-
-        const hashed = hashEmail(it.email);
-        if (hashed) conv.userIdentifiers = [{ hashedEmail: hashed }];
-
-        // Sin gclid y sin email no hay forma de atribuir → saltar.
-        if (!conv.gclid && !conv.userIdentifiers) { skipped.push({ item: it, why: 'sin-gclid-ni-email' }); continue; }
+        if (!it.gclid) { skipped.push({ item: it, why: 'sin-gclid' }); continue; }
+        conv.gclid = it.gclid;
 
         conversions.push(conv);
     }
@@ -161,4 +142,4 @@ async function uploadActivationConversions(items) {
     };
 }
 
-module.exports = { uploadActivationConversions, hashEmail, toAdsDateTime, getAccessToken };
+module.exports = { uploadActivationConversions, toAdsDateTime, getAccessToken };

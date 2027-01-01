@@ -2,7 +2,8 @@
 // Aviso de ACTUALIZACIÓN DE LA POLÍTICA DE PRIVACIDAD (enero de 2027: asistente
 // de IA, medición de anuncios y Clarity). El de agosto de 2026 está en el historial.
 //
-// Enviarlo solo cuando la política que describe ya esté publicada. Reutiliza la
+// Enviarlo solo cuando la política y el cambio de report-activations.js ya estén
+// publicados: dice que Google dejó de recibir el hash. Reutiliza la
 // estética dark de trial-emails.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -76,12 +77,11 @@ const ES = (nombre) => ({
         changeList([
             '<strong style="color:#f2f6fc;">Asistente de IA (opcional).</strong> Si lo usas, lo que escribes y lo que la IA consulta de tu modelo se envía al proveedor que tú elijas, como Anthropic, Google u OpenAI. No pasa por nuestros servidores, y no recibimos tus conversaciones ni tu clave. Con un modelo local, todo se queda en tu equipo.',
             '<strong style="color:#f2f6fc;">Eventos de uso del asistente.</strong> Solo recibimos el nombre del proveedor y de la herramienta de BIMS utilizada, nunca el contenido.',
-            '<strong style="color:#f2f6fc;">Publicidad: corregimos un error.</strong> La política decía que no enviábamos tu correo a Google. En realidad, al activar BIMS le enviamos un código (hash) de tu correo, nunca el correo en texto legible. TikTok también recibe ese código cuando alguien se registra en la web. Sirve para saber si nuestros anuncios funcionan.',
+            '<strong style="color:#f2f6fc;">Publicidad: corregimos un error.</strong> La política decía que no enviábamos tu correo a Google, pero al activar BIMS le enviábamos un código (hash) de tu correo, nunca el correo en texto legible. Ya no lo hacemos. TikTok recibe ese código cuando alguien se registra en la web, para saber si nuestros anuncios funcionan.',
             '<strong style="color:#f2f6fc;">Microsoft Clarity.</strong> Ahora indicamos que la web usa esta herramienta, que graba la navegación para ayudarnos a corregir fallos.',
         ]),
         p('<strong style="color:#f2f6fc;">Qué NO cambia</strong>'),
         p('BIMS sigue <strong style="color:#f2f6fc;">sin recopilar tu modelo ni el contenido de tu trabajo</strong>. Si no usas el asistente, no se envía nada a ningún proveedor de IA. Tu licencia sigue igual.'),
-        p('Si no quieres que usemos tu correo para medir anuncios, responde a este mensaje y lo dejaremos de hacer.'),
         `<div style="margin:24px 0 8px;">${btn('https://bimsaddin.com/privacy-policy.html', 'Leer la política actualizada')}</div>`,
         p(`<a href="https://bimsaddin.com/asistente-ia-revit/" style="color:${C.brandSoft};text-decoration:none;">Conocer el asistente de IA →</a>`, 'font-size:14px;'),
         p('— Sergio, BIMS', 'margin-top:22px;'),
@@ -99,12 +99,11 @@ const EN = (nombre) => ({
         changeList([
             '<strong style="color:#f2f6fc;">AI assistant (optional).</strong> If you use it, what you type and what the AI reads from your model is sent to the provider you choose, such as Anthropic, Google or OpenAI. It does not go through our servers, and we do not receive your conversations or your key. With a local model, everything stays on your computer.',
             '<strong style="color:#f2f6fc;">Assistant usage events.</strong> We only receive the name of the provider and of the BIMS tool used, never the content.',
-            '<strong style="color:#f2f6fc;">Advertising: we are correcting an error.</strong> The policy said we did not send your email to Google. In fact, when you activate BIMS we send Google a code (hash) of your email, never the email as readable text. TikTok also receives that code when someone signs up on the website. It tells us whether our ads work.',
+            '<strong style="color:#f2f6fc;">Advertising: we are correcting an error.</strong> The policy said we did not send your email to Google, but when you activated BIMS we sent Google a code (hash) of your email, never the email as readable text. We no longer do this. TikTok receives that code when someone signs up on the website, so we can tell whether our ads work.',
             '<strong style="color:#f2f6fc;">Microsoft Clarity.</strong> We now state that the website uses this tool, which records browsing to help us fix problems.',
         ]),
         p('<strong style="color:#f2f6fc;">What does NOT change</strong>'),
         p('BIMS still <strong style="color:#f2f6fc;">does not collect your model or the content of your work</strong>. If you do not use the assistant, nothing is sent to any AI provider. Your license is unaffected.'),
-        p('If you do not want us to use your email to measure ads, reply to this message and we will stop.'),
         `<div style="margin:24px 0 8px;">${btn('https://bimsaddin.com/privacy-policy-en.html', 'Read the updated policy')}</div>`,
         p(`<a href="https://bimsaddin.com/en/revit-ai-assistant/" style="color:${C.brandSoft};text-decoration:none;">Learn about the AI assistant →</a>`, 'font-size:14px;'),
         p('— Sergio, BIMS', 'margin-top:22px;'),

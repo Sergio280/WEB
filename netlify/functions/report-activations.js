@@ -52,14 +52,15 @@ exports.handler = async function () {
     const cutoff = Date.now() - MAX_AGE_DAYS * 86400 * 1000;
 
     // Recolectar activaciones pendientes (sin adsConversionSent).
-    // pending: [{ uid, hardwareId, email, gclid, activatedAt }]
+    // Solo las de quien llegó por un anuncio (gclid): del resto no se envía nada.
+    // pending: [{ uid, hardwareId, gclid, activatedAt }]
     const pending = [];
     snapshot.forEach((child) => {
         const uid = child.key;
         const lic = child.val() || {};
         const activations = lic.activations || {};
-        const email = lic.email || lic.Email || null;
         const gclid = (lic.trialMeta && lic.trialMeta.gclid) || lic.gclid || null;
+        if (!gclid) return;
 
         for (const [hardwareId, act] of Object.entries(activations)) {
             if (!act || typeof act !== 'object') continue;
@@ -67,7 +68,7 @@ exports.handler = async function () {
             const activatedAt = act.activatedAt || act.lastSeen;
             if (!activatedAt) continue;
             if (new Date(activatedAt).getTime() < cutoff) continue; // demasiado vieja
-            pending.push({ uid, hardwareId, email, gclid, activatedAt });
+            pending.push({ uid, hardwareId, gclid, activatedAt });
         }
     });
 
@@ -82,7 +83,7 @@ exports.handler = async function () {
     let result;
     try {
         result = await uploadActivationConversions(
-            pending.map((p) => ({ gclid: p.gclid, email: p.email, activatedAt: p.activatedAt }))
+            pending.map((p) => ({ gclid: p.gclid, activatedAt: p.activatedAt }))
         );
     } catch (e) {
         // Fallo global (auth/red/config): no marcamos nada → se reintenta la
@@ -99,12 +100,10 @@ exports.handler = async function () {
             JSON.stringify(result.partialFailureError).slice(0, 800));
     }
 
-    // Marcar como reportadas las que entraron en la subida (las saltadas por
-    // fecha inválida / sin identificador no se marcan; quedarán fuera por sí solas).
+    // Marcar como reportadas las que entraron en la subida.
     const sentAt = new Date().toISOString();
     const updates = {};
     for (const p of pending) {
-        if (!p.email && !p.gclid) continue; // fue saltada en el lib
         updates[`users_v2/${p.uid}/activations/${p.hardwareId}/adsConversionSent`]   = true;
         updates[`users_v2/${p.uid}/activations/${p.hardwareId}/adsConversionSentAt`] = sentAt;
     }
