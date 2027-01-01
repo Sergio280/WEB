@@ -29,6 +29,9 @@ export default defineConfig({
       input: {
         main: desdeAqui('./index.html'),
         en:   desdeAqui('./en/index.html'),
+        // Cuenta del cliente: su propio bundle, sin analítica (ver cuenta/index.html).
+        cuenta:  desdeAqui('./cuenta/index.html'),
+        account: desdeAqui('./en/account/index.html'),
       },
     },
   },

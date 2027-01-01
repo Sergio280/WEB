@@ -14,6 +14,7 @@
 
 const crypto = require('crypto');
 const admin  = require('firebase-admin');
+const { consumirCodigo }   = require('./_lib/otp');
 const { sendEmail }        = require('./_lib/mailer');
 const { getTrialEmail }    = require('./_lib/trial-emails');
 const { resolveLang, countryFromHeaders } = require('./_lib/spanish-countries');
@@ -34,8 +35,7 @@ if (!admin.apps.length) {
 const db   = admin.database();
 const auth = admin.auth();
 
-const MAX_ATTEMPTS = 5;      // intentos por código antes de invalidarlo
-const TRIAL_DAYS   = 14;
+const TRIAL_DAYS = 14;
 
 // ── Allowlist de orígenes (idéntica a send-otp / create-trial) ───────────────
 const SITE_URL = process.env.SITE_URL || 'https://bimsaddin.com';
@@ -48,9 +48,6 @@ const ALLOWED_ORIGIN_PATTERNS = [
 function isOriginAllowed(o){ if(!o) return false; return ALLOWED_ORIGIN_PATTERNS.some(p => typeof p==='string'?p===o:p.test(o)); }
 function corsHeadersFor(o){ const h={'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'}; if(isOriginAllowed(o)) h['Access-Control-Allow-Origin']=o; return h; }
 function resp(sc, body, o){ return { statusCode:sc, headers:{'Content-Type':'application/json',...corsHeadersFor(o)}, body:JSON.stringify(body) }; }
-
-function emailKey(email){ return crypto.createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0,24); }
-function hashCode(code){ return crypto.createHash('sha256').update(String(code)).digest('hex'); }
 
 // Aviso a soporte de un registro corporativo (canal de empresa).
 async function avisarCorporativo(email, isNew) {
@@ -103,23 +100,8 @@ exports.handler = async (event) => {
     if (!email || !code)              return resp(400, { error: 'Correo y código requeridos' }, origin);
     if (!/^\d{6}$/.test(code))        return resp(400, { error: 'El código debe ser de 6 dígitos' }, origin);
 
-    const ref  = db.ref(`otp_codes/${emailKey(email)}`);
-    const snap = await ref.once('value');
-    const rec  = snap.val();
-
-    if (!rec)                          return resp(400, { error: 'No hay un código activo para este correo. Solicita uno nuevo.' }, origin);
-    if (Date.now() > rec.expiresAt)  { await ref.remove(); return resp(400, { error: 'El código caducó. Solicita uno nuevo.' }, origin); }
-    if ((rec.attempts || 0) >= MAX_ATTEMPTS) { await ref.remove(); return resp(429, { error: 'Demasiados intentos. Solicita un código nuevo.' }, origin); }
-
-    // Comparación en tiempo constante del hash.
-    const ok = crypto.timingSafeEqual(Buffer.from(hashCode(code)), Buffer.from(rec.codeHash));
-    if (!ok) {
-        await ref.update({ attempts: (rec.attempts || 0) + 1 });
-        return resp(401, { error: 'Código incorrecto. Verifica e intenta de nuevo.' }, origin);
-    }
-
-    // Código correcto → consumirlo (un solo uso).
-    await ref.remove();
+    const fallo = await consumirCodigo(db, email, code);
+    if (fallo) return resp(fallo.status, { error: fallo.error }, origin);
 
     // ── Buscar o crear el usuario ────────────────────────────────────────────
     let uid, isNewUser = false, licenseType = 'Trial';

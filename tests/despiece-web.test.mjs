@@ -1,0 +1,60 @@
+// Lector de la lista pegada y Excel del despiece (app-v2/src/cuenta): npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { numero, diametro, leerTabla } from '../app-v2/src/cuenta/leerTabla.js';
+import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
+
+test('números con coma o punto decimal', () => {
+  for (const [s, v] of [['1,25', 1.25], ['1.25', 1.25], ['1.234,5', 1234.5], ['1,234.5', 1234.5], [' 3 ', 3], ['.5', 0.5]]) assert.equal(numero(s), v, s);
+  for (const s of ['', 'x', '1,2,3', '--1', undefined, '1e9']) assert.ok(Number.isNaN(numero(s)), String(s));
+});
+
+test('diámetros en mm, pulgadas y número de barra', () => {
+  for (const [s, v] of [['12', 12], ['Ø12 mm', 12], ['12,7', 12.7], ['1/2"', 12.7], ['3/8”', 9.53], ["5/8''", 15.88], ['1"', 25.4], ['#4', 12.7], ['# 8', 25.4],
+    ['1 1/4"', 32.26], ['#10', 32.26], ['1 3/8"', 35.81], ['1-3/8"', 35.81], ['3/4', 19.05], ['3/4 pulg', 19.05]]) assert.equal(diametro(s), v, s);
+  for (const s of ['', '1', 'abc', '1/0', '#', '-12']) assert.ok(Number.isNaN(diametro(s)), s);
+});
+
+test('lee lo pegado desde Excel, con o sin encabezado', () => {
+  const r = leerTabla('Diámetro\tLongitud\tCantidad\tMarca\r\n1/2"\t3,20\t24\tV-101\r\n\r\n12\t1.85\t48\t\r\n');
+  assert.deepEqual(r.errores, []);
+  assert.deepEqual(r.filas, [2, 4]);
+  assert.deepEqual(r.piezas[0], { diametroMm: 12.7, longitudM: 3.2, cantidad: 24, marca: 'V-101' });
+  assert.equal(r.piezas[1].marca, '');
+});
+
+test('lee espacios, punto y coma y comas', () => {
+  const p = (s) => leerTabla(s).piezas[0];
+  assert.deepEqual(p('1 3/8" 2,5 4 Viga eje 3'), { diametroMm: 35.81, longitudM: 2.5, cantidad: 4, marca: 'Viga eje 3' });
+  assert.deepEqual(p('12,7 3,5 4'), { diametroMm: 12.7, longitudM: 3.5, cantidad: 4, marca: '' });
+  assert.deepEqual(p('12 mm 3,5 4'), { diametroMm: 12, longitudM: 3.5, cantidad: 4, marca: '' });
+  assert.deepEqual(p('12;3,5;4;V1'), { diametroMm: 12, longitudM: 3.5, cantidad: 4, marca: 'V1' });
+  assert.deepEqual(p('12.7,3.5,4,V1'), { diametroMm: 12.7, longitudM: 3.5, cantidad: 4, marca: 'V1' });
+});
+
+test('convierte las unidades', () => {
+  assert.equal(leerTabla('12\t3500\t1', 'mm').piezas[0].longitudM, 3.5);
+  for (const l of ['3,200', '3.200']) assert.equal(leerTabla(`12\t${l}\t1`, 'mm').piezas[0].longitudM, 3.2, l);
+  assert.equal(leerTabla('12\t3,200\t1', 'm').piezas[0].longitudM, 3.2);
+  assert.equal(leerTabla('12\t350\t1', 'cm').piezas[0].longitudM, 3.5);
+  assert.equal(leerTabla('#4\t10\t1', 'ft').piezas[0].longitudM, 3.048);
+});
+
+test('señala la línea exacta de cada error y no se come filas malas', () => {
+  const r = leerTabla('12\t3\t1\nxx\t3\t1\n12\t-3\t1\n12\t3\t1,5\n12');
+  assert.deepEqual(r.errores.map((e) => [e.fila, e.codigo]),
+    [[2, 'diametro_invalido'], [3, 'longitud_invalida'], [4, 'cantidad_invalida'], [5, 'longitud_invalida']]);
+  // Una primera fila con un dato mal escrito es un error, no un encabezado.
+  assert.equal(leerTabla('x12\t3\t1').errores.length, 1);
+  assert.equal(leerTabla('').piezas.length, 0);
+});
+
+test('el ejemplo de cada idioma se lee entero, y los dos idiomas tienen los mismos textos', () => {
+  for (const l of ['es', 'en']) {
+    const r = leerTabla(TEXTOS[l].despiece.textoEjemplo);
+    assert.equal(r.piezas.length, 5);
+    assert.equal(r.errores.length, 0);
+  }
+  const claves = (o, p = '') => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? claves(v, `${p}${k}.`) : [p + k]));
+  assert.deepEqual(claves(TEXTOS.es), claves(TEXTOS.en));
+});

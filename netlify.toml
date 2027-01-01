@@ -189,6 +189,20 @@
   to     = "/.netlify/functions/verify-otp"
   status = 200
 
+# ── Cuenta del cliente y cálculos en el servidor privado ──────────────────────
+# cuenta: sesión por cookie, licencia, equipos, pagos y perfil (/cuenta/).
+# calculo: comprueba sesión, licencia y cupo, y reenvía la petición firmada al
+# servidor privado. Los motores de BIMS no están en este repositorio.
+[[redirects]]
+  from   = "/api/cuenta"
+  to     = "/.netlify/functions/cuenta"
+  status = 200
+
+[[redirects]]
+  from   = "/api/calculo"
+  to     = "/.netlify/functions/calculo"
+  status = 200
+
 # ── Ledger de hardware: un trial por máquina ──────────────────────────────────
 # El plugin llama aquí al ACTIVAR (no al crear el trial: 27 de 40 altas nacen en
 # la web, donde el hardware ID no existe). Arranca en modo 'log' — registra y

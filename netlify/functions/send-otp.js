@@ -16,6 +16,7 @@ const admin  = require('firebase-admin');
 const { isDisposable } = require('./_lib/disposable-emails');
 const { sendEmail }    = require('./_lib/mailer');
 const { hashIp, getClientIp } = require('./_lib/trial-abuse');
+const { emailKey, hashCode } = require('./_lib/otp');
 
 // ── Firebase Admin (singleton, idéntico al resto de functions) ───────────────
 if (!admin.apps.length) {
@@ -72,21 +73,28 @@ function resp(statusCode, bodyObj, origin) {
     };
 }
 
-// Clave estable (no reversible) para indexar el correo en la RTDB.
-function emailKey(email) {
-    return crypto.createHash('sha256').update(email.toLowerCase().trim()).digest('hex').slice(0, 24);
-}
-function hashCode(code) {
-    return crypto.createHash('sha256').update(String(code)).digest('hex');
-}
-
 // Cuerpo del correo con el código (texto claro, sin rastreadores ni imágenes).
-function otpEmailHtml(code) {
+// `lang` solo lo manda la cuenta web; el plugin no, y recibe el texto en español.
+const TEXTOS = {
+    es: {
+        asunto: (c) => `Tu código de BIMS: ${c}`,
+        intro:  'Tu código para entrar en <strong>BIMS</strong> es:',
+        uso:    'Escríbelo en la ventana donde lo pediste. El código caduca en 10 minutos.',
+        ajeno:  'Si no intentaste entrar, ignora este correo.',
+    },
+    en: {
+        asunto: (c) => `Your BIMS code: ${c}`,
+        intro:  'Your code to sign in to <strong>BIMS</strong> is:',
+        uso:    'Type it in the window where you asked for it. The code expires in 10 minutes.',
+        ajeno:  'If you did not try to sign in, ignore this email.',
+    },
+};
+function otpEmailHtml(code, t) {
     return `<!DOCTYPE html><html><body style="font-family:Segoe UI,system-ui,sans-serif;color:#1f2937;line-height:1.6;">
-<p>Tu código para entrar en <strong>BIMS</strong> es:</p>
+<p>${t.intro}</p>
 <p style="font-size:34px;font-weight:700;letter-spacing:8px;color:#0f172a;margin:18px 0;">${code}</p>
-<p style="color:#6b7280;">Escríbelo en la ventana de BIMS. El código caduca en 10 minutos.</p>
-<p style="color:#6b7280;">Si no intentaste entrar, ignora este correo.</p>
+<p style="color:#6b7280;">${t.uso}</p>
+<p style="color:#6b7280;">${t.ajeno}</p>
 <hr style="border:none;border-top:1px solid #e5e7eb;margin:22px 0;">
 <p style="color:#9ca3af;font-size:13px;">BIMS · <a href="https://bimsaddin.com" style="color:#2563eb;">bimsaddin.com</a></p>
 </body></html>`;
@@ -108,10 +116,11 @@ exports.handler = async (event) => {
     }
 
     // ── Body ─────────────────────────────────────────────────────────────────
-    let email;
+    let email, textos;
     try {
         const b = JSON.parse(event.body || '{}');
         email = (b.email || '').trim().toLowerCase();
+        textos = b.lang === 'en' ? TEXTOS.en : TEXTOS.es;
     } catch { return resp(400, { error: 'Body inválido' }, origin); }
 
     if (!email)                                return resp(400, { error: 'Correo requerido' }, origin);
@@ -176,8 +185,8 @@ exports.handler = async (event) => {
     // ── Enviar el código por correo ──────────────────────────────────────────
     const r = await sendEmail({
         to:      email,
-        subject: `Tu código de BIMS: ${code}`,
-        html:    otpEmailHtml(code),
+        subject: textos.asunto(code),
+        html:    otpEmailHtml(code, textos),
         replyTo: 'soporte@bimsaddin.com',
     });
     if (!r || r.ok === false) {

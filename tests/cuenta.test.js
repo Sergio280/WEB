@@ -1,0 +1,226 @@
+// Cuenta web (cuenta.js) y puerta del servidor de cálculo (calculo.js).
+// Firebase, Resend y el servidor privado, simulados: npm test
+const test   = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const Module = require('node:module');
+
+Object.assign(process.env, {
+    FIREBASE_PROJECT_ID: 'demo', FIREBASE_API_KEY: 'publica', RESEND_API_KEY: 'falsa',
+    CALCULO_URL: 'https://calculo.test/', CALCULO_SECRETO: 'secreto-de-prueba-con-mas-de-32-caracteres',
+});
+
+let DB, correos, peticiones, servidor;
+const leer = (r) => r.split('/').reduce((o, k) => o?.[k], DB) ?? null;
+function escribir(r, v) {
+    const p = r.split('/'), fin = p.pop();
+    let o = DB; for (const k of p) o = o[k] ??= {};
+    if (v === null) delete o[fin]; else o[fin] = structuredClone(v);
+}
+const snap = (r) => ({ val: () => structuredClone(leer(r)), exists: () => leer(r) !== null });
+const fakeDb = { ref: (r) => ({
+    once:   async () => snap(r),
+    set:    async (v) => escribir(r, v),
+    remove: async () => escribir(r, null),
+    update: async (c) => { for (const [k, v] of Object.entries(c)) escribir(`${r}/${k}`, v); },
+    transaction: async (f) => { const v = f(snap(r).val()); if (v !== undefined) escribir(r, v); return { committed: v !== undefined }; },
+}) };
+const fakeAuth = {
+    getUserByEmail: async (e) => {
+        if (e === 'ana@obra.pe') return { uid: 'u1' };
+        throw Object.assign(new Error('no'), { code: 'auth/user-not-found' });
+    },
+    getUser: async () => ({ email: 'ana@obra.pe' }),
+    createCustomToken:   async (uid) => `custom-${uid}`,
+    createSessionCookie: async (id) => `cookie-${id}`,
+    verifySessionCookie: async (c, revocada) => {
+        assert.equal(revocada, true);
+        if (c !== 'cookie-id-u1') throw new Error('no vale');
+        return { uid: 'u1' };
+    },
+};
+const original = Module._load;
+Module._load = function (id, ...r) {
+    if (id === 'firebase-admin') return { apps: [1], database: () => fakeDb, auth: () => fakeAuth };
+    return original.call(this, id, ...r);
+};
+global.fetch = async (url, op) => {
+    if (url.startsWith('https://api.resend.com')) { correos.push(JSON.parse(op.body)); return { ok: true, json: async () => ({}) }; }
+    if (url.includes('signInWithCustomToken')) return { ok: true, json: async () => ({ idToken: JSON.parse(op.body).token.replace('custom', 'id') }) };
+    peticiones.push({ url, ...op });
+    return servidor();
+};
+const { handler: cuenta } = require('../netlify/functions/cuenta');
+const { handler: calculo, firmar } = require('../netlify/functions/calculo');
+const { handler: enviar } = require('../netlify/functions/send-otp');
+for (const m of ['log', 'warn', 'error']) console[m] = () => {};
+
+const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const SESION = '__Host-bims_sesion=cookie-id-u1';
+async function llamar(f, cuerpo, { cookie = SESION, origin = 'https://bimsaddin.com' } = {}) {
+    const r = await f({ httpMethod: 'POST', headers: { origin, ...(cookie && { cookie }) }, body: JSON.stringify(cuerpo) });
+    return { ...r, json: JSON.parse(r.body) };
+}
+const en = (dias) => new Date(Date.now() + dias * 86400e3).toISOString();
+const HW = 'a'.repeat(64);
+const codigo = (email) => escribir(`otp_codes/${sha(email).slice(0, 24)}`, { codeHash: sha('123456'), expiresAt: Date.now() + 6e4, attempts: 0 });
+
+test.beforeEach(() => {
+    correos = []; peticiones = [];
+    DB = { users_v2: { u1: {
+        email: 'ana@obra.pe', licenseType: 'Annual', isActive: true, expirationDate: en(100), maxActivations: 1,
+        activations: { [HW]: { machineName: 'PC-<b>ANA</b>', lastSeen: en(-1), machineInfo: 'serie 123' } },
+        payments: {
+            a: { gateway: 'culqi', plan: 'individual', amount: 59600, currency: 'PEN', date: en(-200), comprobante: { tipo: 'factura', docNumero: '20100070970' } },
+            b: { gateway: 'culqi', plan: 'individual', amount: 6000, currency: 'PEN', date: en(-10) },
+        },
+    } } };
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ planes: [{ barras: 7, diametros: [{ patrones: [1, 2, 3, 4] }] }] }) });
+});
+
+// ── Entrar y salir ───────────────────────────────────────────────────────────
+test('entrar con un código correcto abre una cookie que la página no puede leer', async () => {
+    codigo('ana@obra.pe');
+    const r = await llamar(cuenta, { accion: 'entrar', email: ' Ana@obra.pe ', code: '123456' }, { cookie: '' });
+    assert.equal(r.statusCode, 200);
+    const c = r.headers['Set-Cookie'];
+    assert.match(c, /^__Host-bims_sesion=cookie-id-u1; /);
+    for (const a of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) assert.ok(c.includes(a), a);
+    assert.equal(r.body.includes('cookie-id'), false);
+    // El código no sirve dos veces.
+    assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '123456' })).json.error, 'sin_codigo');
+});
+
+test('un código malo no entra, y al quinto fallo se anula', async () => {
+    codigo('ana@obra.pe');
+    for (let i = 0; i < 5; i++) assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '000000' })).json.error, 'incorrecto');
+    assert.equal((await llamar(cuenta, { accion: 'entrar', email: 'ana@obra.pe', code: '123456' })).json.error, 'intentos');
+});
+
+test('un correo sin cuenta no crea nada', async () => {
+    codigo('nuevo@obra.pe');
+    const r = await llamar(cuenta, { accion: 'entrar', email: 'nuevo@obra.pe', code: '123456' });
+    assert.equal(r.statusCode, 404);
+    assert.equal(r.json.error, 'sin_cuenta');
+    assert.equal(r.headers['Set-Cookie'], undefined);
+    assert.deepEqual(Object.keys(DB.users_v2), ['u1']);
+});
+
+test('sin sesión, con una falsa o desde otra web no se ve nada', async () => {
+    for (const cookie of ['', '__Host-bims_sesion=otra', 'x__Host-bims_sesion=cookie-id-u1'])
+        assert.equal((await llamar(cuenta, { accion: 'ver' }, { cookie })).statusCode, 401, cookie);
+    for (const origin of ['https://malo.com', '', 'https://bimsaddin.com.malo.com'])
+        assert.equal((await llamar(cuenta, { accion: 'ver' }, { origin })).statusCode, 403, origin);
+});
+
+test('salir borra la cookie', async () => {
+    assert.match((await llamar(cuenta, { accion: 'salir' })).headers['Set-Cookie'], /Max-Age=0/);
+});
+
+test('el código llega en inglés a la cuenta en inglés; el plugin sigue en español', async () => {
+    await llamar(enviar, { email: 'ana@obra.pe', lang: 'en' });
+    await llamar(enviar, { email: 'ana@obra.pe' });
+    assert.match(correos[0].subject, /^Your BIMS code: \d{6}$/);
+    assert.match(correos[1].subject, /^Tu código de BIMS: \d{6}$/);
+    assert.match(correos[1].html, /Tu código para entrar/);
+});
+
+// ── Ver ──────────────────────────────────────────────────────────────────────
+test('ver enseña licencia, equipos y pagos, sin identificadores internos', async () => {
+    const { json, body } = await llamar(cuenta, { accion: 'ver' });
+    assert.equal(json.licencia.estado, 'activa');
+    assert.equal(json.licencia.plan, 'individual');
+    assert.deepEqual(json.pagos.map((p) => p.importe), [60, 596]);
+    assert.equal(json.pagos[1].comprobante, 'factura');
+    for (const oculto of [HW, 'serie 123', '20100070970', '"u1"']) assert.equal(body.includes(oculto), false, oculto);
+});
+
+test('estado de la licencia: prueba, vencida, desactivada, antigua y Empresa', async () => {
+    const con = async (c) => { DB.users_v2.u1 = { email: 'ana@obra.pe', ...c }; return (await llamar(cuenta, { accion: 'ver' })).json.licencia; };
+    assert.equal((await con({ licenseType: 'Trial', isActive: true, expirationDate: en(3) })).plan, 'prueba');
+    assert.equal((await con({ licenseType: 'Monthly', isActive: true, expirationDate: en(-1) })).estado, 'vencida');
+    assert.equal((await con({ licenseType: 'Monthly', isActive: false, expirationDate: en(9) })).estado, 'desactivada');
+    assert.equal((await con({ LicenseType: 'Annual', IsActive: false, MaxDevices: 3 })).estado, 'desactivada');
+    assert.equal((await con({ licenseType: 'Annual', isActive: true, expirationDate: en(9), maxActivations: 10 })).plan, 'empresa');
+    assert.equal((await con({})).estado, 'sin_licencia');
+});
+
+test('perfil: se limpia, se guarda y se devuelve', async () => {
+    const { json } = await llamar(cuenta, { accion: 'perfil', nombre: '  Ana <i>Ruiz</i>\n', empresa: 'x'.repeat(500) });
+    assert.equal(json.perfil.nombre, 'Ana i Ruiz /i');
+    assert.equal(json.perfil.empresa.length, 120);
+    assert.equal(DB.users_v2.u1.licenseType, 'Annual');
+});
+
+// ── Liberar equipos ──────────────────────────────────────────────────────────
+test('liberar quita solo ese equipo y tiene un límite cada 30 días', async () => {
+    const id = (await llamar(cuenta, { accion: 'ver' })).json.equipos[0].id;
+    DB.users_v2.u1.activations.otro = { machineName: 'PC-2' };
+    const r = await llamar(cuenta, { accion: 'liberar', equipo: id });
+    assert.deepEqual(r.json.equipos.map((e) => e.nombre), ['PC-2']);
+    assert.equal((await llamar(cuenta, { accion: 'liberar', equipo: id })).statusCode, 404);
+
+    DB.cuenta_liberaciones.u1 = [Date.now(), Date.now(), Date.now()];
+    DB.users_v2.u1.activations[HW] = {};
+    assert.equal((await llamar(cuenta, { accion: 'liberar', equipo: id })).json.error, 'limite_liberar');
+    assert.ok(DB.users_v2.u1.activations[HW]);
+    DB.cuenta_liberaciones.u1 = Array(3).fill(Date.now() - 31 * 86400e3);
+    assert.equal((await llamar(cuenta, { accion: 'liberar', equipo: id })).statusCode, 200);
+});
+
+// ── Cálculo ──────────────────────────────────────────────────────────────────
+const pedir = (op) => llamar(calculo, { tipo: 'despiece', datos: { piezas: [] } }, op);
+
+// La misma comprobación está en ServidorTests.cs: si una parte cambia, falla la otra.
+test('la firma coincide con la que espera el servidor', () => {
+    assert.equal(firmar('secreto-de-prueba-con-mas-de-32-caracteres', '1700000000', '/v1/despiece', '{"a":"ñ"}'),
+        'ca6e688bcedaece6f2b227abcbffd8c8a2e95be9f697faa68ea85a0dd18835af');
+});
+
+test('con licencia de pago llega el resultado completo, y la petición va firmada', async () => {
+    const r = await pedir();
+    assert.equal(r.json.completo, true);
+    assert.equal(r.json.planes[0].diametros[0].patrones.length, 4);
+    const p = peticiones[0];
+    assert.equal(p.url, 'https://calculo.test/v1/despiece');
+    assert.equal(p.headers['X-Bims-Firma'], firmar(process.env.CALCULO_SECRETO, p.headers['X-Bims-Fecha'], '/v1/despiece', p.body));
+    assert.equal(r.body.includes('calculo.test'), false);
+});
+
+test('en prueba o con la licencia vencida llega una muestra, 5 veces al día', async () => {
+    DB.users_v2.u1.licenseType = 'Trial';
+    const r = await pedir();
+    assert.equal(r.json.completo, false);
+    assert.equal(r.json.planes[0].barras, 7);
+    assert.deepEqual(r.json.planes[0].diametros[0], { patrones: [1, 2], patronesTotal: 4 });
+    for (let i = 0; i < 4; i++) assert.equal((await pedir()).statusCode, 200);
+    assert.equal((await pedir()).json.error, 'limite_dia');
+    assert.equal(peticiones.length, 5);
+
+    DB.calculo_uso.u1.dia = '2020-01-01';
+    DB.users_v2.u1.licenseType = 'Monthly'; DB.users_v2.u1.expirationDate = en(-1);
+    assert.equal((await pedir()).json.completo, false);
+});
+
+test('si el servidor falla no se gasta el cupo ni se filtran detalles', async () => {
+    servidor = () => { throw new Error('ECONNREFUSED 10.0.0.1'); };
+    const r = await pedir();
+    assert.equal(r.statusCode, 502);
+    assert.equal(r.body, '{"error":"servidor"}');
+    servidor = () => ({ ok: false, status: 401, json: async () => ({ error: 'firma_invalida' }) });
+    assert.equal((await pedir()).body, '{"error":"servidor"}');
+    servidor = () => ({ ok: false, status: 422, json: async () => ({ error: 'longitud_invalida', fila: 3 }) });
+    assert.deepEqual((await pedir()).json, { error: 'longitud_invalida', fila: 3 });
+    assert.equal(DB.calculo_uso.u1.n, 0);
+});
+
+test('sin sesión, sin servidor o con un tipo desconocido no se calcula', async () => {
+    assert.equal((await pedir({ cookie: '' })).statusCode, 401);
+    assert.equal((await pedir({ origin: 'https://malo.com' })).statusCode, 403);
+    for (const tipo of ['otro', 'toString', '__proto__', undefined])
+        assert.equal((await llamar(calculo, { tipo, datos: {} })).statusCode, 400, String(tipo));
+    const url = process.env.CALCULO_URL; delete process.env.CALCULO_URL;
+    assert.equal((await pedir()).json.error, 'no_disponible');
+    process.env.CALCULO_URL = url;
+    assert.equal(peticiones.length, 0);
+});

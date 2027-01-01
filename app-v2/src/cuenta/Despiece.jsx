@@ -1,0 +1,187 @@
+import { useId, useRef, useState } from 'react';
+import { llamar } from './api.js';
+import { leerTabla, numero, UNIDADES } from './leerTabla.js';
+import { poner, region } from './textos.js';
+import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+
+const MAX_ERRORES = 5;
+
+// El plan que compra menos metros, entre los que admiten todas las piezas.
+const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
+  .reduce((m, p) => (!m || p.metrosComprados < m.metrosComprados ? p : m), null);
+
+export default function Despiece({ t, lang, alFallar }) {
+  const d = t.despiece;
+  const id = useId();
+  const [lista, setLista] = useState('');
+  const [unidad, setUnidad] = useState('m');
+  const [barras, setBarras] = useState('9 12');
+  const [retazo, setRetazo] = useState('1');
+  const [catalogo, setCatalogo] = useState('peru');
+  const [errores, setErrores] = useState([]);
+  const [ocupado, setOcupado] = useState(false);
+  const [salida, setSalida] = useState(null);
+  const [elegida, setElegida] = useState(null);
+  const refResultado = useRef(null);
+
+  const deFila = (codigo, fila) => poner(t.errores.fila, { fila, error: t.errores[codigo] });
+
+  async function calcular(ev) {
+    ev.preventDefault();
+    setErrores([]); setSalida(null);
+    const tabla = leerTabla(lista, unidad);
+    const barrasM = barras.trim().split(/[\s;]+/).map(numero);
+    const retazoUtilM = numero(retazo);
+    const fallos = tabla.errores.slice(0, MAX_ERRORES).map((e) => deFila(e.codigo, e.fila));
+    if (tabla.errores.length > MAX_ERRORES) fallos.push(poner(t.errores.masFilas, { n: tabla.errores.length - MAX_ERRORES }));
+    if (!tabla.piezas.length && !fallos.length) fallos.push(t.errores.sin_piezas);
+    if (barrasM.some((b) => !(b >= 1 && b <= 30))) fallos.push(t.errores.barra_invalida);
+    if (!(retazoUtilM >= 0)) fallos.push(t.errores.retazo_invalido);
+    if (fallos.length) return setErrores(fallos);
+
+    setOcupado(true);
+    try {
+      const r = await llamar('/api/calculo', { tipo: 'despiece', datos: { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo } });
+      setSalida({ ...r, catalogo: d.catalogos[catalogo] }); // el nombre, en el idioma de la página
+      setElegida((masCorto(r.planes) || r.planes[0]).barraM);
+      requestAnimationFrame(() => refResultado.current?.focus());
+    } catch (e) {
+      // El servidor cuenta filas de la tabla ya limpia: se traduce a la línea pegada.
+      setErrores([e.fila ? deFila(e.codigo, tabla.filas[e.fila - 1]) : alFallar(e)]);
+    }
+    setOcupado(false);
+  }
+
+  return (
+    <Tarjeta titulo={d.titulo} className="mt-5">
+      <p className="-mt-2 mb-5 text-sm text-slate-400">{d.desc}</p>
+      <form onSubmit={calcular} className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
+            <label htmlFor={`${id}-l`} className="text-sm font-semibold text-slate-200">{d.lista}</label>
+            <button type="button" className="text-sm text-brand-300 underline hover:text-white" onClick={() => { setLista(d.textoEjemplo); setUnidad('m'); }}>{d.ejemplo}</button>
+          </div>
+          <textarea id={`${id}-l`} aria-describedby={`${id}-la`} rows={9} spellCheck={false} wrap="off" value={lista}
+            onChange={(e) => setLista(e.target.value)} className={`${claseCampo} font-mono text-sm`} style={{ tabSize: 12 }} />
+          <p id={`${id}-la`} className="mt-1 text-xs text-slate-400">{d.ayuda}</p>
+        </div>
+        <div className="space-y-4">
+          <div>
+            <label htmlFor={`${id}-u`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.unidad}</label>
+            <select id={`${id}-u`} value={unidad} onChange={(e) => setUnidad(e.target.value)} className={claseCampo}>
+              {UNIDADES.map((u) => <option key={u}>{u}</option>)}
+            </select>
+          </div>
+          <Campo etiqueta={d.barras} ayuda={d.barrasAyuda} value={barras} onChange={setBarras} />
+          <Campo etiqueta={d.retazo} ayuda={d.retazoAyuda} inputMode="decimal" value={retazo} onChange={setRetazo} />
+          <div>
+            <label htmlFor={`${id}-c`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.pesos}</label>
+            <select id={`${id}-c`} value={catalogo} onChange={(e) => setCatalogo(e.target.value)} className={claseCampo}>
+              {Object.entries(d.catalogos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-4">
+            <Boton disabled={ocupado}>{ocupado ? d.calculando : d.calcular}</Boton>
+            <p className="min-w-0 flex-1 basis-64 text-xs text-slate-400">{d.envio}</p>
+          </div>
+          {errores.length > 0 && <Aviso tipo="error" className="mt-4">{errores.map((e) => <p key={e}>{e}</p>)}</Aviso>}
+        </div>
+      </form>
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} lang={lang} salida={salida} elegida={elegida} setElegida={setElegida} /></div>}
+    </Tarjeta>
+  );
+}
+
+function Resultado({ t, lang, salida, elegida, setElegida }) {
+  const d = t.despiece;
+  const [error, setError] = useState('');
+  const reg = region(lang);
+  const n = (v, dec = 0) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const mejor = salida.planes.length > 1 ? masCorto(salida.planes) : null;
+  const plan = salida.planes.find((p) => p.barraM === elegida);
+  const largo = (m) => n(m, Number.isInteger(m) ? 0 : 2);
+  const mm = (v) => n(v, Number.isInteger(v) ? 0 : 1);
+
+  async function excel() {
+    setError('');
+    try {
+      const { descargarDespiece } = await import('./excelDespiece.js');
+      await descargarDespiece(salida, d);
+    } catch (e) { console.error(e); setError(d.excelError); }
+  }
+
+  return (
+    <div className="mt-8 border-t border-white/10 pt-6">
+      <h3 className="font-display text-lg font-bold text-white">{d.resultado}</h3>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {salida.planes.map((p) => (
+          <button key={p.barraM} type="button" aria-pressed={p.barraM === elegida} onClick={() => setElegida(p.barraM)}
+            className={`flex flex-col items-start rounded-xl border p-4 text-left transition-colors ${p.barraM === elegida ? 'border-brand-400 bg-brand-500/10' : 'border-white/15 hover:border-white/40'}`}>
+            <span className="block text-sm font-semibold text-slate-300">{poner(d.varilla, { m: largo(p.barraM) })}</span>
+            <span className="mt-1 block font-display text-2xl font-bold text-white">{n(p.barras)} <span className="text-base font-semibold">{d.comprar}</span></span>
+            <span className="mt-2 block text-sm">{d.comprados}: {n(p.metrosComprados, 1)}</span>
+            <span className="block text-sm">{d.chatarra}: {n(p.porcentajeChatarra, 2)} %</span>
+            <span className="block text-sm">{d.retazos}: {n(p.retazoReutilizableM, 1)} m</span>
+            {p === mejor && <span className="mt-2 block text-sm font-semibold text-accent-green">{d.menos}</span>}
+            {p.noCaben.length > 0 && <span className="mt-2 block text-sm font-semibold text-accent-amber">{poner(d.noCaben, { n: p.noCaben.length })}</span>}
+          </button>
+        ))}
+      </div>
+
+      {plan && (
+        <>
+          <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label={d.resultado}>
+            <table className="w-full min-w-[36rem] text-right text-sm tabular-nums">
+              <thead className="text-slate-400"><tr>
+                {Object.entries(d.cols).map(([k, c]) => <th key={k} scope="col" className={`px-2 py-2 font-semibold ${k === 'diametro' ? 'text-left' : ''}`}>{c}</th>)}
+              </tr></thead>
+              <tbody>
+                {plan.diametros.map((x) => (
+                  <tr key={x.diametroMm} className="border-t border-white/10">
+                    <th scope="row" className="px-2 py-2 text-left font-semibold text-white">{mm(x.diametroMm)}</th>
+                    <td className="px-2">{n(x.piezas)}</td><td className="px-2">{n(x.metrosDemandados, 1)}</td><td className="px-2">{n(x.kgPorMetro, 3)}</td>
+                    <td className="px-2">{n(x.kg, 1)}</td><td className="px-2 text-white">{n(x.barras)}</td><td className="px-2">{n(x.porcentajeChatarra, 2)}</td>
+                  </tr>
+                ))}
+                <tr className="border-t border-white/30 font-bold text-white">
+                  <th scope="row" className="px-2 py-2 text-left">{d.total}</th>
+                  <td className="px-2">{n(plan.diametros.reduce((s, x) => s + x.piezas, 0))}</td><td className="px-2">{n(plan.metrosDemandados, 1)}</td><td />
+                  <td className="px-2">{n(plan.kg, 1)}</td><td className="px-2">{n(plan.barras)}</td><td className="px-2">{n(plan.porcentajeChatarra, 2)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h4 className="mt-6 font-display font-bold text-white">{d.cortes}</h4>
+          {plan.diametros.map((x) => {
+            const faltan = (x.patronesTotal ?? x.patrones.length) - x.patrones.length;
+            return (
+              <details key={x.diametroMm} className="mt-2 rounded-xl border border-white/10 px-4 py-3">
+                <summary className="cursor-pointer font-semibold text-slate-200">Ø {mm(x.diametroMm)} mm · {n(x.barras)} {d.comprar}</summary>
+                <div className="mt-2 max-h-80 overflow-auto" tabIndex={0} role="region" aria-label={`Ø ${x.diametroMm} mm`}>
+                  <table className="w-full text-sm tabular-nums">
+                    <thead className="text-slate-400"><tr><th scope="col" className="py-1 pr-4 text-right font-semibold">{d.veces}</th><th scope="col" className="py-1 pr-4 text-left font-semibold">{d.corte}</th><th scope="col" className="py-1 text-right font-semibold">{d.resto}</th></tr></thead>
+                    <tbody>{x.patrones.map((p, i) => (
+                      <tr key={i} className="border-t border-white/10 align-top"><td className="py-1.5 pr-4 text-right text-white">{n(p.veces)}</td><td className="py-1.5 pr-4">{p.cortesM.map((c) => n(c, 3)).join(' + ')}</td><td className="py-1.5 text-right">{n(p.restoM, 3)}</td></tr>
+                    ))}</tbody>
+                  </table>
+                  {faltan > 0 && <p className="mt-2 text-sm text-slate-400">{poner(d.faltan, { n: faltan })}</p>}
+                </div>
+              </details>
+            );
+          })}
+        </>
+      )}
+
+      <div className="mt-6">
+        {salida.completo
+          ? <Boton type="button" onClick={excel}>{d.excel}</Boton>
+          : <Aviso>{d.muestra} <a className="font-semibold underline hover:text-white" href={`${t.inicio}#precios`}>{t.licencia.comprar}</a></Aviso>}
+        {error && <Aviso tipo="error" className="mt-3">{error}</Aviso>}
+        <p className="mt-4 text-xs text-slate-400">{d.catalogoUsado}: {salida.catalogo}. {d.aviso}</p>
+      </div>
+    </div>
+  );
+}

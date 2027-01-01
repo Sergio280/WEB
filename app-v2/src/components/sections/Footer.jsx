@@ -4,6 +4,7 @@ import { useLang } from '../../i18n/LanguageProvider.jsx';
 import { precioDesde, PRECIOS_USD } from '../../data/pricing.js';
 import { PAGINAS, rutaPagina } from '../../data/paginas.js';
 import { EMPRESA, RUTA_EMPRESA } from '../../data/empresa.js';
+import { MENU_CUENTA, RUTA_CUENTA } from '../../data/cuenta.js';
 
 export default function Footer() {
   const { t, lang } = useLang();
@@ -46,6 +47,7 @@ export default function Footer() {
               <li key={l.label}><a href={l.href} className="text-slate-400 hover:text-white">{conPrecio(l.label)}</a></li>
             ))}
             <li><a href={RUTA_EMPRESA[lang]} className="text-slate-400 hover:text-white">{EMPRESA[lang].menu}</a></li>
+            <li><a href={RUTA_CUENTA[lang]} className="text-slate-400 hover:text-white">{MENU_CUENTA[lang]}</a></li>
           </ul>
         </div>
 

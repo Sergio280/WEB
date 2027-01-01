@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLang } from '../../i18n/LanguageProvider.jsx';
 import { track, trackYNavegar } from '../../lib/track.js';
+import { MENU_CUENTA, RUTA_CUENTA } from '../../data/cuenta.js';
 
 // Botón para cambiar de idioma (ES ⇄ EN). Muestra el idioma al que se cambia.
 function LangToggle({ className = '' }) {
@@ -27,7 +28,7 @@ function LangToggle({ className = '' }) {
 }
 
 export default function Navbar() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -91,12 +92,17 @@ export default function Navbar() {
             <li key={l.href}>
               <a
                 href={l.href}
-                className="rounded-lg px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+                className="rounded-lg px-2.5 py-2 text-sm font-medium xl:px-3.5 text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
               >
                 {l.label}
               </a>
             </li>
           ))}
+          <li>
+            <a href={RUTA_CUENTA[lang]} className="whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium xl:px-3.5 text-slate-300 transition-colors hover:bg-white/5 hover:text-white">
+              {MENU_CUENTA[lang]}
+            </a>
+          </li>
           <li className="ml-1">
             <a
               href="#descargar"
@@ -111,7 +117,7 @@ export default function Navbar() {
             <LangToggle />
           </li>
           <li>
-            <a href="#trial" className="ml-2 rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-400">
+            <a href="#trial" className="ml-2 whitespace-nowrap rounded-full bg-brand-500 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-400">
               {t.nav.cta}
             </a>
           </li>
@@ -168,6 +174,11 @@ export default function Navbar() {
               </a>
             </li>
           ))}
+          <li>
+            <a href={RUTA_CUENTA[lang]} className="block rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/5 hover:text-white">
+              {MENU_CUENTA[lang]}
+            </a>
+          </li>
           <li>
             <a
               href="#descargar"
