@@ -74,3 +74,8 @@ test('en las partidas también manda el encabezado', () => {
     ['A\tm\t2\t3\t6', 'A,m,2,3'], ['2\tm\t2\t3', '2,m,2,3'],
   ]) assert.equal(lee(t), sale, t);
 });
+
+test('una descripción en dos líneas no corre las columnas', () => {
+  const r = leerPartidas('Item\tDescripción\tUnd.\tMetrado\t"Precio\nS/"\t"Parcial\nS/"\n01.01\t"Excavación\nen roca ""dura"""\tm3\t10\t5\t50\n01.02\tRelleno\tm3\tx\t5\t50');
+  assert.deepEqual([r.partidas, r.filas, r.errores], [[{ descripcion: 'Excavación en roca "dura"', unidad: 'm3', cantidad: 10, precio: 5 }], [4], [{ fila: 6, codigo: 'cantidad_partida' }]]);
+});

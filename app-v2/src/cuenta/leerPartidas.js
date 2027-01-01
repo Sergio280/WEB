@@ -1,7 +1,7 @@
 // Lee las partidas propias que el cliente pega en el presupuesto.
 // Columnas: las que diga el encabezado; sin él, descripción · unidad · cantidad · precio unitario.
 import { ambiguo, decimalDe, numero } from './numero.js';
-import { sinComillas, tituloLimpio } from './leerTabla.js';
+import { lineasDe, sinComillas, tituloLimpio } from './leerTabla.js';
 
 const separar = (l) => { const s = ['\t', ';', '|'].find((x) => l.includes(x)); return s ? l.split(s) : [l]; };
 // De una celda con formato de moneda: «S/ 35.50», «$ 1.200», «US$ 3», «35 €».
@@ -30,7 +30,7 @@ function ordenDe(titulos) {
  */
 export function leerPartidas(texto, sinDecimales = false) {
   const partidas = [], filas = [], errores = [];
-  const tabla = String(texto || '').split(/\r?\n/).map((l) => separar(l).map(sinComillas));
+  const tabla = lineasDe(texto).map((l) => separar(l).map(sinComillas));
   // Encabezado: entre las primeras filas, la que no lleva ningún número y nombra las columnas.
   const esDato = (x) => !Number.isNaN(numero(sinMoneda(x))), primerDato = tabla.findIndex((f) => f.some(esDato));
   const titulos = tabla.slice(0, primerDato < 0 ? undefined : primerDato).map((f, i) => [i, f.length > 1 ? ordenDe(f) : null]).filter(([, o]) => o).at(-1);

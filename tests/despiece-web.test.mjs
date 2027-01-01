@@ -125,6 +125,22 @@ test('lee las tablas de planificación de Revit, con la unidad en cada celda', (
   for (const l of ['x mm', '3.5 kg', '"', "'", '1/0"', "- 6\"", 'm']) assert.equal(lee(`12\t${l}\t4`), '1 longitud_invalida', l);
 });
 
+test('celdas de Excel con saltos de línea dentro: se juntan y las filas se siguen contando igual', () => {
+  const lee = (t) => { const r = leerTabla(t); return [r.errores.map((e) => `${e.fila} ${e.codigo}`), r.piezas.map((p, i) => [r.filas[i], p.diametroMm, p.longitudM, p.cantidad, p.marca].join())]; };
+  assert.deepEqual(lee('Marca\tØ\t"Cantidad\ntotal"\t"Longitud\n(m)"\nV-1\t12\t4\t3\nV-2\txx\t4\t3'), [['5 diametro_invalido'], ['4,12,3,4,V-1']]);
+  assert.deepEqual(lee('Ø\tLongitud\tCantidad\tMarca\r\n12\t3\t4\t"V-1\r\neje A\r\n""bis"""\r\n1/2"\t3\t5\tV-2'), [[], ['2,12,3,4,V-1 eje A "bis"', '5,12.7,3,5,V-2']]);
+  // Unas comillas sueltas («ídem») o sin cerrar no se tragan las filas de abajo.
+  assert.equal(lee('12\t3\t4\tV-1\n12\t3\t5\t"\n1/2"\t3\t6\t"\n5/8"\t3\t7\t')[1].length, 4);
+  assert.equal(lee('12\t3\t4\t"V-1\n12\t3\t5\tV-2')[1].length, 2);
+});
+
+test('una hoja con columnas vacías a la izquierda, como margen, se lee igual', () => {
+  const r = leerTabla('\t\tLISTA\n\n\t\t12\t3\t4\tV-1\n\t\t1/2"\t3.2\t5\n\t\t\t\t');
+  assert.deepEqual([r.errores, r.piezas.map((p) => [p.diametroMm, p.longitudM, p.cantidad, p.marca]), r.filas], [[], [[12, 3, 4, 'V-1'], [12.7, 3.2, 5, '']], [3, 4]]);
+  // Si falta el dato en una sola fila, es un error de esa fila.
+  assert.deepEqual(leerTabla('12\t3\t4\n\t3\t4').errores, [{ fila: 2, codigo: 'diametro_invalido' }]);
+});
+
 test('mil barras no se leen como una', () => {
   const lee = (...n) => { const r = leerTabla(n.map((x) => `12\t3.2\t${x}`).join('\n')); return [r.piezas.map((p) => p.cantidad), r.errores]; };
   for (const x of ['1,500', '1.500', '1 500', '1500']) assert.deepEqual(lee(x), [[1500], []], x);

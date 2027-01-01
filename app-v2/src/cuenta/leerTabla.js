@@ -65,6 +65,34 @@ function enMetros(s, unidad) {
 /** Una celda copiada entre comillas, con las suyas dobladas: se devuelve como estaba. */
 export const sinComillas = (x) => { const t = x.trim(); return /^"([^"]|"")*"$/.test(t) ? t.slice(1, -1).replace(/""/g, '"').trim() : t; };
 
+/**
+ * El texto pegado, en líneas. Excel copia una celda con saltos de línea entre comillas y en varias líneas:
+ * se junta en la primera y las demás quedan vacías, para que los números de fila sigan siendo los que ve el cliente.
+ */
+export function lineasDe(texto) {
+  const l = String(texto || '').split(/\r?\n/), salida = [];
+  const impares = (x) => (x.match(/"/g) || []).length % 2 === 1;
+  for (let i = 0; i < l.length; i++) {
+    const inicio = i;
+    let linea = l[i];
+    for (;;) {
+      const ultima = linea.split('\t').at(-1);
+      // Una celda con solo «"» es un «ídem», no el principio de una en varias líneas.
+      if (ultima.length < 2 || ultima[0] !== '"' || !impares(ultima)) break;
+      let j = i + 1;
+      while (j < l.length && j - i < 20 && !l[j].includes('\t') && !impares(l[j])) j++;
+      const cierre = l[j]?.split('\t')[0];
+      if (!cierre?.endsWith('"') || !impares(cierre)) break;
+      linea = [linea, ...l.slice(i + 1, j + 1)].join(' ');
+      i = j;
+    }
+    salida.push(linea, ...Array(i - inicio).fill(''));
+  }
+  // Columnas vacías a la izquierda de toda la hoja: son su margen.
+  const margen = salida.reduce((m, x) => (x.trim() ? Math.min(m, x.match(/^\t*/)[0].length) : m), Infinity);
+  return margen > 0 && margen < Infinity ? salida.map((x) => x.slice(margen)) : salida;
+}
+
 function separar(linea) {
   for (const s of ['\t', ';', '|']) if (linea.includes(s)) return linea.split(s);
   // Comas: solo si separan columnas («12.7,3.5,4»), no decimales («12,7 3,5 4»).
@@ -109,7 +137,7 @@ function ordenDe(titulos) {
  */
 export function leerTabla(texto, unidad = 'm') {
   const piezas = [], filas = [], errores = [], rotulos = {};
-  const lineas = String(texto || '').split(/\r?\n/);
+  const lineas = lineasDe(texto);
   // «1,500» barras son mil quinientas: no las hay de una y media. «1,000» podría ser 1 con tres decimales,
   // salvo que otra fila lleve una cantidad sin ellos («350»).
   let sinDecimales, orden = null, empezo = false;
