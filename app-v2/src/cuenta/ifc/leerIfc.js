@@ -2,6 +2,7 @@
 // y su geometría. No sabe nada de encofrado: eso lo decide el servidor.
 import {
   IFCCOLUMN, IFCBEAM, IFCWALL, IFCSLAB, IFCFOOTING, IFCPILE, IFCSTAIR, IFCSTAIRFLIGHT, IFCBUILDINGSTOREY,
+  IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON, IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCPROJECT,
   IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES,
 } from 'web-ifc';
 import { pareceConcreto } from './concreto.js';
@@ -12,6 +13,9 @@ export const AJUSTES = { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: 40 };
 const TIPOS = [[IFCCOLUMN, 'columnas'], [IFCBEAM, 'vigas'], [IFCWALL, 'muros'], [IFCSLAB, 'losas'], [IFCFOOTING, 'cimentacion'],
   // Los pilotes se vacían contra el terreno: se ven, pero no se encofran salvo que el cliente lo diga.
   [IFCPILE, 'pilotes'], [IFCSTAIR, 'escaleras'], [IFCSTAIRFLIGHT, 'escaleras']];
+
+// Los huecos ya están descontados. El acero no se dibuja: cada estribo son miles de triángulos y el navegador se queda sin memoria.
+const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON]);
 
 const DE_CIMENTACION = /ciment|zapata|platea|fundaci|foundation|footing|solera|slab on grade|on grade|bodenplatte|blinding|solado/i;
 
@@ -47,7 +51,7 @@ function acercar(elementos) {
 /**
  * @param api web-ifc iniciado · @param modelo lo que devolvió OpenModel
  * @param avance (0..1) => void
- * @returns {{ elementos, plantas: {nombre, cota}[] }} Cada elemento:
+ * @returns {{ elementos, plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
  *   en metros y con Z hacia arriba.
  */
@@ -59,6 +63,12 @@ export function leerIfc(api, modelo, avance = () => {}) {
     return memoria.get(id);
   };
   const lista = (x) => (Array.isArray(x) ? x : x ? [x] : []).map(valor);
+  /** Metros que mide una unidad de longitud del IFC. */
+  const metrosDe = (u) => {
+    const m = linea(valor(u?.ConversionFactor));   // pies, pulgadas…
+    if (m) return valor(m.ValueComponent) * metrosDe(linea(valor(m.UnitComponent)));
+    return { MILLI: 1e-3, CENTI: 1e-2, DECI: 0.1, KILO: 1e3 }[valor(u?.Prefix)] ?? 1;
+  };
 
   // ── Qué es cada elemento ──
   const identidad = (l, tipo) => {
@@ -101,9 +111,10 @@ export function leerIfc(api, modelo, avance = () => {}) {
     const n = l?.RelatingMaterial ? nombreMaterial(valor(l.RelatingMaterial)) : '';
     if (n) for (const o of lista(l.RelatedObjects)) material.set(o, n);
   }
+  const tipoDe = new Map();
   for (const id of ids(IFCRELDEFINESBYTYPE)) {
-    const l = linea(id), n = material.get(valor(l?.RelatingType));
-    if (n) for (const o of lista(l.RelatedObjects)) if (!material.has(o)) material.set(o, n);
+    const l = linea(id), suTipo = valor(l?.RelatingType), n = material.get(suTipo);
+    for (const o of lista(l?.RelatedObjects)) { tipoDe.set(o, suTipo); if (n && !material.has(o)) material.set(o, n); }
   }
 
   // ── Planta: directa o la del conjunto al que pertenece ──
@@ -114,9 +125,28 @@ export function leerIfc(api, modelo, avance = () => {}) {
   const numero = new Map(plantas.map((p, i) => [p.id, i]));
   const subir = (id, f) => { for (let n = 0; id !== undefined && n < 8; n++, id = padre.get(id)) { const r = f(id); if (r !== undefined) return r; } return undefined; };
 
+  const plantaNumero = (id) => numero.get(subir(id, (x) => plantaDe.get(x))) ?? -1;
+
+  // ── Acero: Revit y otros escriben el diámetro y el largo desarrollado de cada barra, o los de su tipo ──
+  const deProyecto = lista(linea(valor(linea(ids(IFCPROJECT)[0])?.UnitsInContext))?.Units).map(linea).find((u) => valor(u?.UnitType) === 'LENGTHUNIT');
+  const mm = 1000 * metrosDe(deProyecto);
+  const grupos = new Map();
+  let sinLargo = 0;
+  for (const id of ids(IFCREINFORCINGBAR)) {
+    const l = api.GetLine(modelo, id), t = linea(tipoDe.get(id)), dato = (k) => (valor(l?.[k]) || valor(t?.[k]) || 0) * mm;
+    const diametroMm = Math.round(dato('NominalDiameter') * 100) / 100, largoMm = Math.round(dato('BarLength'));
+    if (!(diametroMm > 0 && largoMm > 0)) { sinLargo++; continue; }
+    const planta = plantaNumero(id), clave = `${diametroMm}|${largoMm}|${planta}`;
+    if (!grupos.has(clave)) grupos.set(clave, { diametroMm, largoMm, planta, cantidad: 0 });
+    grupos.get(clave).cantidad++;
+  }
+
   // ── Geometría. web-ifc la da con Y hacia arriba ──
   const elementos = [];
-  api.StreamAllMeshes(modelo, (malla, i, total) => {
+  const tipos = api.GetAllTypesOfModel(modelo).map((t) => t.typeID).filter((t) => api.IsIfcElement(t) && !SIN_DIBUJAR.has(t));
+  const total = tipos.reduce((s, t) => s + api.GetLineIDsWithType(modelo, t).size(), 0);
+  let i = 0;
+  api.StreamAllMeshesWithTypes(modelo, tipos, (malla) => {
     const f = ficha.get(malla.expressID) || identidad(linea(malla.expressID)), cuerpos = [];
     let color = [0.75, 0.75, 0.75, 1];
     for (let g = 0; g < malla.geometries.size(); g++) {
@@ -140,11 +170,11 @@ export function leerIfc(api, modelo, avance = () => {}) {
     if (cuerpos.length) {
       elementos.push({
         id: malla.expressID, nombre: f.nombre, tipo: f.tipo || '', categoria: f.categoria || '', cuerpos, color,
-        material: subir(malla.expressID, (x) => material.get(x)) || '', planta: numero.get(subir(malla.expressID, (x) => plantaDe.get(x))) ?? -1,
+        material: subir(malla.expressID, (x) => material.get(x)) || '', planta: plantaNumero(malla.expressID),
       });
     }
-    if (i % 50 === 0) avance(total ? i / total : 0);
+    if (i++ % 50 === 0) avance(Math.min(1, i / total));
   }, true);
   acercar(elementos);
-  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })) };
+  return { elementos, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo } };
 }

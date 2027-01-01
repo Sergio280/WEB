@@ -23,7 +23,7 @@ export default function Cuenta({ lang }) {
   const [datos, setDatos] = useState(undefined);
   const [caducada, setCaducada] = useState(false);
   const [error, setError] = useState('');
-  const [traido, setTraido] = useState(null); // { de, metrados, desperdicio? } del despiece o del modelo al presupuesto
+  const [traido, setTraido] = useState({}); // lo que una sección deja en otra: { presupuesto: { de, metrados, desperdicio? }, despiece: { lista } }
   const [seccion, setSeccion] = useState(seccionActual);
   // Una sección abierta no se desmonta al cambiar a otra: conserva el modelo y los resultados.
   const abiertas = useRef(new Set()).current;
@@ -33,7 +33,7 @@ export default function Cuenta({ lang }) {
     setError('');
     return cuenta('ver').then((d) => {
       borradoresDe(d.correo);
-      if (datos && datos.correo !== d.correo) setTraido(null);   // entró otra persona
+      if (datos && datos.correo !== d.correo) setTraido({});   // entró otra persona
       setDatos(d); setCaducada(false);
     }, (e) => {
       if (e.codigo === 'sesion') setDatos(null);
@@ -54,7 +54,7 @@ export default function Cuenta({ lang }) {
   async function salir() {
     try {
       await cuenta('salir');
-      olvidarBorradores(); setTraido(null); setCaducada(false); setDatos(null);
+      olvidarBorradores(); setTraido({}); setCaducada(false); setDatos(null);
     } catch (e) { setError(textoDe(t, e)); }
   }
   // Con la sesión caducada se vuelve a entrar sin perder lo que hay abierto: solo se oculta.
@@ -74,10 +74,10 @@ export default function Cuenta({ lang }) {
       throw e;
     }
   }
-  function presupuestar(x) {
-    setTraido(x);
-    window.location.hash = 'presupuesto';
-    setSeccion('presupuesto');
+  function llevar(a, x) {
+    setTraido((t) => ({ ...t, [a]: x }));
+    window.location.hash = a;
+    setSeccion(a);
   }
   // Con 200 al día no hace falta contarlos; cuando quedan pocos, sí.
   const cupo = datos?.cupo && datos.cupo.quedan <= 20 ? datos.cupo : null;
@@ -123,13 +123,13 @@ export default function Cuenta({ lang }) {
               </div>
             </div>
             {abiertas.has('modelo') && (
-              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados) => presupuestar({ de: 'modelo', metrados })} /></div>
+              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados) => llevar('presupuesto', { de: 'modelo', metrados })} alDespiezar={(lista) => llevar('despiece', { lista })} /></div>
             )}
             {abiertas.has('despiece') && (
-              <div hidden={seccion !== 'despiece'}><Despiece t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(a) => presupuestar({ de: 'despiece', metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} /></div>
+              <div hidden={seccion !== 'despiece'}><Despiece t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido.despiece} alPresupuestar={(a) => llevar('presupuesto', { de: 'despiece', metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} /></div>
             )}
             {abiertas.has('presupuesto') && (
-              <div hidden={seccion !== 'presupuesto'}><Presupuesto t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido} activa={!caducada} /></div>
+              <div hidden={seccion !== 'presupuesto'}><Presupuesto t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido.presupuesto} activa={!caducada} /></div>
             )}
           </div>
         )}

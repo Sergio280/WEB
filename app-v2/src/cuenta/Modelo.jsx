@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
 import { MAX_BYTES, prepararEnvio } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
+import { listaDeBarras } from './acero.js';
 import { poner, region } from './textos.js';
 import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
 
@@ -30,7 +31,7 @@ export const metradosDe = (categorias) => Object.fromEntries(CATEGORIAS.flatMap(
   return [[`enc_${c}`, dos(x ? x.costadosM2 + x.fondosM2 : 0)], [`con_${c}`, dos(x?.volumenM3)]];
 }));
 
-export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
+export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDespiezar }) {
   const m = t.modelo;
   const id = useId();
   const [lectura, setLectura] = useState(null);      // null | 0..1
@@ -71,7 +72,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
     setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false);
     try {
       const [leido, escena] = await Promise.all([leer(ifc, setLectura, refCancelar), import('./ifc/escena.js')]);
-      if (!leido.elementos.length) throw new Error('vacío');
+      if (!leido.elementos.length && !leido.acero.barras.length) throw new Error('vacío');
       setMateriales(materialesIniciales(leido.elementos));
       setModelo({ nombre: archivo.name.replace(/\.ifc(zip)?$/i, ''), ...leido, escena });
     } catch (e) { if (!e.cancelado) { console.error('[modelo]', e); setError(m.ilegible); } }
@@ -80,7 +81,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
 
   // ── La escena sigue al estado ──
   useEffect(() => {
-    if (!modelo) return undefined;
+    if (!modelo?.elementos.length) return undefined;
     let escena;
     try {
       escena = modelo.escena.crearEscena(refLienzo.current, setElegido);
@@ -130,6 +131,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   const gruposAparte = ['otros', 'pilotes'].map((g) => [g, aparte.filter((e) => sinMedir(e, materiales) === g).length]).filter(([, n]) => n);
   const revisarAparte = () => { elegirDeLista(elementos.indexOf(aparte[0])); setIguales(true); setVerResto(true); refElegido.current?.focus(); };
   const dejarAparte = () => setCambios((s) => ({ ...s, ...Object.fromEntries(aparte.map((e) => [e.id, ''])) }));
+  const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
 
   async function calcular() {
@@ -153,6 +155,14 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
   const buscado = busca.trim().toLowerCase();
   const filas = (elementos || []).map((e, i) => [e, i]).filter(([e]) => (e.categoria || sinMedir(e, materiales)) && enPlanta(e) && (!buscado || `${e.nombre} ${e.tipo} ${e.material}`.toLowerCase().includes(buscado)));
   const check = 'h-4 w-4 shrink-0 accent-brand-500';
+
+  const cajaAcero = acero?.cantidad > 0 && (
+    <div className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">
+      <p>{poner(m.acero, { n: n(acero.cantidad, 0) })}{modelo.acero.sinLargo > 0 && ` ${poner(m.aceroSinLargo, { n: n(modelo.acero.sinLargo, 0) })}`}</p>
+      <Boton type="button" tono="suave" className="mt-3" onClick={() => alDespiezar(acero.lista)}>{m.despiezar}</Boton>
+      <p className="mt-2 text-xs text-slate-400">{m.despiezarAyuda}</p>
+    </div>
+  );
 
   return (
     <Tarjeta titulo={m.titulo} className="mt-5">
@@ -178,7 +188,9 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
       )}
       {error && <Aviso tipo="error" className="mt-4">{error}</Aviso>}
 
-      {modelo && (
+      {/* Un IFC solo con acero no tiene nada que ver ni que medir: basta el paso al despiece. */}
+      {modelo && !elementos.length && <div className="mt-6"><p className="mb-2 break-words font-semibold text-white">{modelo.nombre}</p>{cajaAcero}</div>}
+      {elementos?.length > 0 && (
         <div className="mt-6 grid gap-5 lg:grid-cols-[5fr_3fr]">
           <div className="min-w-0">
             <p className="mb-2 break-words font-semibold text-white">{modelo.nombre}</p>
@@ -278,6 +290,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar }) {
               <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? m.calculando : m.calcular}</Boton>
               <p className="mt-3 text-xs text-slate-400">{m.envio}</p>
             </div>
+            {cajaAcero}
           </fieldset>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { leerTabla, marcasDe, nombreBarra, UNIDADES } from './leerTabla.js';
 import { numero } from './numero.js';
 import { aceroDe } from './acero.js';
@@ -12,7 +12,8 @@ const MAX_ERRORES = 5;
 const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
   .reduce((m, p) => (!m || p.metrosComprados < m.metrosComprados ? p : m), null);
 
-export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
+/** @param traido {{ lista }} las barras del modelo, en mm, al pulsar «Llevarlas al despiece». */
+export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupuestar }) {
   const d = t.despiece;
   const id = useId();
   const [datos, setDatos] = useBorrador('despiece', { lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru' });
@@ -21,10 +22,15 @@ export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
   const [ocupado, setOcupado] = useState(false);
   const [salida, setSalida] = useState(null);
   const [elegida, setElegida] = useState(null);
-  const refResultado = useRef(null);
+  const refResultado = useRef(null), refAviso = useRef(null);
 
   // Un resultado que ya no corresponde a lo escrito confunde: se quita al editar.
   const poner1 = (cambios) => { setDatos((x) => ({ ...x, ...cambios })); setSalida(null); };
+  useEffect(() => {
+    if (!traido) return;
+    poner1({ lista: traido.lista, unidad: 'mm' }); setErrores([]);
+    refAviso.current?.focus({ preventScroll: true });
+  }, [traido]);
   const deFila = (codigo, fila) => poner(t.errores.fila, { fila, error: t.errores[codigo] });
 
   async function calcular(ev) {
@@ -57,6 +63,7 @@ export default function Despiece({ t, lang, pedir, alFallar, alPresupuestar }) {
   return (
     <Tarjeta titulo={d.titulo} className="mt-5">
       <p className="-mt-2 mb-5 text-sm text-slate-400">{d.desc}</p>
+      {traido && lista === traido.lista && <p ref={refAviso} tabIndex={-1} className="mb-5 rounded-xl bg-brand-500/15 px-4 py-3 text-sm text-slate-200 outline-none">{d.traido}</p>}
       <form onSubmit={calcular}>
         <fieldset disabled={ocupado} className="grid min-w-0 gap-5 lg:grid-cols-[3fr_2fr]">
         <div>

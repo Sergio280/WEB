@@ -41,6 +41,7 @@ export const TEXTOS = {
     despiece: {
       titulo: 'Despiece de acero', desc: 'Pega tu lista de barras y calcula cuántas varillas comprar y cómo cortarlas.',
       lista: 'Lista de barras', ayuda: 'Cuatro columnas: diámetro, longitud, cantidad y marca (opcional). Puedes copiarlas desde Excel. Acepta mm, pulgadas (1/2") y número de barra (#4).',
+      traido: 'Trajimos las barras de tu modelo, en mm. Revisa el largo de las varillas que vas a comprar y calcula.',
       ejemplo: 'Usar un ejemplo', textoEjemplo: EJEMPLO.es + FILAS, unidad: 'Longitudes en',
       barras: 'Largo de las varillas (m)', barrasAyuda: 'Hasta 4, separadas por espacios. Ejemplo: 9 12',
       retazo: 'Retazo que guardas desde (m)', retazoAyuda: 'Lo que sobra por debajo de este largo cuenta como chatarra.',
@@ -93,6 +94,8 @@ export const TEXTOS = {
       medida: '{area} m² de encofrado · {volumen} m³ de concreto', seMediran: 'Se medirán: {lista}.', nada: 'No hay nada que medir con esta selección.',
       aparte: 'Hay concreto que no se medirá: {lista}.', grupos: { otros: '{n} elementos sin categoría en el IFC', pilotes: '{n} pilotes, que se vacían contra el terreno' },
       revisarAparte: 'Revisarlos', dejarAparte: 'Está bien, no medirlos',
+      acero: 'Barras de acero en el modelo: {n}. No se dibujan, pero puedes calcular cómo cortarlas.', aceroSinLargo: 'Otras {n} no dicen su diámetro o su largo y quedan fuera.',
+      despiezar: 'Llevarlas al despiece', despiezarAyuda: 'Sustituye la lista que haya en Acero.',
       calcular: 'Calcular encofrado', calculando: 'Calculando…',
       envio: 'Al calcular se envía solo la forma de los elementos de concreto, sin nombres ni datos del proyecto. No la guardamos.',
       categorias: { cimentacion: 'Cimentación', columnas: 'Columnas', muros: 'Muros', vigas: 'Vigas', losas: 'Losas', escaleras: 'Escaleras' },
@@ -174,6 +177,7 @@ export const TEXTOS = {
     despiece: {
       titulo: 'Rebar cutting list', desc: 'Paste your bar list and get how many stock bars to buy and how to cut them.',
       lista: 'Bar list', ayuda: 'Four columns: diameter, length, quantity and mark (optional). You can copy them from Excel. Accepts mm, inches (1/2") and bar numbers (#4).',
+      traido: 'We brought in the bars from your model, in mm. Check the length of the stock bars you will buy, then calculate.',
       ejemplo: 'Use an example', textoEjemplo: EJEMPLO.en + FILAS, unidad: 'Lengths in',
       barras: 'Stock bar lengths (m)', barrasAyuda: 'Up to 4, separated by spaces. Example: 6 12',
       retazo: 'Offcuts you keep, from (m)', retazoAyuda: 'Anything shorter than this counts as scrap.',
@@ -226,6 +230,8 @@ export const TEXTOS = {
       medida: '{area} m² of formwork · {volumen} m³ of concrete', seMediran: 'To be measured: {lista}.', nada: 'There is nothing to measure with this selection.',
       aparte: 'Some concrete will not be measured: {lista}.', grupos: { otros: '{n} elements without a category in the IFC', pilotes: '{n} piles, cast against the ground' },
       revisarAparte: 'Review them', dejarAparte: 'That’s fine, leave them out',
+      acero: 'Rebar in the model: {n} bars. They are not drawn, but you can calculate how to cut them.', aceroSinLargo: 'Another {n} do not state their diameter or length and are left out.',
+      despiezar: 'Send them to the cutting list', despiezarAyuda: 'Replaces any list you have under Rebar.',
       calcular: 'Calculate formwork', calculando: 'Calculating…',
       envio: 'Calculating sends only the shape of the concrete elements, without names or project data. We do not store it.',
       categorias: { cimentacion: 'Foundations', columnas: 'Columns', muros: 'Walls', vigas: 'Beams', losas: 'Slabs', escaleras: 'Stairs' },

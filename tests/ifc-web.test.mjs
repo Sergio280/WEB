@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { abrirIfcZip } from '../app-v2/src/cuenta/ifc/ifczip.js';
+import { listaDeBarras } from '../app-v2/src/cuenta/acero.js';
+import { leerTabla } from '../app-v2/src/cuenta/leerTabla.js';
 
 const NODO = new URL('../app-v2/node_modules/web-ifc/web-ifc-api-node.js', import.meta.url);
 const skip = !existsSync(NODO) && 'falta npm install en app-v2';
@@ -51,8 +53,11 @@ function escribir({ modo = 'extrusion', en = [0, 0, 0], k = 1, cajas = CAJAS, ma
 }
 
 async function leer(ifc) {
+  return (await leerTodo(ifc)).elementos;
+}
+async function leerTodo(ifc) {
   const api = new IfcAPI(); await api.Init(); api.SetLogLevel(6);
-  return leerIfc(api, api.OpenModel(new TextEncoder().encode(ifc), AJUSTES)).elementos;
+  return leerIfc(api, api.OpenModel(new TextEncoder().encode(ifc), AJUSTES));
 }
 const medidas = (e) => [0, 1, 2].map((k) => { const c = e.cuerpos[0].v.filter((_, i) => i % 3 === k); return +(Math.max(...c) - Math.min(...c)).toFixed(3); });
 const volumen = ({ cuerpos: [{ v, t }] }) => {
@@ -89,6 +94,30 @@ test('una columna suelta en el origen no manda la obra a miles de kilómetros', 
 test('lo que no tiene categoría conserva su nombre y su clase; el material, sin el número interno', { skip }, async () => {
   const [e] = await leer(escribir({ cajas: [['IFCBUILDINGELEMENTPROXY', 0, 0, 0, 1, 1, 1]], material: 'Hormig\\X2\\00F3\\X0\\n 2747937872' }));
   assert.deepEqual([e.categoria, e.nombre, e.tipo, e.material], ['', 'E0', 'IfcBuildingElementProxy', 'Hormigón']);
+});
+
+// ── Acero ──
+const disco = (n, puntos) => `#${n}=IFCPOLYLINE((${puntos.map((_, i) => `#${n + 10 + i}`)}));\n${puntos.map((p, i) => `#${n + 10 + i}=IFCCARTESIANPOINT((${p.map((v) => v.toFixed(4))}));`).join('\n')}
+#${n + 1}=IFCSWEPTDISKSOLID(#${n},0.006,$,$,$);\n#${n + 2}=IFCSHAPEREPRESENTATION(#20,'Body','AdvancedSweptSolid',(#${n + 1}));\n#${n + 3}=IFCPRODUCTDEFINITIONSHAPE($,$,(#${n + 2}));\n#${n + 4}=IFCLOCALPLACEMENT($,#2);\n`;
+const barra = (n, d, l, forma = '$') => `#${n}=IFCREINFORCINGBAR('${String(n).padStart(22, 'B')}',$,'Rebar Bar:12 B500C : Shape 46:2331129: 2',$,$,${forma === '$' ? '$,$' : `#${forma + 4},#${forma + 3}`},'1',$,${d},$,${l},$,$);\n`;
+
+test('las barras de acero se cuentan por diámetro y largo, en milímetros, y no se dibujan', { skip }, async () => {
+  // En pies, como un Revit en inglés: 0,0416667 ft = 12,7 mm; 10,5 ft = 3200,4 mm. Las dos últimas: una la mide su tipo y otra no dice su largo.
+  const antes = disco(30, [[0, 0, 0], [1, 0, 0], [1, 1, 0]]) + barra(60, '0.0416667', '10.5', 30) + barra(61, '0.0416667', '10.5002') + barra(62, '0.0416667', '5.') + barra(63, '$', '$') + barra(64, '0.0416667', '$')
+    + `#65=IFCREINFORCINGBARTYPE('${'T'.repeat(22)}',$,'#3',$,$,$,$,$,$,.MAIN.,0.03125,$,4.,$,$,$);\n#66=IFCRELDEFINESBYTYPE('${'R'.repeat(22)}',$,$,$,(#63),#65);\n`;
+  const r = await leerTodo(escribir({ k: PIE, antes }));
+  assert.deepEqual(r.acero, { sinLargo: 1, barras: [
+    { diametroMm: 12.7, largoMm: 3200, planta: -1, cantidad: 2 }, { diametroMm: 12.7, largoMm: 1524, planta: -1, cantidad: 1 }, { diametroMm: 9.53, largoMm: 1219, planta: -1, cantidad: 1 },
+  ] });
+  assert.equal(r.elementos.length, 3);
+});
+
+test('las barras del modelo llegan al despiece tal cual, por planta o todas juntas', () => {
+  const barras = [{ diametroMm: 12.7, largoMm: 3200, planta: 0, cantidad: 4 }, { diametroMm: 12.7, largoMm: 3200, planta: 1, cantidad: 6 }, { diametroMm: 9.53, largoMm: 1219, planta: 1, cantidad: 30 }, { diametroMm: 12.7, largoMm: 9000, planta: -1, cantidad: 1 }];
+  const leidas = (planta) => { const r = listaDeBarras(barras, planta, 'Diámetro\tLongitud\tCantidad\tMarca'); const t = leerTabla(r.lista, 'mm'); assert.deepEqual(t.errores, []); return [r.cantidad, t.piezas.map((p) => [p.diametroMm, p.longitudM, p.cantidad])]; };
+  assert.deepEqual(leidas(''), [41, [[9.53, 1.219, 30], [12.7, 9, 1], [12.7, 3.2, 10]]]);
+  assert.deepEqual(leidas('1'), [36, [[9.53, 1.219, 30], [12.7, 3.2, 6]]]);
+  assert.equal(listaDeBarras(barras, '5', 'x').cantidad, 0);
 });
 
 // ── .ifczip ──
