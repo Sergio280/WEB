@@ -249,7 +249,7 @@ function Equipos({ t, lang, datos, alCambiar, alFallar }) {
   }
   return (
     <Tarjeta titulo={q.titulo} nota={poner(q.uso, { n: datos.equipos.length, max: datos.licencia.equipos })}>
-      {datos.equipos.length === 0 && <p className="text-sm text-slate-400">{q.vacio}</p>}
+      {datos.equipos.length === 0 && <p className="text-sm text-slate-400">{q.vacio} <a className="font-semibold text-brand-300 underline hover:text-white" href={`${t.inicio}#descargar`}>{q.descargar}</a></p>}
       <ul className="divide-y divide-white/10">
         {datos.equipos.map((e) => (
           <li key={e.id} className="py-3 first:pt-0 last:pb-0">

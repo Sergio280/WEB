@@ -29,7 +29,7 @@ export const TEXTOS = {
       ayuda: 'Para cancelar la suscripción o cambiar la tarjeta, escríbenos a',
     },
     equipos: {
-      titulo: 'Equipos', uso: '{n} de {max} en uso', vacio: 'Aún no has activado BIMS en ningún equipo. Se activa solo al iniciar sesión en Revit.',
+      titulo: 'Equipos', uso: '{n} de {max} en uso', vacio: 'Aún no has activado BIMS en ningún equipo. Se activa solo al iniciar sesión en Revit.', descargar: 'Descargar BIMS',
       sinNombre: 'Equipo sin nombre', ultimo: 'Último uso:', liberar: 'Liberar', liberando: 'Liberando…',
       confirmar: '¿Liberar «{equipo}»? En ese equipo, BIMS avisará de que la licencia se desactivó y pedirá iniciar sesión otra vez.',
       aMano: 'Si tienes ese equipo a mano, usa mejor «Cerrar Sesión» en BIMS, panel Sistema: también lo libera.',
@@ -194,7 +194,7 @@ export const TEXTOS = {
       ayuda: 'To cancel your subscription or change your card, write to',
     },
     equipos: {
-      titulo: 'Computers', uso: '{n} of {max} in use', vacio: 'You have not activated BIMS on any computer yet. It activates when you sign in from Revit.',
+      titulo: 'Computers', uso: '{n} of {max} in use', vacio: 'You have not activated BIMS on any computer yet. It activates when you sign in from Revit.', descargar: 'Download BIMS',
       sinNombre: 'Unnamed computer', ultimo: 'Last used:', liberar: 'Release', liberando: 'Releasing…',
       confirmar: 'Release “{equipo}”? On that computer, BIMS will say that the license was deactivated and ask you to sign in again.',
       aMano: 'If you have that computer at hand, use “Sign Out” in BIMS instead, in the System panel: it releases it too.',
