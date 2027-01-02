@@ -11,13 +11,18 @@ const ES_CONCRETO = new RegExp([
   // Por su resistencia: f'c, fck, C25/30 (o C25-30), H30, HA-25, 210 kg/cm², 4000 psi. Un «C24» a secas puede ser madera.
   /\bf['’´`]?c\b|\bfck\b|\bC\s?\d{2}[-_/]\d{2}\b|\bH[AMP]?-?[2-6]\d\b|(?:^|\D)[1-6]\d\d\s?kg\/cm|\b[2-9][05]00\s?psi\b/,
 ].map((r) => r.source).join('|'), 'i');
+const PREFABRICADO = /pr[eé]-?(?:cast|fab)|fertigbeton|fertigteil|pr[eé]-?(?:moldad|moldead)|prefeit|сборн|预制|プレキャスト|프리캐스트/;
 const NO_ES = new RegExp([
   /blo(?:ck|que|co\b|cchi)|ladrill|brick|mason|mampost|alvenaria|alba[nñ]il|mauerwerk|betonstein|parpaing|\bcmu\b/,                       // albañilería
   /cellul|celular|aerated|aircrete|(?:gas|poren?|cellen)beton|(?:газо|пено)бетон|[yh]tong|siporex|\baac\b/,                            // bloques de concreto aireado
   /screed|estrich|contrapiso|mortero|grout|asphalt|asf[aá]lt|dachstein|\btejas?\b|\b(?:roof )?tiles?\b|\bpavers?\b|adoqu/,             // no se encofran
-  /pr[eé]-?(?:cast|fab)|fertigbeton|fertigteil|pr[eé]-?(?:moldad|moldead)|prefeit|сборн|预制|プレキャスト|프리캐스트/,                   // llega vaciado
+  PREFABRICADO,                                                                                                                    // llega vaciado
 ].map((r) => r.source).join('|'), 'i');
 export const pareceConcreto = (material) => ES_CONCRETO.test(material) && !NO_ES.test(material);
+
+/** Se llama prefabricada aunque su material sea concreto: quizá no haya que encofrarla. */
+const ES_PREFABRICADA = new RegExp(`${PREFABRICADO.source}|hollow.?core|alveolar|pre-?losa|pr[eé]dalle|kanaalplaat|breedplaat|filigrandecke`, 'i');
+export const parecePrefabricada = (e) => ES_PREFABRICADA.test(e.nombre);
 
 // Clases de IFC que no dicen qué son, pero donde los programas ponen concreto: dados, rampas, techos, piezas sueltas.
 const SIN_CLASE = /^Ifc(BuildingElementProxy|BuildingElementPart|Member|Plate|Roof|Ramp|RampFlight|CaissonFoundation)$/i;

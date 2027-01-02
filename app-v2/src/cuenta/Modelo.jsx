@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CATEGORIAS, esPieza, familia, marcaDe, materialesIniciales, sinMedir } from './ifc/concreto.js';
-import { aligeradas } from './ifc/aligerada.js';
+import { CATEGORIAS, esPieza, familia, marcaDe, materialesIniciales, parecePrefabricada, sinMedir } from './ifc/concreto.js';
+import { aligeradas, sobreLamina } from './ifc/losas.js';
 import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
 import { listaDeBarras } from './acero.js';
@@ -55,6 +55,7 @@ export const metradosDe = (categorias) => Object.fromEntries(CATEGORIAS.flatMap(
   return [[`enc_${c}`, dos(x ? x.costadosM2 + x.fondosM2 : 0)], [`con_${c}`, dos(x?.volumenM3)]];
 }));
 
+const PREVIO = 'previo';   // no se mide, pero está ahí al vaciar y hace de molde
 const MAX_PIEZAS = 40;   // en la lista de lo ya puesto: las más repetidas
 
 export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDespiezar }) {
@@ -65,7 +66,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const [modelo, setModelo] = useState(null);        // { nombre, elementos, plantas, escena }
   const [materiales, setMateriales] = useState(new Set());
   const [puestos, setPuestos] = useState(new Set());      // materiales y piezas que ya están ahí al vaciar: tapan y no se miden
-  const [cambios, setCambios] = useState({});        // id del elemento → categoría elegida a mano ('' = no medir)
+  const [cambios, setCambios] = useState({});        // id del elemento → categoría elegida a mano, '' (no medir) o PREVIO
   const [planta, setPlanta] = useState('');
   const [verResto, setVerResto] = useState(true);
   const [verEncofrado, setVerEncofrado] = useState(true);
@@ -83,8 +84,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
   const elementos = modelo?.elementos;
   const categoriaDe = (e) => cambios[e.id] ?? e.categoria;
-  const seMide = (e) => (e.id in cambios ? cambios[e.id] !== '' : CATEGORIAS.includes(e.categoria) && materiales.has(e.material));
-  const yaPuesto = (e) => !seMide(e) && puestos.has(marcaDe(e)) && (e.categoria ? !materiales.has(e.material) : esPieza(e));
+  const seMide = (e) => (e.id in cambios ? CATEGORIAS.includes(cambios[e.id]) : CATEGORIAS.includes(e.categoria) && materiales.has(e.material));
+  const yaPuesto = (e) => (e.id in cambios ? cambios[e.id] === PREVIO : puestos.has(marcaDe(e)) && (e.categoria ? !materiales.has(e.material) : esPieza(e)));
   const enPlanta = (e) => planta === '' || e.planta === Number(planta);
 
   async function abrir(archivo) {
@@ -184,10 +185,13 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const aparte = (elementos || []).filter((e) => enPlanta(e) && !(e.id in cambios) && sinMedir(e, materiales));
   const gruposAparte = ['otros', 'pilotes'].map((g) => [g, aparte.filter((e) => sinMedir(e, materiales) === g).length]).filter(([, n]) => n);
   const revisar = (cuales) => { elegirDeLista(elementos.indexOf(cuales[0])); refElegido.current?.focus(); };
-  const dejar = (cuales) => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, ''])) }));
+  const dejar = (cuales, como = '') => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, como])) }));
+  const hechas = aMedir.filter((e) => parecePrefabricada(e) && !(e.id in cambios));
+  const sueltos = (elementos || []).filter((e) => cambios[e.id] === PREVIO).length;
   const enSuelo = aMedir.filter((e) => e.suelo && !(e.id in cambios));
   const contarFondo = al(() => setCambios((s) => ({ ...s, ...Object.fromEntries(enSuelo.map((e) => [e.id, e.suelo])) })));
   const ligeras = useMemo(() => aligeradas((salida?.medidos || []).filter((e) => e.categoria === 'losas')), [salida]);
+  const laminas = useMemo(() => (salida ? sobreLamina(salida) : { cuantas: 0 }), [salida]);
   const lejanos = aMedir.filter((e) => e.lejos && !(e.id in cambios));   // engordan el total sin que se vean
   const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
@@ -205,8 +209,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
   const reg = region(lang);
   const n = (v, dec = 2) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  const notaLigeras = [ligeras.macizas > 0 && poner(m.ligeras, { n: n(ligeras.macizas, 0), a: n(ligeras.volumen) }), ligeras.real > 0 && poner(m.ligerasCon, { b: n(ligeras.real, 1) }),
-    ligeras.nervadas > 0 && poner(m.nervadas, { n: n(ligeras.nervadas, 0) })].filter(Boolean).join(' ');
+  const notaLosas = [ligeras.macizas > 0 && poner(m.ligeras, { n: n(ligeras.macizas, 0), a: n(ligeras.volumen) }), ligeras.real > 0 && poner(m.ligerasCon, { b: n(ligeras.real, 1) }),
+    ligeras.nervadas > 0 && poner(m.nervadas, { n: n(ligeras.nervadas, 0) }), laminas.cuantas > 0 && poner(m.laminas, { n: n(laminas.cuantas, 0), a: n(laminas.fondoM2, 1) })].filter(Boolean).join(' ');
   const actual = elementos?.[elegido];
   const medidas = useMemo(() => new Map((salida?.elementos || []).map((x, i) => [salida.medidos[i].id, x])), [salida]);
   const medida = actual && medidas.get(actual.id);
@@ -297,7 +301,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                       <button type="button" aria-pressed={i === elegido} onClick={() => elegirDeLista(i)}
                         className={`flex w-full items-baseline justify-between gap-3 px-2 py-2 text-left text-sm hover:bg-white/5 ${i === elegido ? 'bg-brand-500/15 text-white' : ''}`}>
                         <span className="min-w-0 break-words">{e.nombre || e.tipo}</span>
-                        <span className="shrink-0 text-right text-slate-400">{seMide(e) ? m.categorias[categoriaDe(e)] : m.noMedir}{x && ` · ${n(x.costadosM2 + x.fondosM2)} m²`}</span>
+                        <span className="shrink-0 text-right text-slate-400">{seMide(e) ? m.categorias[categoriaDe(e)] : yaPuesto(e) ? m.previo : m.noMedir}{x && ` · ${n(x.costadosM2 + x.fondosM2)} m²`}</span>
                       </button>
                     </li>
                   );
@@ -335,8 +339,9 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                   <p className="mt-1 break-words text-slate-400">{[actual.material || m.sinMaterial, modelo.plantas[actual.planta]?.nombre].filter(Boolean).join(' · ')}</p>
                   {medida && <p className="mt-2 text-white">{poner(m.medida, { area: n(medida.costadosM2 + medida.fondosM2), volumen: n(medida.volumenM3) })}</p>}
                   <label htmlFor={`${id}-c`} className="mb-1.5 mt-3 block font-semibold text-slate-200">{m.medirComo}</label>
-                  <select id={`${id}-c`} value={seMide(actual) ? categoriaDe(actual) : ''} onChange={(e) => recategorizar(e.target.value)} className={claseCampo}>
+                  <select id={`${id}-c`} value={seMide(actual) ? categoriaDe(actual) : yaPuesto(actual) ? PREVIO : ''} onChange={(e) => recategorizar(e.target.value)} className={claseCampo}>
                     <option value="">{m.noMedir}</option>
+                    <option value={PREVIO}>{m.previo}</option>
                     {CATEGORIAS.map((c) => <option key={c} value={c}>{m.categorias[c]}</option>)}
                   </select>
                   {gemelos.length > 1 && (
@@ -369,6 +374,15 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                   </div>
                 </Aviso>
               )}
+              {hechas.length > 0 && (
+                <Aviso className="mb-4">
+                  <p>{poner(m.prefabricadas, { n: n(hechas.length, 0) })}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+                    <button type="button" className="underline hover:text-white" onClick={() => { revisar(hechas); setIguales(false); }}>{m.revisarAparte}</button>
+                    <button type="button" className="underline hover:text-white" onClick={() => al(() => dejar(hechas, PREVIO))()}>{m.yaHechas}</button>
+                  </div>
+                </Aviso>
+              )}
               {enSuelo.length > 0 && (
                 <Aviso className="mb-4">
                   <p>{poner(m.suelo, { n: n(enSuelo.length, 0) })}</p>
@@ -386,8 +400,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
         </div>
       )}
 
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length > 0 && poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) }),
-        salida.ajenos > 0 && poner(m.capas, { n: n(salida.ajenos, 0), a: n(salida.ajenoM3) }), notaLigeras].filter(Boolean)} nota={notaLigeras} lang={lang} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length + sueltos > 0 && poner(m.puestosResultado, { lista: [...yaPuestos.map((x) => x || m.sinMaterial), sueltos && poner(m.sueltos, { n: n(sueltos, 0) })].filter(Boolean).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) }),
+        salida.ajenos > 0 && poner(m.capas, { n: n(salida.ajenos, 0), a: n(salida.ajenoM3) }), notaLosas].filter(Boolean)} nota={notaLosas} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );

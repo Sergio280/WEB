@@ -32,6 +32,9 @@ const CAPA_ESTRUCTURAL = 0.08;
 /** Los tableros que dibuja BIMS en Revit («Encofrado 18mm») salen al IFC como muros y suelos: no son estructura. */
 const ES_TABLERO = /encofrad|cimbra|formwork|shuttering|cof+rage|schalung|f[oô]rma de madeira/i;
 
+/** Losas sobre lámina de acero, por su nombre o el de una de sus capas. */
+const SOBRE_LAMINA = /(?:steel|metal|composite)\s?deck|colaborante|losacero|forjado mixto|verbunddecke|trapezblech/i;
+
 const valor = (x) => (x && typeof x === 'object' && 'value' in x ? x.value : x);
 /** web-ifc deja los textos como están en el archivo: \X2\00F3\X0\ → ó, \X\F3 → ó, \S\s → ó. */
 export function texto(x) {
@@ -78,7 +81,7 @@ function acercar(elementos) {
  * @param alEmpezar (id) => void antes de dibujar cada pieza, para saber cuál se atasca
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
- *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `ajeno`: qué parte de su volumen son capas que no son concreto. `suelo`: lo que era («losas», «vigas») si parece apoyado en el terreno.
+ *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `ajeno`: qué parte de su volumen son capas que no son concreto. `lamina`: losa vaciada sobre una lámina de acero. `suelo`: lo que era («losas», «vigas») si parece apoyado en el terreno.
  */
 export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar = () => {} } = {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
@@ -131,7 +134,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
     if (!juego?.MaterialLayers) return undefined;
     const capas = capasDe(juego), { nombre } = capaPrincipal(capas), suma = (c) => c.reduce((s, x) => s + x.grueso, 0);
     const total = suma(capas), concreto = suma(capas.filter((c) => c.nombre === nombre || pareceConcreto(c.nombre)));
-    return nombre && concreto < total - 1e-6 ? { concreto, total } : undefined;
+    return nombre && concreto < total - 1e-6 ? { concreto, total, nombres: capas.map((c) => c.nombre).join(' · ') } : undefined;
   }
   function nombreMaterial(id, hondo = 0) {
     const l = linea(id);
@@ -248,6 +251,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   acercar(elementos);
   for (const e of elementos) if (ES_TABLERO.test(e.nombre) && !pareceConcreto(e.material)) e.categoria = '';
   for (const e of elementos) if (e.categoria && porCapas.has(e.id)) { const ajeno = parteAjena(e, porCapas.get(e.id)); if (ajeno) e.ajeno = ajeno; }
+  for (const e of elementos) if (e.categoria === 'losas' && SOBRE_LAMINA.test(`${e.nombre} ${porCapas.get(e.id)?.nombres}`)) e.lamina = true;
   const enSuelo = sobreElTerreno(elementos);
   for (const e of elementos) if (enSuelo.has(e.id) || (e.categoria === 'vigas' && VIGA_DE_CIMENTACION.test(e.nombre))) { e.suelo = e.categoria; e.categoria = 'cimentacion'; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };

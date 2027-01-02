@@ -3,11 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { esPieza, familia, marcaDe, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
+import { esPieza, familia, marcaDe, materialesIniciales, pareceConcreto, parecePrefabricada, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { medirModelo } from '../app-v2/src/cuenta/ifc/envio.js';
 import { parteAjena } from '../app-v2/src/cuenta/ifc/solido.js';
 import { sobreElTerreno } from '../app-v2/src/cuenta/ifc/terreno.js';
-import { aligeradas } from '../app-v2/src/cuenta/ifc/aligerada.js';
+import { aligeradas, sobreLamina } from '../app-v2/src/cuenta/ifc/losas.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
 const deApp = new URL('../app-v2/', import.meta.url);
@@ -153,6 +153,17 @@ test('distingue la losa aligerada dibujada maciza de la que trae sus viguetas', 
   // De otro tipo: se avisa sin dar una cifra que no le toca.
   assert.deepEqual(redondo(aligeradas([maciza, losa('Losa reticular', bloque(0, 0, 0, 10, 10, 0.4))])), { macizas: 2, nervadas: 0, volumen: 60, real: 0 });
   assert.equal(aligeradas([losa('Ribbed slab', bloque(0, 0, 0, 1, 1, 0.2)), losa('Laje nervurada', bloque(0, 0, 0, 1, 1, 0.2)), losa('Losa nervada', bloque(0, 0, 0, 1, 1, 0.2))]).macizas, 3);
+});
+
+test('losas sobre lámina de acero y piezas prefabricadas', () => {
+  const e = (nombre, extra) => ({ id: 1, nombre, categoria: 'losas', cuerpos: [bloque(0, 0, 3, 4, 5, 3.12)], ...extra });
+  assert.ok(parecePrefabricada(e('Losa alveolar prefabricada'))); assert.ok(parecePrefabricada(e('Hollow Core Plank'))); assert.ok(parecePrefabricada(e('Vigueta pretensada - Prelosa')));
+  assert.ok(!parecePrefabricada(e('Losa maciza 20cm'))); assert.ok(!parecePrefabricada(e('Losa presforzada')));
+  const medidos = [e('Losacero', { lamina: true }), e('Losa maciza')];
+  assert.deepEqual(sobreLamina({ medidos, elementos: [{ fondosM2: 19.5 }, { fondosM2: 20 }] }), { cuantas: 1, fondoM2: 19.5 });
+  const sinDetalle = sobreLamina({ medidos, elementos: null });   // en la prueba gratuita no llegan las medidas de cada uno
+  assert.equal(sinDetalle.cuantas, 1); assert.ok(Math.abs(sinDetalle.fondoM2 - 20) < 0.01);
+  assert.equal(sobreLamina({ medidos: [e('Losacero', { lamina: true, categoria: 'cimentacion' })], elementos: null }).cuantas, 0);
 });
 
 test('las capas que no son concreto se descuentan, si están dibujadas', async () => {
