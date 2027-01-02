@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
+import { aligeradas } from './ifc/aligerada.js';
 import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
 import { listaDeBarras } from './acero.js';
@@ -179,6 +180,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const dejar = (cuales) => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, ''])) }));
   const enSuelo = aMedir.filter((e) => e.suelo && !(e.id in cambios));
   const contarFondo = al(() => setCambios((s) => ({ ...s, ...Object.fromEntries(enSuelo.map((e) => [e.id, e.suelo])) })));
+  const ligeras = useMemo(() => aligeradas((salida?.medidos || []).filter((e) => e.categoria === 'losas')), [salida]);
   const lejanos = aMedir.filter((e) => e.lejos && !(e.id in cambios));   // engordan el total sin que se vean
   const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
@@ -196,6 +198,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
   const reg = region(lang);
   const n = (v, dec = 2) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  const notaLigeras = [ligeras.macizas > 0 && poner(m.ligeras, { n: n(ligeras.macizas, 0), a: n(ligeras.volumen) }), ligeras.real > 0 && poner(m.ligerasCon, { b: n(ligeras.real, 1) }),
+    ligeras.nervadas > 0 && poner(m.nervadas, { n: n(ligeras.nervadas, 0) })].filter(Boolean).join(' ');
   const actual = elementos?.[elegido];
   const medidas = useMemo(() => new Map((salida?.elementos || []).map((x, i) => [salida.medidos[i].id, x])), [salida]);
   const medida = actual && medidas.get(actual.id);
@@ -375,13 +379,14 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
         </div>
       )}
 
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length > 0 && poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) })].filter(Boolean)} lang={lang} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length > 0 && poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) }),
+        notaLigeras].filter(Boolean)} nota={notaLigeras} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );
 }
 
-function Resultado({ t, n, salida, modelo, planta, notas, lang, alPresupuestar }) {
+function Resultado({ t, n, salida, modelo, planta, notas, nota, lang, alPresupuestar }) {
   const m = t.modelo, c = m.cols;
   const [error, setError] = useState('');
   const suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
@@ -425,7 +430,7 @@ function Resultado({ t, n, salida, modelo, planta, notas, lang, alPresupuestar }
       {notas.map((x) => <p key={x} className="mt-4 break-words text-sm text-slate-300">{x}</p>)}
       {salida.volumenCompartidoM3 >= 0.01 && <p className="mt-4 text-sm text-slate-300">{poner(m.compartido, { n: n(salida.volumenCompartidoM3) })}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
-        <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias), modelo.nombre)}>{m.presupuestar}</Boton>
+        <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias), modelo.nombre, nota)}>{m.presupuestar}</Boton>
         {salida.completo && <Boton type="button" tono="suave" onClick={excel}>{m.excel}</Boton>}
       </div>
       <p className="mt-2 text-xs text-slate-400">{m.presupuestarAyuda}</p>

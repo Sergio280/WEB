@@ -29,7 +29,7 @@ function bajar(base64, nombre) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
-/** @param traido {{ de, metrados, desperdicio? }} lo que llega del despiece o del modelo al pulsar «Usar en el presupuesto». */
+/** @param traido {{ de, metrados, desperdicio?, nota? }} lo que llega del despiece o del modelo al pulsar «Usar en el presupuesto». */
 export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }) {
   const d = t.presupuesto;
   const id = useId();
@@ -45,6 +45,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const [ocupado, setOcupado] = useState('');
   const [salida, setSalida] = useState(null);
   const [intento, setIntento] = useState(0);
+  const [nota, setNota] = useState('');             // lo que hay que corregir en ellos: sigue a la vista mientras se corrige
   const [avisado, setAvisado] = useState('');       // de dónde se acaban de traer metrados
   const [senalar, setSenalar] = useState(false);    // marcar los precios que faltan
   const refTitulo = useRef(null), refResultado = useRef(null), refFormulario = useRef(null);
@@ -93,6 +94,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
     if (!traido) return;
     setProyecto((x) => ({ ...x, ...nombreTras(x.nombre, x.delModelo, traido.nombre), metrados: { ...x.metrados, ...traido.metrados }, ...(traido.desperdicio != null && { desperdicio: String(traido.desperdicio) }) }));
     setSalida(null); setAvisado(traido.de);
+    if (traido.de === 'modelo') setNota(traido.nota || '');
     refTitulo.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
     refTitulo.current?.focus({ preventScroll: true });
   }, [traido]);
@@ -105,7 +107,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const hayAlgo = nombre.trim() || otras.trim() || Object.values(metrados).some((v) => String(v).trim());
   function vaciar() {
     if (!window.confirm(d.vaciarSeguro)) return;
-    setProyecto(VACIO); setSalida(null); setErrores([]); setMalos(new Set()); setAvisado(''); setSenalar(false);
+    setProyecto(VACIO); setSalida(null); setErrores([]); setMalos(new Set()); setAvisado(''); setNota(''); setSenalar(false);
     refTitulo.current?.focus();
   }
   const conMetrado = (k) => numero(metrados[k]) > 0;
@@ -185,7 +187,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
     <Tarjeta className="mt-5">
       <h2 ref={refTitulo} tabIndex={-1} className="scroll-mt-4 font-display text-lg font-bold text-white outline-none">{d.titulo}</h2>
       <p className="mb-5 mt-2 text-sm text-slate-400">{d.desc}</p>
-      {avisado && <p role="status" className="mb-5 rounded-xl bg-brand-500/15 px-4 py-3 text-sm text-slate-200">{d.traidos[avisado]}</p>}
+      {(avisado || nota) && <p role="status" className="mb-5 rounded-xl bg-brand-500/15 px-4 py-3 text-sm text-slate-200">{d.traidos[avisado]} {nota}</p>}
       {!cat && !errores.length && <p role="status" className="text-sm text-slate-400">{t.cargando}</p>}
       {cat && (
         <form ref={refFormulario} onSubmit={calcular} className="space-y-5" noValidate>

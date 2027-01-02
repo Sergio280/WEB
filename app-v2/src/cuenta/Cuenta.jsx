@@ -23,7 +23,7 @@ export default function Cuenta({ lang }) {
   const [datos, setDatos] = useState(undefined);
   const [caducada, setCaducada] = useState(false);
   const [error, setError] = useState('');
-  const [traido, setTraido] = useState({}); // lo que una sección deja en otra: { presupuesto: { de, metrados, desperdicio? }, despiece: { lista, nombre } }
+  const [traido, setTraido] = useState({}); // lo que una sección deja en otra: { presupuesto: { de, metrados, desperdicio?, nota? }, despiece: { lista, nombre } }
   const [seccion, setSeccion] = useState(seccionActual);
   // Una sección abierta no se desmonta al cambiar a otra: conserva el modelo y los resultados.
   const abiertas = useRef(new Set()).current;
@@ -123,7 +123,7 @@ export default function Cuenta({ lang }) {
               </div>
             </div>
             {abiertas.has('modelo') && (
-              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados, nombre) => llevar('presupuesto', { de: 'modelo', metrados, nombre })} alDespiezar={(lista, nombre) => llevar('despiece', { lista, nombre })} /></div>
+              <div hidden={seccion !== 'modelo'}><Modelo t={t} lang={lang} pedir={pedir} alFallar={alFallar} alPresupuestar={(metrados, nombre, nota) => llevar('presupuesto', { de: 'modelo', metrados, nombre, nota })} alDespiezar={(lista, nombre) => llevar('despiece', { lista, nombre })} /></div>
             )}
             {abiertas.has('despiece') && (
               <div hidden={seccion !== 'despiece'}><Despiece t={t} lang={lang} pedir={pedir} alFallar={alFallar} traido={traido.despiece} alPresupuestar={(a, nombre) => llevar('presupuesto', { de: 'despiece', nombre, metrados: { ace_refuerzo: String(a.kg) }, desperdicio: a.desperdicio })} /></div>
