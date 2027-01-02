@@ -21,7 +21,8 @@ const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE
 
 // Apoyadas en el terreno: solo llevan encofrado en el borde, como un falso piso en BIMS.
 const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|footing|solera|on grade|bodenplatte|blinding|solado|falso\s?piso|contrapiso/i;
-/** Como en BIMS, solo se encofra por los lados. Sin «solera»: una viga solera corona un muro. */
+// Una viga que dice ser de cimentación. El plugin solo le quita el fondo si se apoya entera en una zapata; aquí también si va
+// contra el suelo, y se avisa para que el cliente pueda contarlo. Sin «solera»: una viga solera corona un muro.
 const VIGA_DE_CIMENTACION = /cimenta|cimiento|zapata|funda[cçm]|foundation|footing|grade beam|ground beam|baldrame/i;
 
 /** Los tableros que dibuja BIMS en Revit («Encofrado 18mm») salen al IFC como muros y suelos: no son estructura. */
@@ -106,7 +107,6 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
       const yo = identidad(l, tipo), { nombre } = yo;
       let c = categoria;
       if (c === 'losas' && (predefinido === 'BASESLAB' || DE_CIMENTACION.test(nombre))) c = 'cimentacion';
-      else if (c === 'vigas' && VIGA_DE_CIMENTACION.test(nombre)) c = 'cimentacion';
       else if (c === 'losas' && predefinido === 'LANDING') c = 'escaleras';
       ficha.set(id, { ...yo, categoria: c });
     }
@@ -229,6 +229,6 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   acercar(elementos);
   for (const e of elementos) if (ES_TABLERO.test(e.nombre) && !pareceConcreto(e.material)) e.categoria = '';
   const enSuelo = sobreElTerreno(elementos);
-  for (const e of elementos) if (enSuelo.has(e.id)) { e.suelo = e.categoria; e.categoria = 'cimentacion'; }
+  for (const e of elementos) if (enSuelo.has(e.id) || (e.categoria === 'vigas' && VIGA_DE_CIMENTACION.test(e.nombre))) { e.suelo = e.categoria; e.categoria = 'cimentacion'; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }

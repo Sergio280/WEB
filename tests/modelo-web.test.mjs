@@ -118,6 +118,16 @@ END-ISO`);
   assert.equal(sinForma, 0);
 });
 
+test('una viga de cimentación se reconoce por su nombre, y se puede deshacer', { skip }, async () => {
+  const W = await import(new URL('node_modules/web-ifc/web-ifc-api-node.js', deApp));
+  const { AJUSTES, leerIfc } = await import('../app-v2/src/cuenta/ifc/leerIfc.js');
+  const api = new W.IfcAPI(); await api.Init();
+  const ifc = fs.readFileSync(new URL('datos/estructura.ifc', import.meta.url), 'latin1');
+  const viga = (nombre) => leerIfc(api, api.OpenModel(new Uint8Array(Buffer.from(ifc.replace("'Viga V-1'", `'${nombre}'`), 'latin1')), AJUSTES)).elementos.find((e) => e.nombre.startsWith(nombre));
+  assert.deepEqual(['Viga V-1', 'Viga solera VS-1', 'Viga de cimentacion VC-1', 'Grade beam GB-1'].map((n) => [viga(n).categoria, viga(n).suelo]),
+    [['vigas', undefined], ['vigas', undefined], ['cimentacion', 'vigas'], ['cimentacion', 'vigas']]);
+});
+
 test('los tableros de encofrado que ya trae el modelo no se miden como muros', { skip }, async () => {
   const W = await import(new URL('node_modules/web-ifc/web-ifc-api-node.js', deApp));
   const { AJUSTES, leerIfc } = await import('../app-v2/src/cuenta/ifc/leerIfc.js');
