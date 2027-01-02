@@ -30,7 +30,7 @@ const sinNumero = (nombre) => nombre.replace(/:\d{3,}$/, '');
 /** Elementos iguales: mismo tipo, material y nombre. */
 export const familia = (e) => [e.tipo, e.material, sinNumero(e.nombre)].join('|');
 
-/** Modelos genéricos y piezas sueltas que no son concreto: ladrillos de techo, cajas, perfiles. Como en BIMS, pueden hacer de encofrado. */
+/** Modelos genéricos y piezas sueltas que no son concreto: ladrillos de techo, cajas, perfiles. También pueden hacer de encofrado. */
 export const esPieza = (e) => !e.categoria && /^Ifc(BuildingElementProxy|Member|Plate)$/i.test(e.tipo) && !pareceConcreto(e.material);
 /** Con qué nombre se marca algo como ya puesto: su material o, si es una pieza que no lo dice, su propio nombre. */
 export const marcaDe = (e) => e.material || (e.categoria ? '' : sinNumero(e.nombre));

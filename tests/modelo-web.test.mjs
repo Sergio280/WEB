@@ -128,7 +128,7 @@ END-ISO`);
   assert.equal(elementos.filter((e) => e.categoria === 'columnas').length, 2);   // la columna sigue estando
   assert.equal(de('Descanso').categoria, 'escaleras');
   assert.equal(de('Zapata').categoria, 'cimentacion');
-  assert.equal(de('Falso piso').categoria, 'cimentacion');   // solo el borde, como en el plugin
+  assert.equal(de('Falso piso').categoria, 'cimentacion');   // solo el borde
   assert.equal(sinForma, 0);
 });
 

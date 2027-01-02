@@ -20,10 +20,10 @@ const TIPOS = [[IFCCOLUMN, 'columnas'], [IFCBEAM, 'vigas'], [IFCWALL, 'muros'], 
 // Los huecos ya están descontados. El acero no se dibuja: cada estribo son miles de triángulos y el navegador se queda sin memoria.
 const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON]);
 
-// Apoyadas en el terreno: solo llevan encofrado en el borde, como un falso piso en BIMS.
+// Apoyadas en el terreno: solo llevan encofrado en el borde.
 const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|footing|solera|on grade|bodenplatte|blinding|solado|falso\s?piso|contrapiso/i;
-// Una viga que dice ser de cimentación. El plugin solo le quita el fondo si se apoya entera en una zapata; aquí también si va
-// contra el suelo, y se avisa para que el cliente pueda contarlo. Sin «solera»: una viga solera corona un muro.
+// Una viga que dice ser de cimentación: se cuenta solo por los costados y se avisa, para que el cliente pueda contar el fondo.
+// Sin «solera»: una viga solera corona un muro.
 const VIGA_DE_CIMENTACION = /cimenta|cimiento|zapata|funda[cçm]|foundation|footing|grade beam|ground beam|baldrame/i;
 
 /** m: con menos, el concreto es un recrecido o un contrapiso sobre otra estructura. */
@@ -123,7 +123,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   const capasDe = (l, hondo = 0) => lista(l.MaterialLayers).map(linea).filter(Boolean).map((c) => ({ nombre: c.Material ? nombreMaterial(valor(c.Material), hondo + 1) : '', grueso: (valor(c.LayerThickness) || 0) * metro }));
   function capaPrincipal(capas) {
     const concreto = capas.filter((c) => c.grueso >= CAPA_ESTRUCTURAL && pareceConcreto(c.nombre));
-    return (concreto.length ? concreto : capas).reduce((a, b) => (b.grueso > a.grueso ? b : a), { nombre: '', grueso: 0 });
+    return (concreto.length ? concreto : capas).reduce((a, b) => (b.grueso > a.grueso ? b : a), { nombre: '', grueso: -1 });
   }
   /** Si solo una parte del espesor es concreto: cuánto es y cuánto hay en total. */
   function espesores(id) {
