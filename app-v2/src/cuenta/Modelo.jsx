@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CATEGORIAS, esPieza, familia, marcaDe, materialesIniciales, parecePrefabricada, sinMedir } from './ifc/concreto.js';
 import { aligeradas, sobreLamina } from './ifc/losas.js';
 import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
 import { listaDeBarras } from './acero.js';
 import { hoyEn, poner, region } from './textos.js';
-import { Aviso, Boton, Tarjeta, claseCampo } from './piezas.jsx';
+import { Aviso, Boton, FilaMovil, MOVIL, Tarjeta, claseCampo } from './piezas.jsx';
 
 const MAX_MB = 200, MAX_TAMANO = MAX_MB * 1024 * 1024;
 const MAX_LISTA = 200;   // filas a la vez en la lista de elementos
@@ -422,11 +422,11 @@ function Resultado({ t, n, salida, modelo, planta, notas, nota, lang, alPresupue
     } catch (e) { console.error(e); setError(t.despiece.excelError); }
   }
   const fila = (nombre, x, total) => (
-    <tr key={nombre} className={total ? 'border-t border-white/30 font-bold text-white' : 'border-t border-white/10'}>
+    <Fragment key={nombre}><tr className={total ? 'border-t border-white/30 font-bold text-white' : 'border-t border-white/10'}>
       <th scope="row" className="px-2 py-2 text-left font-semibold text-white">{nombre}</th>
-      <td className="px-2">{n(x.elementos, 0)}</td><td className="px-2">{n(x.costadosM2)}</td><td className="px-2">{n(x.fondosM2)}</td>
+      <td className={`px-2 ${MOVIL}`}>{n(x.elementos, 0)}</td><td className={`px-2 ${MOVIL}`}>{n(x.costadosM2)}</td><td className={`px-2 ${MOVIL}`}>{n(x.fondosM2)}</td>
       <td className="px-2 text-white">{n(x.costadosM2 + x.fondosM2)}</td><td className="px-2">{n(x.volumenM3)}</td>
-    </tr>
+    </tr><FilaMovil columnas={3} datos={[[m.leyenda.costado, n(x.costadosM2)], [m.leyenda.fondo, n(x.fondosM2)]]} /></Fragment>
   );
   return (
     <div className="mt-8 border-t border-white/10 pt-6">
@@ -437,8 +437,8 @@ function Resultado({ t, n, salida, modelo, planta, notas, nota, lang, alPresupue
         ))}
       </dl>
       <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label={m.resultado}>
-        <table className="w-full min-w-[36rem] text-right text-sm tabular-nums">
-          <thead className="text-slate-400"><tr>{[c.categoria, c.elementos, c.costados, c.fondos, c.area, c.volumen].map((x, i) => <th key={x} scope="col" className={`px-2 py-2 font-semibold ${i ? '' : 'text-left'}`}>{x}</th>)}</tr></thead>
+        <table className="w-full text-right text-sm tabular-nums sm:min-w-[36rem]">
+          <thead className="text-slate-400"><tr>{[c.categoria, c.elementos, c.costados, c.fondos, c.area, c.volumen].map((x, i) => <th key={x} scope="col" className={`px-2 py-2 font-semibold ${i ? (i < 4 ? MOVIL : '') : 'text-left'}`}>{x}</th>)}</tr></thead>
           <tbody>
             {salida.categorias.map((x) => fila(m.categorias[x.categoria], x))}
             {salida.categorias.length > 1 && fila(m.total, { elementos: suma((x) => x.elementos), costadosM2: suma((x) => x.costadosM2), fondosM2: suma((x) => x.fondosM2), volumenM3: salida.volumenM3 }, true)}

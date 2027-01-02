@@ -3,7 +3,7 @@ import { ambiguo, numero, opciones } from './numero.js';
 import { leerPartidas } from './leerPartidas.js';
 import { cuantias, nombreTras } from './acero.js';
 import { poner, region } from './textos.js';
-import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+import { Aviso, Boton, Campo, MOVIL, Tarjeta, claseCampo } from './piezas.jsx';
 import { guardar, leerGuardado, useBorrador } from './recordar.js';
 
 const MAX_ERRORES = 5;
@@ -261,7 +261,6 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
 }
 
 // En el móvil solo caben la partida y su importe: lo demás va debajo del nombre.
-const MOVIL = 'max-sm:hidden';
 
 function Resultado({ t, lang, salida, excel, ocupado, irAPrecios }) {
   const d = t.presupuesto;

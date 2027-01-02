@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { leerTabla, marcasDe, nombreBarra, UNIDADES } from './leerTabla.js';
 import { numero } from './numero.js';
 import { leerPesos } from './leerPesos.js';
 import { aceroDe, cortesTexto, faltanEn, kgCompra, nombreTras, pesosUsados, sinPeso } from './acero.js';
 import { hoyEn, poner, region } from './textos.js';
-import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
+import { Aviso, Boton, Campo, FilaMovil, MOVIL, Tarjeta, claseCampo } from './piezas.jsx';
 import { useBorrador } from './recordar.js';
 
 const MAX_ERRORES = 5;
@@ -132,9 +132,12 @@ function Resultado({ t, lang, salida, nombre, elegida, setElegida, alPresupuesta
   const n = (v, dec = 0) => v.toLocaleString(reg, { minimumFractionDigits: dec, maximumFractionDigits: dec });
   const mejor = salida.planes.length > 1 ? masCorto(salida.planes) : null;
   const plan = salida.planes.find((p) => p.barraM === elegida);
+  const piezas = plan?.diametros.reduce((s, x) => s + x.piezas, 0);
   const largo = (m) => n(m, Number.isInteger(m) ? 0 : 2);
   const mm = (v) => `${n(v, Number.isInteger(v) ? 0 : 1)} mm`;
   const barra = (v) => { const r = nombreBarra(salida.rotulos, v); return r ? `${r} (${mm(v)})` : mm(v); };
+
+  const menudo = (x) => <FilaMovil columnas={3} datos={[[d.cols.piezas, n(x.piezas)], [d.cols.metros, n(x.metrosDemandados, 1)], [d.cols.kg, n(x.kg, 1)], [d.cols.chatarra, n(x.porcentajeChatarra, 2)]]} />;
 
   async function excel() {
     setError('');
@@ -167,23 +170,23 @@ function Resultado({ t, lang, salida, nombre, elegida, setElegida, alPresupuesta
         <>
           {plan.noCaben.length > 0 && <Aviso className="mt-5">{poner(d.faltanBarras, faltanEn(plan, n, salida.rotulos))}</Aviso>}
           <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label={d.resultado}>
-            <table className="w-full min-w-[42rem] text-right text-sm tabular-nums">
+            <table className="w-full text-right text-sm tabular-nums sm:min-w-[42rem]">
               <thead className="text-slate-400"><tr>
-                {Object.entries(d.cols).map(([k, c]) => <th key={k} scope="col" className={`px-2 py-2 font-semibold ${k === 'diametro' ? 'text-left' : ''}`}>{c}</th>)}
+                {Object.entries(d.cols).map(([k, c]) => <th key={k} scope="col" className={`px-2 py-2 font-semibold ${k === 'diametro' ? 'text-left' : k === 'varillas' || k === 'compra' ? '' : MOVIL}`}>{c}</th>)}
               </tr></thead>
               <tbody>
                 {plan.diametros.map((x) => (
-                  <tr key={x.diametroMm} className="border-t border-white/10">
+                  <Fragment key={x.diametroMm}><tr className="border-t border-white/10">
                     <th scope="row" className="px-2 py-2 whitespace-nowrap text-left font-semibold text-white">{barra(x.diametroMm)}</th>
-                    <td className="px-2">{n(x.piezas)}</td><td className="px-2">{n(x.metrosDemandados, 1)}</td><td className="px-2">{n(x.kgPorMetro, 3)}</td>
-                    <td className="px-2">{n(x.kg, 1)}</td><td className="px-2 text-white">{n(x.barras)}</td><td className="px-2 text-white">{n(kgCompra(x, plan.barraM), 1)}</td><td className="px-2">{n(x.porcentajeChatarra, 2)}</td>
-                  </tr>
+                    <td className={`px-2 ${MOVIL}`}>{n(x.piezas)}</td><td className={`px-2 ${MOVIL}`}>{n(x.metrosDemandados, 1)}</td><td className={`px-2 ${MOVIL}`}>{n(x.kgPorMetro, 3)}</td>
+                    <td className={`px-2 ${MOVIL}`}>{n(x.kg, 1)}</td><td className="px-2 text-white">{n(x.barras)}</td><td className="px-2 text-white">{n(kgCompra(x, plan.barraM), 1)}</td><td className={`px-2 ${MOVIL}`}>{n(x.porcentajeChatarra, 2)}</td>
+                  </tr>{menudo(x)}</Fragment>
                 ))}
                 <tr className="border-t border-white/30 font-bold text-white">
                   <th scope="row" className="px-2 py-2 text-left">{d.total}</th>
-                  <td className="px-2">{n(plan.diametros.reduce((s, x) => s + x.piezas, 0))}</td><td className="px-2">{n(plan.metrosDemandados, 1)}</td><td />
-                  <td className="px-2">{n(plan.kg, 1)}</td><td className="px-2">{n(plan.barras)}</td><td className="px-2">{n(plan.diametros.reduce((s, x) => s + kgCompra(x, plan.barraM), 0), 1)}</td><td className="px-2">{n(plan.porcentajeChatarra, 2)}</td>
-                </tr>
+                  <td className={`px-2 ${MOVIL}`}>{n(piezas)}</td><td className={`px-2 ${MOVIL}`}>{n(plan.metrosDemandados, 1)}</td><td className={MOVIL} />
+                  <td className={`px-2 ${MOVIL}`}>{n(plan.kg, 1)}</td><td className="px-2 text-white">{n(plan.barras)}</td><td className="px-2 text-white">{n(plan.diametros.reduce((s, x) => s + kgCompra(x, plan.barraM), 0), 1)}</td><td className={`px-2 ${MOVIL}`}>{n(plan.porcentajeChatarra, 2)}</td>
+                </tr>{menudo({ ...plan, piezas })}
               </tbody>
             </table>
           </div>

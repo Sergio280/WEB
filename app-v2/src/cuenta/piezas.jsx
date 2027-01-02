@@ -1,5 +1,14 @@
 import { useId } from 'react';
 
+/** Columnas que en el móvil no caben: van aparte, para no tener que desplazar la tabla. */
+export const MOVIL = 'max-sm:hidden';
+/** La fila que las lleva, bajo la suya. `datos`: [rótulo, valor][] */
+export const FilaMovil = ({ columnas, datos }) => (
+  <tr className="text-left font-normal text-slate-400 sm:hidden"><td colSpan={columnas} className="px-2 pb-2">
+    {datos.map(([k, v], i) => <span key={k}>{i > 0 && ' · '}<span className="whitespace-nowrap">{k}: {v}</span></span>)}
+  </td></tr>
+);
+
 export function Tarjeta({ titulo, nota, className = '', children }) {
   return (
     <section className={`min-w-0 rounded-2xl border border-white/10 bg-ink-800 p-5 sm:p-6 ${className}`}>
