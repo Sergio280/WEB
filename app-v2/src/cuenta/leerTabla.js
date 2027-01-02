@@ -151,7 +151,8 @@ function encabezado(celdas) {
  *          `filas[i]` es la línea del texto de la que sale `piezas[i]`; `rotulos`, cómo llama a cada diámetro.
  */
 export function leerTabla(texto, unidad = 'm') {
-  const piezas = [], filas = [], errores = [], rotulos = {};
+  const piezas = [], filas = [], rotulos = {};
+  let errores = [];
   const lineas = lineasDe(sinFracciones(String(texto || '')));
   // «1,500» barras son mil quinientas: no las hay de una y media. «1,000» podría ser 1 con tres decimales,
   // salvo que otra fila lleve una cantidad sin ellos («350»).
@@ -174,6 +175,8 @@ export function leerTabla(texto, unidad = 'm') {
       const codigo = suyo === 'dudoso' ? 'orden_columnas' : enTitulo && enTitulo !== unidad ? 'unidad_columna' : null;
       if (codigo) return { piezas: [], filas: [], errores: [{ fila: i + 1, codigo, ...(codigo === 'unidad_columna' && { unidad: enTitulo }) }], rotulos };
       orden = suyo;
+      // Lo que había justo encima sin un solo dato de barra es el título de esta hoja («Losa 2», la fecha…).
+      errores = errores.filter((e) => !e.titulo || e.fila < (filas.at(-1) ?? 0));
       continue;
     }
     const [d, l, n, ...resto] = orden ? orden.map((k) => celdas[k] ?? '') : celdas;
@@ -187,7 +190,7 @@ export function leerTabla(texto, unidad = 'm') {
       : !(longitudM > 0 && longitudM < Infinity) ? 'longitud_invalida'
       : !(Number.isInteger(cantidad) && cantidad > 0) ? 'cantidad_invalida'
       : miles && /000$/.test(n.trim()) && !sinDecimales ? 'numero_ambiguo' : null;
-    if (codigo) errores.push({ fila: i + 1, codigo });
+    if (codigo) errores.push({ fila: i + 1, codigo, titulo: Number.isNaN(diametroMm) && !(longitudM > 0) && !(cantidad > 0) });
     else {
       piezas.push({ diametroMm, longitudM, cantidad, marca: resto.join(' ').trim() });
       filas.push(i + 1);
@@ -195,5 +198,5 @@ export function leerTabla(texto, unidad = 'm') {
       if (r) rotulos[diametroMm] ??= r;
     }
   }
-  return { piezas, filas, errores, rotulos };
+  return { piezas, filas, errores: errores.map(({ fila, codigo }) => ({ fila, codigo })), rotulos };
 }

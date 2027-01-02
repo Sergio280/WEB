@@ -74,7 +74,8 @@ export function leerPartidas(texto, sinDecimales = false) {
     if (eraPrimera && c && p && Number.isNaN(cantidad) && Number.isNaN(precio)) return;
     const codigo = p === undefined ? 'columnas_partida' : !descripcion ? 'descripcion_partida' : !(cantidad > 0) ? 'cantidad_partida' : !(precio >= 0) ? 'precio_partida'
       : !decimal && (ambiguo(c) || (ambiguo(p) && !sinDecimales)) ? 'numero_ambiguo' : null;
-    if (codigo) errores.push({ fila: i + 1, codigo, rotulo: Number.isNaN(cantidad) && Number.isNaN(precio) && !(descripcion && /^\D{1,2}[\d²³]?$|^(und|glb|pza|est)\.?$/i.test(unidad)) });
+    const sinCantidad = Number.isNaN(cantidad), sinPrecio = Number.isNaN(precio), conUnidad = /^\D{1,2}[\d²³]?$|^(und|glb|pza|est)\.?$/i.test(unidad);
+    if (codigo) errores.push({ fila: i + 1, codigo, rotulo: descripcion ? sinCantidad && sinPrecio && !conUnidad : sinCantidad || sinPrecio });
     else { partidas.push({ descripcion, unidad, cantidad, precio }); filas.push(i + 1); }
   });
   return { partidas, filas, errores: errores.map(({ fila, codigo }) => ({ fila, codigo })) };

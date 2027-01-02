@@ -284,3 +284,11 @@ test('al traer otro modelo cambia el nombre que puso el anterior, no el que escr
   assert.deepEqual(nombreTras('Edificio Lima', 'A', 'B'), {});
   assert.deepEqual(nombreTras('A', 'A', ''), {});   // un despiece pegado a mano, sin nombre
 });
+
+test('varias hojas seguidas: el título de cada una no es un error, una barra a medias sí', () => {
+  const hoja = (n, ...f) => [`Losa ${n}`, 'Fecha\t15/03/2024', 'Ø\tMarca\tLongitud (m)\tCantidad', ...f];
+  const lee = (...h) => { const r = leerTabla(h.flat().join('\n'), 'm'); return [r.piezas.length, r.errores]; };
+  assert.deepEqual(lee(hoja(1, '1/2"\tL-1\t3.20\t40'), hoja(2, '3/8"\tL-2\t2.10\t15')), [2, []]);
+  assert.deepEqual(lee(hoja(1, '1/2"\tL-1\t3.20\t40', '1/2"\tL-1\t\t'), hoja(2, '3/8"\tL-2\t2.10\t15')), [2, [{ fila: 5, codigo: 'longitud_invalida' }]]);
+  assert.deepEqual(lee(hoja(1, '1/2"\tL-1\t3.20\t40', '\tL-1\t4.10\t8'), hoja(2, '3/8"\tL-2\t2.10\t15')), [2, [{ fila: 5, codigo: 'diametro_invalido' }]]);
+});
