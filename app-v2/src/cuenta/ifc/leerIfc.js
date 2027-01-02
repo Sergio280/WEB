@@ -21,6 +21,8 @@ const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE
 
 // Apoyadas en el terreno: solo llevan encofrado en el borde, como un falso piso en BIMS.
 const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|footing|solera|on grade|bodenplatte|blinding|solado|falso\s?piso|contrapiso/i;
+/** Como en BIMS, solo se encofra por los lados. Sin «solera»: una viga solera corona un muro. */
+const VIGA_DE_CIMENTACION = /cimenta|cimiento|zapata|funda[cçm]|foundation|footing|grade beam|ground beam|baldrame/i;
 
 /** Los tableros que dibuja BIMS en Revit («Encofrado 18mm») salen al IFC como muros y suelos: no son estructura. */
 const ES_TABLERO = /encofrad|cimbra|formwork|shuttering|cof+rage|schalung|f[oô]rma de madeira/i;
@@ -71,7 +73,7 @@ function acercar(elementos) {
  * @param alEmpezar (id) => void antes de dibujar cada pieza, para saber cuál se atasca
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
- *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `suelo`: losa que parece apoyada en el terreno.
+ *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `suelo`: lo que era («losas», «vigas») si parece apoyado en el terreno.
  */
 export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar = () => {} } = {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
@@ -104,6 +106,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
       const yo = identidad(l, tipo), { nombre } = yo;
       let c = categoria;
       if (c === 'losas' && (predefinido === 'BASESLAB' || DE_CIMENTACION.test(nombre))) c = 'cimentacion';
+      else if (c === 'vigas' && VIGA_DE_CIMENTACION.test(nombre)) c = 'cimentacion';
       else if (c === 'losas' && predefinido === 'LANDING') c = 'escaleras';
       ficha.set(id, { ...yo, categoria: c });
     }
@@ -226,6 +229,6 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   acercar(elementos);
   for (const e of elementos) if (ES_TABLERO.test(e.nombre) && !pareceConcreto(e.material)) e.categoria = '';
   const enSuelo = sobreElTerreno(elementos);
-  for (const e of elementos) if (enSuelo.has(e.id)) { e.categoria = 'cimentacion'; e.suelo = true; }
+  for (const e of elementos) if (enSuelo.has(e.id)) { e.suelo = e.categoria; e.categoria = 'cimentacion'; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }

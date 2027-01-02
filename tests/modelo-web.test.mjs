@@ -147,6 +147,11 @@ test('reconoce la losa apoyada en el terreno, y solo esa', () => {
   assert.deepEqual(suelos([pieza('muros', 0, 0, 0, 10, 0.2, 2.8), pieza('muros', 0, 0, 3, 10, 0.2, 5.8), pieza('losas', 0, -1.5, 2.8, 10, 0, 3)]), []);
   // Una azotea con muchos parapetos sobre cuatro columnas.
   assert.deepEqual(suelos(columnas(0, 2.8), piso(2.8), Array.from({ length: 50 }, (_, i) => pieza('muros', i / 5, 0, 3, i / 5 + 0.2, 0.2, 4.2))), []);
+  // Las vigas que unen las zapatas y las que quedan bajo la solera, sí; las de la planta de arriba, no.
+  const viga = (z0, z1) => pieza('vigas', 0.3, 0, z0, 10, 0.3, z1);
+  assert.deepEqual(cerca0(suelos([...casa(), pieza('cimentacion', 9.5, -0.5, -2, 10.8, 0.8, -1.5), viga(-1.9, -1.5), viga(-0.8, -0.2), viga(2.3, 2.8)])), [-0.2, -1.9, -0.8]);
+  // Un contrapiso en la planta alta cuenta como cimentación, pero no mete en el suelo a la viga que tiene debajo.
+  assert.deepEqual(cerca0(suelos([...casa(), viga(2.3, 2.8), pieza('cimentacion', 0, 0, 3, 10.3, 10.3, 3.05)])), [-0.2]);
   // Una losa suelta, o la tapa de unas columnas: nada sigue por encima.
   assert.deepEqual(suelos([piso(0)]), []);
   assert.deepEqual(suelos(columnas(0, 1), piso(1)), []);

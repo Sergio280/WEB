@@ -178,7 +178,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const revisar = (cuales) => { elegirDeLista(elementos.indexOf(cuales[0])); refElegido.current?.focus(); };
   const dejar = (cuales) => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, ''])) }));
   const enSuelo = aMedir.filter((e) => e.suelo && !(e.id in cambios));
-  const contarFondo = al(() => setCambios((s) => ({ ...s, ...Object.fromEntries(enSuelo.map((e) => [e.id, 'losas'])) })));
+  const contarFondo = al(() => setCambios((s) => ({ ...s, ...Object.fromEntries(enSuelo.map((e) => [e.id, e.suelo])) })));
   const lejanos = aMedir.filter((e) => e.lejos && !(e.id in cambios));   // engordan el total sin que se vean
   const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
