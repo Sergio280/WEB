@@ -44,7 +44,7 @@ export const TEXTOS = {
     perfil: { titulo: 'Perfil', nombre: 'Nombre', empresa: 'Empresa', correo: 'Correo', guardar: 'Guardar', guardando: 'Guardando…', guardado: 'Guardado' },
     despiece: {
       titulo: 'Despiece de acero', desc: 'Pega tu lista de barras y calcula cuántas varillas comprar y cómo cortarlas.',
-      lista: 'Lista de barras', ayuda: 'Cuatro columnas: diámetro, longitud, cantidad y marca (opcional). Puedes copiarlas desde Excel; con su encabezado, en cualquier orden. Acepta mm, pulgadas (1/2") y número de barra (#4). Las hojas que exporta BIMS (Piezas del despiece y planilla de doblado) se pegan tal cual.',
+      lista: 'Lista de barras', ayuda: 'Cuatro columnas: diámetro, longitud, cantidad y marca (opcional). Puedes copiarlas desde Excel; con su encabezado, en cualquier orden. Acepta mm, pulgadas (1/2") y número de barra (#4). Las hojas que exporta BIMS (Piezas del despiece y planilla de armadura) se pegan tal cual.',
       traido: 'Trajimos las barras de tu modelo, con los largos en mm. Revisa el largo de las varillas que vas a comprar y calcula.',
       ejemplo: 'Usar un ejemplo', textoEjemplo: EJEMPLO.es + FILAS, unidad: 'Longitudes en',
       barras: 'Largo de las varillas (m)', barrasAyuda: 'Hasta 4, separadas por espacios. Ejemplo: 9 12',
@@ -70,7 +70,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Presupuesto de estructura', desc: 'Pon tus metrados y tus precios: BIMS arma los análisis de precios unitarios y el presupuesto con las reglas de tu país.',
       pais: 'País', moneda: 'Moneda', nombre: 'Nombre del proyecto (opcional)', pie: 'Porcentajes',
-      usos: 'Usos de cada tablero', vez: 'veces', usosAyuda: 'Si modulaste el encofrado con BIMS, son las «Puestas» de Ciclos de Vaciado.',
+      usos: 'Usos de cada tablero', vez: 'veces', usosAyuda: 'Cuántas veces usas el mismo tablero antes de cambiarlo. Reparte su costo entre esos usos.',
       desperdicio: 'Desperdicio', desperdicioAyuda: 'Si calculas antes el despiece, puedes traer de ahí el peso y el desperdicio.',
       precios: 'Precios de los insumos ({moneda})', preciosAyuda: 'El costo por hora incluye las cargas sociales. Lo que escribes se recuerda solo en este navegador.',
       cuantia: 'Por m³ de concreto:', cuantias: { acero: 'de acero', encofrado: 'de encofrado' }, cuantiaAyuda: 'Si no te cuadra, revisa las unidades de los metrados.',
@@ -202,7 +202,7 @@ export const TEXTOS = {
     perfil: { titulo: 'Profile', nombre: 'Name', empresa: 'Company', correo: 'Email', guardar: 'Save', guardando: 'Saving…', guardado: 'Saved' },
     despiece: {
       titulo: 'Rebar cutting list', desc: 'Paste your bar list and get how many stock bars to buy and how to cut them.',
-      lista: 'Bar list', ayuda: 'Four columns: diameter, length, quantity and mark (optional). You can copy them from Excel; with their headings, in any order. Accepts mm, inches (1/2") and bar numbers (#4). The sheets BIMS exports (cutting list pieces and bending schedule) can be pasted as they are.',
+      lista: 'Bar list', ayuda: 'Four columns: diameter, length, quantity and mark (optional). You can copy them from Excel; with their headings, in any order. Accepts mm, inches (1/2") and bar numbers (#4). The sheets BIMS exports (Pieces from the cutting schedule, and the rebar schedule) can be pasted as they are.',
       traido: 'We brought in the bars from your model, with lengths in mm. Check the length of the stock bars you will buy, then calculate.',
       ejemplo: 'Use an example', textoEjemplo: EJEMPLO.en + FILAS, unidad: 'Lengths in',
       barras: 'Stock bar lengths (m)', barrasAyuda: 'Up to 4, separated by spaces. Example: 6 12',
@@ -228,7 +228,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Structural budget', desc: 'Enter your quantities and prices: BIMS builds the unit price analyses and the budget with your country’s rules.',
       pais: 'Country', moneda: 'Currency', nombre: 'Project name (optional)', pie: 'Percentages',
-      usos: 'Uses of each panel', vez: 'times', usosAyuda: 'If you modulated the formwork with BIMS, this is the “Uses” figure from Pour Cycles.',
+      usos: 'Uses of each panel', vez: 'times', usosAyuda: 'How many times you use the same panel before replacing it. Its cost is spread over those uses.',
       desperdicio: 'Waste', desperdicioAyuda: 'If you run the cutting list first, you can bring the weight and waste from there.',
       precios: 'Resource prices ({moneda})', preciosAyuda: 'Hourly costs include social charges. What you type is remembered only in this browser.',
       cuantia: 'Per m³ of concrete:', cuantias: { acero: 'of steel', encofrado: 'of formwork' }, cuantiaAyuda: 'If that looks wrong, check the units of your quantities.',

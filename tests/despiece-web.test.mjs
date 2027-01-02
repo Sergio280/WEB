@@ -292,3 +292,18 @@ test('varias hojas seguidas: el título de cada una no es un error, una barra a 
   assert.deepEqual(lee(hoja(1, '1/2"\tL-1\t3.20\t40', '1/2"\tL-1\t\t'), hoja(2, '3/8"\tL-2\t2.10\t15')), [2, [{ fila: 5, codigo: 'longitud_invalida' }]]);
   assert.deepEqual(lee(hoja(1, '1/2"\tL-1\t3.20\t40', '\tL-1\t4.10\t8'), hoja(2, '3/8"\tL-2\t2.10\t15')), [2, [{ fila: 5, codigo: 'diametro_invalido' }]]);
 });
+
+test('lee la planilla de armadura de BIMS 1.3.7, también las barras por metros corridos', () => {
+  const fila = (...x) => x.join('\t');
+  const hoja = ['Planilla de armadura', 'Edificio Los Álamos  ·  V-101', 'Fecha: 02/01/2027   Revisión: B', '',
+    fila('Marca', 'Grupo', 'Capa', 'Ø (mm)', 'Acero', 'Por grupo', 'Veces', 'Total', 'Long. (mm)', 'Total (m)', 'kg/m', 'Peso (kg)', 'Forma', 'A', 'B', 'Mandril (mm)', 'Comentario', 'Croquis (mm)'),
+    fila('01', 'Losa', '1S', '12.7', 'A615 Gr60', '4', '2', '8', '3200', '25.6', '0.994', '25.45', '00', '3200', '', '', '', ''),
+    fila('02', 'Losa', '1S', '9.5', 'A615 Gr60', '', '', '', '120000', '120', '0.56', '67.2', '00', '', '', '', '', ''),
+    fila('Peso total', '', '', '', '', '', '', '', '', '', '', '92.65', '', '', '', '', '', '')];
+  const { piezas, errores } = leerTabla(hoja.join('\n'), 'mm');
+  assert.deepEqual(errores, []);
+  assert.deepEqual(piezas.map((p) => [p.marca, p.diametroMm, p.longitudM, p.cantidad]), [['01', 12.7, 3.2, 8], ['02', 9.5, 120, 1]]);
+  // En una lista cualquiera, una cantidad en blanco sigue siendo un error.
+  assert.deepEqual(leerTabla('12\t3200\t4', 'm').errores, [{ fila: 1, codigo: 'longitud_invalida' }]);
+  assert.deepEqual(leerTabla('Ø (mm)\tLongitud (m)\tCantidad\n12\t3.2\t').errores, [{ fila: 2, codigo: 'cantidad_invalida' }]);
+});

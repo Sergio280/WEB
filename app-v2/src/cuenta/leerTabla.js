@@ -7,6 +7,7 @@ import { ambiguo, numero } from './numero.js';
 const OCTAVOS = { 2: 6.35, 3: 9.53, 4: 12.7, 5: 15.88, 6: 19.05, 7: 22.23, 8: 25.4, 9: 28.65, 10: 32.26, 11: 35.81, 14: 43, 18: 57.33 };
 const enPulgadas = (pulg) => OCTAVOS[pulg * 8] ?? Math.round(pulg * 2540) / 100;
 const DIAMETRO_MIN = 4;
+const LARGO_MAX = 100;   // m: más es una unidad mal elegida
 
 /** Diámetro en mm: «12», «Ø12 mm», «1/2"», «1 3/8"», «#4». NaN si no se entiende. */
 export function diametro(s) {
@@ -118,7 +119,7 @@ const ES = {
 /** Un título de columna, sin tildes y en minúsculas. */
 export const tituloLimpio = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[°º]/g, ' ').trim();
 
-/** Qué columna es cada dato según el encabezado: [diámetro, longitud, cantidad, marca]; null si no dice nada; 'dudoso' si no basta para saberlo. */
+/** Qué columna es cada dato según el encabezado: [diámetro, longitud, cantidad, marca, «Por grupo»]; null si no dice nada; 'dudoso' si no basta para saberlo. */
 function ordenDe(titulos) {
   const t = titulos.map(tituloLimpio);
   const cuales = (r, no) => t.flatMap((x, i) => (r.test(x) && !no?.test(x) ? [i] : []));
@@ -126,9 +127,10 @@ function ordenDe(titulos) {
   const d = cuales(ES.diametro).slice(0, 1), largos = cuales(ES.longitud, /total|parcial/), cantidades = cuales(ES.cantidad, ES.veces);
   const l = una(largos, /corte|cut/), totales = cantidades.filter((i) => /total/.test(t[i]));
   // La planilla de BIMS: «Por grupo», «Veces» y «Total». Sin «Por grupo» al lado, un «Total» a secas pueden ser metros.
-  if (t.some((x) => /^(por grupo|per group)$/.test(x))) totales.push(...cuales(/^total$/));
+  const porGrupo = t.findIndex((x) => /^(por grupo|per group)$/.test(x));
+  if (porGrupo >= 0) totales.push(...cuales(/^total$/));
   const n = totales.length || cuales(ES.veces).length ? totales : una(cantidades, /total/);
-  if (d.length && l.length === 1 && n.length === 1) return [d[0], l[0], n[0], cuales(ES.marca).find((i) => ![d[0], l[0], n[0]].includes(i)) ?? -1];
+  if (d.length && l.length === 1 && n.length === 1) return [d[0], l[0], n[0], cuales(ES.marca).find((i) => ![d[0], l[0], n[0]].includes(i)) ?? -1, porGrupo];
   const enSuSitio = [d, largos, cantidades].every((c, k) => c.every((i) => i === k));
   return enSuSitio && !cuales(ES.veces).length ? null : 'dudoso';
 }
@@ -179,7 +181,9 @@ export function leerTabla(texto, unidad = 'm') {
       errores = errores.filter((e) => !e.titulo || e.fila < (filas.at(-1) ?? 0));
       continue;
     }
-    const [d, l, n, ...resto] = orden ? orden.map((k) => celdas[k] ?? '') : celdas;
+    const [d, l, cuantas, ...resto] = orden ? orden.slice(0, 4).map((k) => celdas[k] ?? '') : celdas;
+    // BIMS deja sin cantidad las barras por metros corridos: una línea con todo su largo.
+    const corrida = !cuantas && orden?.[4] >= 0 && !celdas[orden[4]], n = corrida ? '1' : cuantas;
     if (orden && !d && !l) continue;   // un total o un subtítulo: no dice ni barra ni largo
     sinDecimales ??= tabla.some((x) => /^\d{1,3}$/.test(x?.[orden ? orden[2] : 2] ?? ''));
 
@@ -187,7 +191,7 @@ export function leerTabla(texto, unidad = 'm') {
     const longitudM = Math.round(enMetros(l, unidad) * 1e4) / 1e4;
     const miles = ambiguo(n), cantidad = numero(miles ? n.replace(/[.,]/, '') : n);
     const codigo = Number.isNaN(diametroMm) ? 'diametro_invalido'
-      : !(longitudM > 0 && longitudM < Infinity) ? 'longitud_invalida'
+      : !(longitudM > 0 && longitudM <= (corrida ? Infinity : LARGO_MAX)) ? 'longitud_invalida'
       : !(Number.isInteger(cantidad) && cantidad > 0) ? 'cantidad_invalida'
       : miles && /000$/.test(n.trim()) && !sinDecimales ? 'numero_ambiguo' : null;
     if (codigo) errores.push({ fila: i + 1, codigo, titulo: Number.isNaN(diametroMm) && !(longitudM > 0) && !(cantidad > 0) });
