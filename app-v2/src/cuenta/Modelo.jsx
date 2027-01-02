@@ -43,7 +43,7 @@ function leer(ifc, alAvanzar, refCancelar, alTardar) {
       }, PULSO_MS);
       w.postMessage({ ifc, saltar });
     };
-    refCancelar.current = () => fin(no, Object.assign(new Error('cancelado'), { cancelado: true }));
+    refCancelar.current = () => fin(no, new Error('cancelado'));
     empezar();
   });
 }
@@ -61,6 +61,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const [espera, setEspera] = useState('');          // 'lento': una pieza tarda · 'saltando': se lee el modelo sin ella
   const [modelo, setModelo] = useState(null);        // { nombre, elementos, plantas, escena }
   const [materiales, setMateriales] = useState(new Set());
+  const [puestos, setPuestos] = useState(new Set());      // materiales que ya están ahí al vaciar: tapan y no se miden
   const [cambios, setCambios] = useState({});        // id del elemento → categoría elegida a mano ('' = no medir)
   const [planta, setPlanta] = useState('');
   const [verResto, setVerResto] = useState(true);
@@ -73,12 +74,14 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const [avance, setAvance] = useState('');          // «Calculando 2 de 5…» en los modelos que van por trozos
   const [error, setError] = useState('');
   const [sin3d, setSin3d] = useState(false);
+  const refTurno = useRef(0);   // cada lectura tiene su turno: al cancelar, lo que llegue de la anterior ya no cuenta
   const refLienzo = useRef(null), refEscena = useRef(null), refCancelar = useRef(null), refResultado = useRef(null), refElegido = useRef(null);
   useEffect(() => () => refCancelar.current?.(), []);
 
   const elementos = modelo?.elementos;
   const categoriaDe = (e) => cambios[e.id] ?? e.categoria;
   const seMide = (e) => (e.id in cambios ? cambios[e.id] !== '' : CATEGORIAS.includes(e.categoria) && materiales.has(e.material));
+  const yaPuesto = (e) => !seMide(e) && !materiales.has(e.material) && puestos.has(e.material);
   const enPlanta = (e) => planta === '' || e.planta === Number(planta);
 
   async function abrir(archivo) {
@@ -87,30 +90,37 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     if (!/\.ifc(zip)?$/i.test(archivo.name)) return setError(m.soloIfc);
     const pesado = poner(m.pesado, { n: MAX_MB });
     if (archivo.size > MAX_TAMANO) return setError(pesado);
+    const turno = ++refTurno.current, vale = () => turno === refTurno.current;
     let ifc = archivo;
     setLectura(0); setEspera('');
     try {
       if (/zip$/i.test(archivo.name)) ifc = await abrirIfcZip(await archivo.arrayBuffer(), MAX_TAMANO);
       if (!(await ifc.slice(0, 400).text()).includes('ISO-10303-21')) throw new Error('no es un IFC');
-    } catch (e) { setLectura(null); return setError(e.codigo === 'pesado' ? pesado : m.ilegible); }
+    } catch (e) { if (vale()) { setLectura(null); setError(e.codigo === 'pesado' ? pesado : m.ilegible); } return; }
+    if (!vale()) return;
     setModelo(null); setSalida(null); setElegido(-1); setCambios({}); setPlanta(''); setBusca(''); setIguales(false); setVerResto(true); setSin3d(false);
     try {
       const [leido, escena] = await Promise.all([leer(ifc, setLectura, refCancelar, setEspera), import('./ifc/escena.js')]);
+      if (!vale()) return;
       if (!leido.elementos.length && !leido.acero.barras.length) throw new Error('vacío');
-      setMateriales(materialesIniciales(leido.elementos));
+      setMateriales(materialesIniciales(leido.elementos)); setPuestos(new Set());
       setModelo({ nombre: archivo.name.replace(/\.ifc(zip)?$/i, ''), ...leido, escena });
-    } catch (e) { if (!e.cancelado) { console.error('[modelo]', e); setError(m.ilegible); } }
+    } catch (e) { if (!vale()) return; console.error('[modelo]', e); setError(m.ilegible); }
     setLectura(null);
   }
 
   async function abrirEjemplo() {
     setError(''); setLectura(0);   // ya mientras se descarga: el botón desaparece y no se pide dos veces
+    const turno = ++refTurno.current;
     try {
       const r = await fetch(`/ejemplo/edificio-${lang}.ifczip`);
       if (!r.ok) throw new Error(String(r.status));
-      abrir(new File([await r.arrayBuffer()], `${m.ejemploNombre}.ifczip`));
-    } catch { setLectura(null); setError(t.errores.conexion); }
+      const datos = await r.arrayBuffer();
+      if (turno === refTurno.current) abrir(new File([datos], `${m.ejemploNombre}.ifczip`));
+    } catch { if (turno === refTurno.current) { setLectura(null); setError(t.errores.conexion); } }
   }
+
+  const cancelar = () => { refTurno.current++; refCancelar.current?.(); setLectura(null); };
 
   // ── La escena sigue al estado ──
   useEffect(() => {
@@ -140,7 +150,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
 
   // Un resultado que ya no corresponde a lo elegido confunde: se quita al cambiar algo.
   const al = (f) => (v) => { f(v); setSalida(null); };
-  const marcar = al((nombre) => setMateriales((s) => { const n = new Set(s); if (!n.delete(nombre)) n.add(nombre); return n; }));
+  const alternar = (poner) => al((nombre) => poner((s) => { const n = new Set(s); if (!n.delete(nombre)) n.add(nombre); return n; }));
+  const marcar = alternar(setMateriales), marcarPuesto = alternar(setPuestos);
   const cambiarPlanta = al((v) => {
     setPlanta(v); setElegido(-1);
     refEscena.current?.centrar((i) => v === '' || elementos[i].planta === Number(v));
@@ -158,6 +169,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     for (const e of elementos || []) if (e.categoria) cuenta.set(e.material, (cuenta.get(e.material) || 0) + 1);
     return [...cuenta].sort((a, b) => b[1] - a[1]);
   }, [elementos]);
+  const otros = lista.filter(([nombre]) => !materiales.has(nombre));
+  const yaPuestos = otros.map(([nombre]) => nombre).filter((x) => puestos.has(x));
   const aMedir = (elementos || []).filter((e) => seMide(e) && enPlanta(e));
   // Concreto que no entra en la cuenta. Lo que el cliente ya ha decidido deja de avisarse.
   const aparte = (elementos || []).filter((e) => enPlanta(e) && !(e.id in cambios) && sinMedir(e, materiales));
@@ -172,7 +185,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     setError(''); setSalida(null); setOcupado(true);
     try {
       const r = await medirModelo(elementos.map((e) => ({ ...e, categoria: categoriaDe(e) })), seMide, enPlanta,
-        (datos, sigue) => pedir('encofrado', datos, sigue), (i, de) => setAvance(de > 1 ? poner(m.calculandoParte, { i, de }) : ''));
+        (datos, sigue) => pedir('encofrado', datos, sigue), (i, de) => setAvance(de > 1 ? poner(m.calculandoParte, { i, de }) : ''), undefined, yaPuesto);
       setSalida(r); setVerEncofrado(true); setVerResto(false); setElegido(-1);
       requestAnimationFrame(() => refResultado.current?.focus({ preventScroll: true }));
     } catch (e) { setError(alFallar(e)); }
@@ -188,6 +201,17 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const buscado = busca.trim().toLowerCase();
   const filas = (elementos || []).map((e, i) => [e, i]).filter(([e]) => (e.categoria || sinMedir(e, materiales)) && enPlanta(e) && (!buscado || `${e.nombre} ${e.tipo} ${e.material}`.toLowerCase().includes(buscado)));
   const check = 'h-4 w-4 shrink-0 accent-brand-500';
+
+  const casillas = (filas, marcados, alMarcar) => (
+    <div className="max-h-52 space-y-1.5 overflow-auto rounded-lg border border-white/10 p-3">
+      {filas.map(([nombre, cuantos]) => (
+        <label key={nombre} className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className={`${check} mt-0.5`} checked={marcados.has(nombre)} onChange={() => alMarcar(nombre)} />
+          <span className="min-w-0 flex-1 break-words">{nombre || m.sinMaterial}</span><span className="tabular-nums text-slate-400">{n(cuantos, 0)}</span>
+        </label>
+      ))}
+    </div>
+  );
 
   const cajaAcero = acero?.cantidad > 0 && (
     <div className="rounded-xl border border-white/10 p-4 text-sm text-slate-300">
@@ -219,7 +243,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
           {/* El aviso se anuncia una vez; el porcentaje, que cambia sin parar, va en la barra. */}
           <p role="status" className="text-sm text-slate-300">{m[espera || 'leyendo']}</p>
           <progress value={lectura} max={1} aria-label={m.leyendo} className="h-2 min-w-32 flex-1 accent-brand-500" />
-          <Boton type="button" tono="suave" onClick={() => refCancelar.current?.()}>{m.cancelar}</Boton>
+          <Boton type="button" tono="suave" onClick={cancelar}>{m.cancelar}</Boton>
         </div>
       )}
       {error && <Aviso tipo="error" className="mt-4">{error}</Aviso>}
@@ -280,17 +304,16 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
             </div>
             <fieldset className="min-w-0">
               <legend className="mb-1.5 text-sm font-semibold text-slate-200">{m.materiales}</legend>
-              <div className="max-h-52 space-y-1.5 overflow-auto rounded-lg border border-white/10 p-3">
-                {lista.length === 0 && <p className="text-sm text-slate-400">{m.sinEstructura}</p>}
-                {lista.map(([nombre, cuantos]) => (
-                  <label key={nombre} className="flex items-start gap-2 text-sm">
-                    <input type="checkbox" className={`${check} mt-0.5`} checked={materiales.has(nombre)} onChange={() => marcar(nombre)} />
-                    <span className="min-w-0 flex-1 break-words">{nombre || m.sinMaterial}</span><span className="tabular-nums text-slate-400">{n(cuantos, 0)}</span>
-                  </label>
-                ))}
-              </div>
+              {lista.length === 0 ? <p className="text-sm text-slate-400">{m.sinEstructura}</p> : casillas(lista, materiales, marcar)}
               <p className="mt-1 text-xs text-slate-400">{m.materialesAyuda}</p>
             </fieldset>
+            {otros.length > 0 && (
+              <fieldset className="min-w-0">
+                <legend className="mb-1.5 text-sm font-semibold text-slate-200">{m.puestos}</legend>
+                {casillas(otros, puestos, marcarPuesto)}
+                <p className="mt-1 text-xs text-slate-400">{m.puestosAyuda}</p>
+              </fieldset>
+            )}
 
             <div ref={refElegido} tabIndex={-1} className="rounded-xl border border-white/10 bg-ink-900 p-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-400" aria-live="polite">
               {actual ? (
@@ -341,13 +364,13 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
         </div>
       )}
 
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} lang={lang} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} puestos={yaPuestos.length ? poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }) : ''} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );
 }
 
-function Resultado({ t, n, salida, modelo, planta, lang, alPresupuestar }) {
+function Resultado({ t, n, salida, modelo, planta, puestos, lang, alPresupuestar }) {
   const m = t.modelo, c = m.cols;
   const [error, setError] = useState('');
   const suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
@@ -358,7 +381,7 @@ function Resultado({ t, n, salida, modelo, planta, lang, alPresupuestar }) {
       const [{ descargar }, { hojasEncofrado }] = await Promise.all([import('./libro.js'), import('./excelEncofrado.js')]);
       // Un Excel de una sola planta tiene que decirlo: si no, parece el edificio entero.
       const piso = modelo.plantas[planta]?.nombre;
-      await descargar(hojasEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, hoyEn(lang)]), [m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - '));
+      await descargar(hojasEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, puestos, hoyEn(lang)].filter(Boolean)), [m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - '));
     } catch (e) { console.error(e); setError(t.despiece.excelError); }
   }
   const fila = (nombre, x, total) => (
@@ -388,6 +411,7 @@ function Resultado({ t, n, salida, modelo, planta, lang, alPresupuestar }) {
       {salida.abiertos.length > 0 && (
         <Aviso className="mt-4">{poner(m.abiertos, { n: salida.abiertos.length })} {salida.abiertos.slice(0, 5).map((i) => salida.medidos[i].nombre || salida.medidos[i].tipo).join('; ')}{salida.abiertos.length > 5 && '…'}</Aviso>
       )}
+      {puestos && <p className="mt-4 break-words text-sm text-slate-300">{puestos}</p>}
       {salida.volumenCompartidoM3 >= 0.01 && <p className="mt-4 text-sm text-slate-300">{poner(m.compartido, { n: n(salida.volumenCompartidoM3) })}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
         <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias), modelo.nombre)}>{m.presupuestar}</Boton>

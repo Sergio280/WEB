@@ -1,5 +1,5 @@
-// Prepara lo que viaja al servidor: solo la geometría del concreto que se mide y la de
-// sus vecinos de otras plantas. Ni el archivo, ni nombres, ni materiales.
+// Prepara lo que viaja al servidor: solo la geometría del concreto que se mide, la de sus
+// vecinos de otras plantas y la de lo ya puesto que toca. Ni el archivo, ni nombres, ni materiales.
 import { CATEGORIAS } from './concreto.js';
 
 /** La función de Netlify no admite más de 6 MB por petición. */
@@ -42,9 +42,10 @@ const MAX_TROZOS = 20;
 const MAX_NUMEROS_PANOS = 2_500_000;   // más no se dibuja con soltura
 const grande = () => Object.assign(new Error('modelo_grande'), { codigo: 'modelo_grande' });
 
-const preparar = (elementos, esConcreto, medir) => elementos.filter((e) => CATEGORIAS.includes(e.categoria) && esConcreto(e)).map((e, orden) => {
+const preparar = (elementos, esConcreto, medir, yaPuesto) => elementos.filter((e) => CATEGORIAS.includes(e.categoria) && (esConcreto(e) || yaPuesto(e))).map((e, orden) => {
   let malla;
-  return { e, orden, mide: medir(e), caja: caja(e), malla: () => (malla ??= e.cuerpos.map(compactar)) };
+  const concreto = esConcreto(e);
+  return { e, orden, clase: concreto ? e.categoria : 'previo', mide: concreto && medir(e), caja: caja(e), malla: () => (malla ??= e.cuerpos.map(compactar)) };
 });
 
 /** Corta por alturas y, dentro de cada una, de izquierda a derecha: así cada trozo toca a pocos vecinos. */
@@ -69,7 +70,7 @@ function armar(concreto, trozo) {
     return false;
   };
   const van = concreto.filter((x) => propio.has(x) || toca(x));
-  return { van, datos: { elementos: van.map((x) => ({ c: x.e.categoria, ...(!propio.has(x) && { x: true }), m: x.malla() })) } };
+  return { van, datos: { elementos: van.map((x) => ({ c: x.clase, ...(!propio.has(x) && { x: true }), m: x.malla() })) } };
 }
 
 /** Suma los trozos como si fuera un solo cálculo. `medidos[i]` es el elemento del modelo de `elementos[i]`, de `abiertos` y de cada paño. */
@@ -97,9 +98,10 @@ function unir(partes) {
  * @param esConcreto (e) => bool · @param medir (e) => bool, p. ej. por planta
  * @param pedir (datos, sigue) => respuesta. `sigue`: es otro trozo del mismo cálculo
  * @param alAvanzar (trozo, total)
+ * @param yaPuesto (e) => bool: no es concreto, pero está ahí cuando se vacía (ladrillo, prefabricados) y hace de encofrado
  */
-export async function medirModelo(elementos, esConcreto, medir, pedir, alAvanzar = () => {}, limites = TROZO) {
-  const concreto = preparar(elementos, esConcreto, medir), partes = [];
+export async function medirModelo(elementos, esConcreto, medir, pedir, alAvanzar = () => {}, limites = TROZO, yaPuesto = () => false) {
+  const concreto = preparar(elementos, esConcreto, medir, yaPuesto), partes = [];
   const pendientes = cortar(concreto.filter((x) => x.mide), limites);
   if (pendientes.length > MAX_TROZOS) throw grande();
   while (pendientes.length) {

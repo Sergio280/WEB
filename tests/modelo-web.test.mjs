@@ -70,8 +70,16 @@ test('lee el IFC: metros, Z hacia arriba, material, planta y categoría', { skip
   const piso = await medirModelo(elementos, esConcreto, (e) => e.planta === 1, pedir);
   assert.deepEqual(envios[1].elementos.map((e) => [e.c, !!e.x]).sort(), [['cimentacion', true], ['columnas', false], ['muros', false], ['vigas', false]]);
   assert.deepEqual(piso.medidos.map((e) => e.nombre), elementos.filter((e) => e.planta === 1 && esConcreto(e)).map((e) => e.nombre));
+  // El ladrillo marcado como ya puesto viaja si toca lo que se mide, pero no se mide.
+  const ladrillo = (e) => e.material.startsWith('Ladrillo');
+  await medirModelo(elementos, esConcreto, () => true, pedir, undefined, undefined, ladrillo);
+  assert.ok(envios[2].elementos.every((e) => e.c !== 'previo'));   // aquí el muro está suelto
+  const pegado = elementos.map((e) => (ladrillo(e) ? { ...e, cuerpos: de('Columna').cuerpos } : e));
+  const con = await medirModelo(pegado, esConcreto, () => true, pedir, undefined, undefined, ladrillo);
+  assert.deepEqual(envios[3].elementos.filter((e) => e.x).map((e) => e.c), ['previo']);
+  assert.ok(con.medidos.length === 4 && con.medidos.every(esConcreto));
   // Lo que viaja es geometría: ni nombres, ni materiales, ni plantas.
-  assert.ok(!/Zapata|Columna|Concreto|Piso|nombre|material/.test(JSON.stringify(envios)));
+  assert.ok(!/Zapata|Columna|Concreto|Ladrillo|Piso|nombre|material/.test(JSON.stringify(envios)));
 });
 
 // Hace de servidor: el área de cada elemento es cuántos viajan con él, y su paño lleva su categoría.
