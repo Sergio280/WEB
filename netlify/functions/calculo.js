@@ -72,6 +72,7 @@ exports.handler = async (event) => {
             await uso?.devolver(); // un fallo no gasta el cupo
             // 422 = dato del cliente, con su código y su fila. El resto es nuestro.
             if (r?.status === 422) return responder(422, { error: salida.error, fila: salida.fila ?? null });
+            if (r?.status === 400) return responder(400, { error: 'datos' });
             if (r) console.error('[calculo] el servidor respondió', r.status);
             return responder(502, { error: 'servidor' });
         }

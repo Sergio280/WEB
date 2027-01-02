@@ -323,6 +323,12 @@ test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos
     assert.equal((await con()).json.error, 'modelo_grande');
 });
 
+test('un dato con formato imposible es un dato malo, no un servidor caído, y no gasta', async () => {
+    servidor = () => ({ ok: false, status: 400, json: async () => ({ error: 'json_invalido' }) });
+    const r = await llamar(calculo, { tipo: 'despiece', datos: { piezas: 'x' } });
+    assert.deepEqual([r.statusCode, r.json.error, DB.calculo_uso.u1.n], [400, 'datos', 0]);
+});
+
 test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pago', async () => {
     const con = (tipo) => llamar(calculo, { tipo, datos: { pais: 'PE' } });
     servidor = () => ({ ok: true, status: 200, json: async () => ({ total: 9812.24 }) });
