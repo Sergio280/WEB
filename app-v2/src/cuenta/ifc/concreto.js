@@ -25,8 +25,15 @@ const SIN_CLASE = /^Ifc(BuildingElementProxy|BuildingElementPart|Member|Plate|Ro
 export const sinMedir = (e, materiales) => (e.categoria === 'pilotes' ? (materiales.has(e.material) ? 'pilotes' : '')
   : !e.categoria && SIN_CLASE.test(e.tipo) && pareceConcreto(e.material) ? 'otros' : '');
 
-/** Elementos iguales: mismo tipo, material y nombre. Revit añade a cada nombre su número: «Muro básico:Placa 20:345678». */
-export const familia = (e) => [e.tipo, e.material, e.nombre.replace(/:\d{3,}$/, '')].join('|');
+/** Revit añade a cada nombre su número: «Muro básico:Placa 20:345678». */
+const sinNumero = (nombre) => nombre.replace(/:\d{3,}$/, '');
+/** Elementos iguales: mismo tipo, material y nombre. */
+export const familia = (e) => [e.tipo, e.material, sinNumero(e.nombre)].join('|');
+
+/** Modelos genéricos y piezas sueltas que no son concreto: ladrillos de techo, cajas, perfiles. Como en BIMS, pueden hacer de encofrado. */
+export const esPieza = (e) => !e.categoria && /^Ifc(BuildingElementProxy|Member|Plate)$/i.test(e.tipo) && !pareceConcreto(e.material);
+/** Con qué nombre se marca algo como ya puesto: su material o, si es una pieza que no lo dice, su propio nombre. */
+export const marcaDe = (e) => e.material || (e.categoria ? '' : sinNumero(e.nombre));
 
 /** Materiales que se proponen marcados. Si ninguno dice ser concreto, los elementos sin material. */
 export function materialesIniciales(elementos) {

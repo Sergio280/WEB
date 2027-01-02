@@ -39,7 +39,7 @@ const MAX_TROZOS = 20;
 const MAX_NUMEROS_PANOS = 2_500_000;   // más no se dibuja con soltura
 const grande = () => Object.assign(new Error('modelo_grande'), { codigo: 'modelo_grande' });
 
-const preparar = (elementos, esConcreto, medir, yaPuesto) => elementos.filter((e) => CATEGORIAS.includes(e.categoria) && (esConcreto(e) || yaPuesto(e))).map((e, orden) => {
+const preparar = (elementos, esConcreto, medir, yaPuesto) => elementos.filter((e) => yaPuesto(e) || (CATEGORIAS.includes(e.categoria) && esConcreto(e))).map((e, orden) => {
   let malla;
   const concreto = esConcreto(e);
   return { e, orden, clase: concreto ? e.categoria : 'previo', mide: concreto && medir(e), caja: cajaDe(e), malla: () => (malla ??= e.cuerpos.map(compactar)) };

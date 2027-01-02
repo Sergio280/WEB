@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { familia, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
+import { esPieza, familia, marcaDe, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { medirModelo } from '../app-v2/src/cuenta/ifc/envio.js';
 import { parteAjena } from '../app-v2/src/cuenta/ifc/solido.js';
 import { sobreElTerreno } from '../app-v2/src/cuenta/ifc/terreno.js';
@@ -34,6 +34,16 @@ test('dice qué concreto no se mide', () => {
   assert.equal(e('IfcWindow', 'Concreto'), '');               // un alféizar no es estructura
   assert.equal(e('IfcBuildingElementProxy', 'Grout'), '');
   assert.equal(e('IfcColumn', 'Concreto', 'columnas'), '');   // esta ya sale en la lista de materiales
+});
+
+test('una pieza genérica puede marcarse como ya puesta; la de concreto, no', () => {
+  const e = (tipo, material, categoria = '', nombre = 'Ladrillo de techo 30x30x15:345678') => ({ tipo, material, categoria, nombre });
+  assert.ok(esPieza(e('IfcBuildingElementProxy', ''))); assert.ok(esPieza(e('IfcPlate', 'Acero')));
+  assert.ok(!esPieza(e('IfcBuildingElementProxy', 'Concreto')));   // de esa se avisa: falta medirla
+  assert.ok(!esPieza(e('IfcWall', 'Ladrillo', 'muros'))); assert.ok(!esPieza(e('IfcWindow', '')));
+  assert.equal(marcaDe(e('IfcBuildingElementProxy', '')), 'Ladrillo de techo 30x30x15');
+  assert.equal(marcaDe(e('IfcBuildingElementProxy', 'Arcilla')), 'Arcilla');
+  assert.equal(marcaDe(e('IfcWall', '', 'muros')), '');
 });
 
 test('los elementos iguales se reconocen sin el número que añade Revit', () => {

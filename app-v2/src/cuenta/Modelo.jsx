@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { CATEGORIAS, familia, materialesIniciales, sinMedir } from './ifc/concreto.js';
+import { CATEGORIAS, esPieza, familia, marcaDe, materialesIniciales, sinMedir } from './ifc/concreto.js';
 import { aligeradas } from './ifc/aligerada.js';
 import { medirModelo } from './ifc/envio.js';
 import { abrirIfcZip } from './ifc/ifczip.js';
@@ -55,6 +55,8 @@ export const metradosDe = (categorias) => Object.fromEntries(CATEGORIAS.flatMap(
   return [[`enc_${c}`, dos(x ? x.costadosM2 + x.fondosM2 : 0)], [`con_${c}`, dos(x?.volumenM3)]];
 }));
 
+const MAX_PIEZAS = 40;   // en la lista de lo ya puesto: las más repetidas
+
 export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDespiezar }) {
   const m = t.modelo;
   const id = useId();
@@ -62,7 +64,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const [espera, setEspera] = useState('');          // 'lento': una pieza tarda · 'saltando': se lee el modelo sin ella
   const [modelo, setModelo] = useState(null);        // { nombre, elementos, plantas, escena }
   const [materiales, setMateriales] = useState(new Set());
-  const [puestos, setPuestos] = useState(new Set());      // materiales que ya están ahí al vaciar: tapan y no se miden
+  const [puestos, setPuestos] = useState(new Set());      // materiales y piezas que ya están ahí al vaciar: tapan y no se miden
   const [cambios, setCambios] = useState({});        // id del elemento → categoría elegida a mano ('' = no medir)
   const [planta, setPlanta] = useState('');
   const [verResto, setVerResto] = useState(true);
@@ -82,7 +84,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const elementos = modelo?.elementos;
   const categoriaDe = (e) => cambios[e.id] ?? e.categoria;
   const seMide = (e) => (e.id in cambios ? cambios[e.id] !== '' : CATEGORIAS.includes(e.categoria) && materiales.has(e.material));
-  const yaPuesto = (e) => !seMide(e) && !materiales.has(e.material) && puestos.has(e.material);
+  const yaPuesto = (e) => !seMide(e) && puestos.has(marcaDe(e)) && (e.categoria ? !materiales.has(e.material) : esPieza(e));
   const enPlanta = (e) => planta === '' || e.planta === Number(planta);
 
   async function abrir(archivo) {
@@ -170,7 +172,12 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
     for (const e of elementos || []) if (e.categoria) cuenta.set(e.material, (cuenta.get(e.material) || 0) + 1);
     return [...cuenta].sort((a, b) => b[1] - a[1]);
   }, [elementos]);
-  const otros = lista.filter(([nombre]) => !materiales.has(nombre));
+  const piezas = useMemo(() => {
+    const cuenta = new Map();
+    for (const e of elementos || []) if (esPieza(e) && marcaDe(e)) cuenta.set(marcaDe(e), (cuenta.get(marcaDe(e)) || 0) + 1);
+    return [...cuenta].sort((a, b) => b[1] - a[1]).slice(0, MAX_PIEZAS);
+  }, [elementos]);
+  const otros = [...lista.filter(([nombre]) => !materiales.has(nombre)), ...piezas.filter(([nombre]) => !lista.some(([x]) => x === nombre))];
   const yaPuestos = otros.map(([nombre]) => nombre).filter((x) => puestos.has(x));
   const aMedir = (elementos || []).filter((e) => seMide(e) && enPlanta(e));
   // Concreto que no entra en la cuenta. Lo que el cliente ya ha decidido deja de avisarse.
