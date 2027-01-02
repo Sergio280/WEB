@@ -85,7 +85,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const elementos = modelo?.elementos;
   const categoriaDe = (e) => cambios[e.id] ?? e.categoria;
   const seMide = (e) => (e.id in cambios ? CATEGORIAS.includes(cambios[e.id]) : CATEGORIAS.includes(e.categoria) && materiales.has(e.material));
-  const yaPuesto = (e) => (e.id in cambios ? cambios[e.id] === PREVIO : puestos.has(marcaDe(e)) && (e.categoria ? !materiales.has(e.material) : esPieza(e)));
+  const yaPuesto = (e) => (e.id in cambios ? cambios[e.id] === PREVIO : puestos.has(marcaDe(e)) && !materiales.has(marcaDe(e)) && (!!e.categoria || esPieza(e)));
   const enPlanta = (e) => planta === '' || e.planta === Number(planta);
 
   async function abrir(archivo) {

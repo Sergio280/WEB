@@ -13,7 +13,7 @@ const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 
 // No son parte del proyecto: siguen ahí al empezar otro y al cerrar sesión.
 const clave = (pais) => `bims_presupuesto_${pais}`;
 const deSerie = (l) => (l.porcentaje == null ? '' : String(l.porcentaje));
-const VACIO = { nombre: '', delModelo: '', metrados: {}, desperdicio: '5', usos: '5.5', otras: '' };
+const VACIO = { nombre: '', delModelo: '', metrados: {}, desperdicio: '5', usos: '6', otras: '' };
 
 const paisInicial = (lang) => {
   const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));

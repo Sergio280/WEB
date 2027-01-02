@@ -70,7 +70,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Presupuesto de estructura', desc: 'Pon tus metrados y tus precios: BIMS arma los análisis de precios unitarios y el presupuesto con las reglas de tu país.',
       pais: 'País', moneda: 'Moneda', nombre: 'Nombre del proyecto (opcional)', pie: 'Porcentajes',
-      usos: 'Usos de cada tablero', vez: 'veces', usosAyuda: 'Cuántas veces usas el mismo tablero antes de cambiarlo. Reparte su costo entre esos usos.',
+      usos: 'Usos de cada tablero', vez: 'veces', usosAyuda: 'Cuántas veces usas el mismo tablero antes de cambiarlo. Su costo se reparte entre esos usos, contando lo que se rompe y se repone.',
       desperdicio: 'Desperdicio', desperdicioAyuda: 'Si calculas antes el despiece, puedes traer de ahí el peso y el desperdicio.',
       precios: 'Precios de los insumos ({moneda})', preciosAyuda: 'El costo por hora incluye las cargas sociales. Lo que escribes se recuerda solo en este navegador.',
       cuantia: 'Por m³ de concreto:', cuantias: { acero: 'de acero', encofrado: 'de encofrado' }, cuantiaAyuda: 'Si no te cuadra, revisa las unidades de los metrados.',
@@ -235,7 +235,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Structural budget', desc: 'Enter your quantities and prices: BIMS builds the unit price analyses and the budget with your country’s rules.',
       pais: 'Country', moneda: 'Currency', nombre: 'Project name (optional)', pie: 'Percentages',
-      usos: 'Uses of each panel', vez: 'times', usosAyuda: 'How many times you use the same panel before replacing it. Its cost is spread over those uses.',
+      usos: 'Uses of each panel', vez: 'times', usosAyuda: 'How many times you use the same panel before replacing it. Its cost is spread over those uses, allowing for breakage.',
       desperdicio: 'Waste', desperdicioAyuda: 'If you run the cutting list first, you can bring the weight and waste from there.',
       precios: 'Resource prices ({moneda})', preciosAyuda: 'Hourly costs include social charges. What you type is remembered only in this browser.',
       cuantia: 'Per m³ of concrete:', cuantias: { acero: 'of steel', encofrado: 'of formwork' }, cuantiaAyuda: 'If that looks wrong, check the units of your quantities.',
