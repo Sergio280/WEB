@@ -380,7 +380,7 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
       )}
 
       {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length > 0 && poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) }),
-        notaLigeras].filter(Boolean)} nota={notaLigeras} lang={lang} alPresupuestar={alPresupuestar} /></div>}
+        salida.ajenos > 0 && poner(m.capas, { n: n(salida.ajenos, 0), a: n(salida.ajenoM3) }), notaLigeras].filter(Boolean)} nota={notaLigeras} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );

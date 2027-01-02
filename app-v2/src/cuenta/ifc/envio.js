@@ -1,6 +1,7 @@
 // Prepara lo que viaja al servidor: solo la geometría del concreto que se mide, la de sus
 // vecinos de otras plantas y la de lo ya puesto que toca. Ni el archivo, ni nombres, ni materiales.
 import { CATEGORIAS } from './concreto.js';
+import { solido } from './solido.js';
 import { cajaDe } from './terreno.js';
 
 /** La función de Netlify no admite más de 6 MB por petición. */
@@ -69,7 +70,8 @@ function armar(concreto, trozo) {
   return { van, datos: { elementos: van.map((x) => ({ c: x.clase, ...(!propio.has(x) && { x: true }), m: x.malla() })) } };
 }
 
-/** Suma los trozos como si fuera un solo cálculo. `medidos[i]` es el elemento del modelo de `elementos[i]`, de `abiertos` y de cada paño. */
+/**
+ * Suma los trozos como si fuera un solo cálculo y quita del concreto las capas que no lo son: el servidor mide el elemento entero. `medidos[i]` es el elemento del modelo de `elementos[i]`, de `abiertos` y de cada paño. */
 function unir(partes) {
   const propios = partes.flatMap(({ van }) => van.filter((x) => !x.contexto)).sort((a, b) => a.x.orden - b.x.orden);
   const lugar = new Map(propios.map(({ x }, i) => [x, i])), suma = (f) => partes.reduce((s, { r }) => s + f(r), 0);
@@ -77,11 +79,19 @@ function unir(partes) {
   for (const { r, van } of partes) van.filter((x) => !x.contexto).forEach(({ x }, i) => medida.set(x, r.elementos?.[i]));
   const categorias = CATEGORIAS.map((c) => partes.flatMap(({ r }) => r.categorias.filter((g) => g.categoria === c)).reduce((a, g) => (a ? {
     categoria: c, elementos: a.elementos + g.elementos, costadosM2: a.costadosM2 + g.costadosM2, fondosM2: a.fondosM2 + g.fondosM2, volumenM3: a.volumenM3 + g.volumenM3,
-  } : g), null)).filter(Boolean);
+  } : { ...g }), null)).filter(Boolean);
+  const completo = partes.every(({ r }) => r.completo), conElementos = partes.every(({ r }) => r.elementos);
+  let ajenoM3 = 0, ajenos = 0;
+  for (const { x } of propios) {
+    if (!x.e.ajeno) continue;
+    const suya = conElementos && medida.get(x), sobra = (suya ? suya.volumenM3 : solido(x.e).volumen) * x.e.ajeno, g = categorias.find((c) => c.categoria === x.clase);
+    if (suya) medida.set(x, { ...suya, volumenM3: suya.volumenM3 - sobra });
+    if (g) { g.volumenM3 = Math.max(0, g.volumenM3 - sobra); ajenoM3 += sobra; ajenos++; }
+  }
   const dibujables = partes.every(({ r }) => r.panos) && suma((r) => r.panos.reduce((s, p) => s + p.p.reduce((q, c) => q + c.length, 0), 0)) <= MAX_NUMEROS_PANOS;
   return {
-    completo: partes.every(({ r }) => r.completo), categorias, areaM2: suma((r) => r.areaM2), volumenM3: suma((r) => r.volumenM3), volumenCompartidoM3: suma((r) => r.volumenCompartidoM3),
-    elementos: partes.every(({ r }) => r.elementos) ? propios.map(({ x }) => medida.get(x)) : null,
+    completo, categorias, ajenos, ajenoM3, areaM2: suma((r) => r.areaM2), volumenM3: Math.max(0, suma((r) => r.volumenM3) - ajenoM3), volumenCompartidoM3: suma((r) => r.volumenCompartidoM3),
+    elementos: conElementos ? propios.map(({ x }) => medida.get(x)) : null,
     abiertos: partes.flatMap(({ r, van }) => r.abiertos.map((i) => lugar.get(van[i].x))).sort((a, b) => a - b),
     panos: dibujables ? partes.flatMap(({ r, van }) => r.panos.map((p) => ({ ...p, e: lugar.get(van[p.e].x) }))) : null,
     medidos: propios.map(({ x }) => x.e),

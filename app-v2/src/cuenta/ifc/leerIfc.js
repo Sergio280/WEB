@@ -7,6 +7,7 @@ import {
 } from 'web-ifc';
 import { A_LA_VISTA, pareceConcreto } from './concreto.js';
 import { medidorDeBarras, largosDe } from './barras.js';
+import { parteAjena } from './solido.js';
 import { sobreElTerreno } from './terreno.js';
 
 // De serie, web-ifc hace los círculos con 12 lados: una columna redonda perdía el 4,5 % del concreto.
@@ -24,6 +25,9 @@ const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|foo
 // Una viga que dice ser de cimentación. El plugin solo le quita el fondo si se apoya entera en una zapata; aquí también si va
 // contra el suelo, y se avisa para que el cliente pueda contarlo. Sin «solera»: una viga solera corona un muro.
 const VIGA_DE_CIMENTACION = /cimenta|cimiento|zapata|funda[cçm]|foundation|footing|grade beam|ground beam|baldrame/i;
+
+/** m: con menos, el concreto es un recrecido o un contrapiso sobre otra estructura. */
+const CAPA_ESTRUCTURAL = 0.08;
 
 /** Los tableros que dibuja BIMS en Revit («Encofrado 18mm») salen al IFC como muros y suelos: no son estructura. */
 const ES_TABLERO = /encofrad|cimbra|formwork|shuttering|cof+rage|schalung|f[oô]rma de madeira/i;
@@ -74,7 +78,7 @@ function acercar(elementos) {
  * @param alEmpezar (id) => void antes de dibujar cada pieza, para saber cuál se atasca
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
- *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `suelo`: lo que era («losas», «vigas») si parece apoyado en el terreno.
+ *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `ajeno`: qué parte de su volumen son capas que no son concreto. `suelo`: lo que era («losas», «vigas») si parece apoyado en el terreno.
  */
 export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar = () => {} } = {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
@@ -112,15 +116,27 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
     }
   }
 
-  // ── Material: el propio o el de su tipo; en las capas, la más gruesa ──
+  const unidades = lista(linea(valor(linea(ids(IFCPROJECT)[0])?.UnitsInContext))?.Units).map(linea), unidad = (cual) => metrosDe(unidades.find((u) => valor(u?.UnitType) === cual));
+
+  // ── Material: el propio o el de su tipo; en las capas, la de concreto o, si no hay, la más gruesa ──
+  const metro = unidad('LENGTHUNIT');
+  const capasDe = (l, hondo = 0) => lista(l.MaterialLayers).map(linea).filter(Boolean).map((c) => ({ nombre: c.Material ? nombreMaterial(valor(c.Material), hondo + 1) : '', grueso: (valor(c.LayerThickness) || 0) * metro }));
+  function capaPrincipal(capas) {
+    const concreto = capas.filter((c) => c.grueso >= CAPA_ESTRUCTURAL && pareceConcreto(c.nombre));
+    return (concreto.length ? concreto : capas).reduce((a, b) => (b.grueso > a.grueso ? b : a), { nombre: '', grueso: 0 });
+  }
+  /** Si solo una parte del espesor es concreto: cuánto es y cuánto hay en total. */
+  function espesores(id) {
+    const l = linea(id), juego = l?.ForLayerSet ? linea(valor(l.ForLayerSet)) : l;
+    if (!juego?.MaterialLayers) return undefined;
+    const capas = capasDe(juego), { nombre } = capaPrincipal(capas), suma = (c) => c.reduce((s, x) => s + x.grueso, 0);
+    const total = suma(capas), concreto = suma(capas.filter((c) => c.nombre === nombre || pareceConcreto(c.nombre)));
+    return nombre && concreto < total - 1e-6 ? { concreto, total } : undefined;
+  }
   function nombreMaterial(id, hondo = 0) {
     const l = linea(id);
     if (!l || hondo > 4) return '';
-    const capas = lista(l.MaterialLayers).map(linea).filter(Boolean);
-    if (capas.length) {
-      const gruesa = capas.reduce((a, b) => ((valor(b.LayerThickness) || 0) > (valor(a.LayerThickness) || 0) ? b : a));
-      return gruesa.Material ? nombreMaterial(valor(gruesa.Material), hondo + 1) : '';
-    }
+    if (l.MaterialLayers) return capaPrincipal(capasDe(l, hondo)).nombre;
     for (const k of ['ForLayerSet', 'ForProfileSet', 'Material']) if (l[k]) return nombreMaterial(valor(l[k]), hondo + 1);
     for (const k of ['MaterialProfiles', 'MaterialConstituents', 'Materials']) {
       const nombres = lista(l[k]).map((x) => nombreMaterial(x, hondo + 1)).filter(Boolean);
@@ -128,16 +144,20 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
     }
     return texto(l.Name).replace(/\s\d{5,}$/, '');   // ArchiCAD añade su número interno: «Stahlbeton 2747937872»
   }
-  const material = new Map();
+  const material = new Map(), porCapas = new Map();
   for (const id of ids(IFCRELASSOCIATESMATERIAL)) {
     const l = linea(id);
     const n = l?.RelatingMaterial ? nombreMaterial(valor(l.RelatingMaterial)) : '';
-    if (n) for (const o of lista(l.RelatedObjects)) material.set(o, n);
+    const capas = n && espesores(valor(l.RelatingMaterial));
+    if (n) for (const o of lista(l.RelatedObjects)) { material.set(o, n); if (capas) porCapas.set(o, capas); }
   }
   const tipoDe = new Map();
   for (const id of ids(IFCRELDEFINESBYTYPE)) {
     const l = linea(id), suTipo = valor(l?.RelatingType), n = material.get(suTipo);
-    for (const o of lista(l?.RelatedObjects)) { tipoDe.set(o, suTipo); if (n && !material.has(o)) material.set(o, n); }
+    for (const o of lista(l?.RelatedObjects)) {
+      tipoDe.set(o, suTipo);
+      if (n && !material.has(o)) { material.set(o, n); if (porCapas.has(suTipo)) porCapas.set(o, porCapas.get(suTipo)); }
+    }
   }
 
   // ── Planta: directa o la del conjunto al que pertenece ──
@@ -155,8 +175,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   const plantaNumero = (id) => numero.get(subir(id, (x) => plantaDe.get(x))) ?? -1;
 
   // ── Acero: el diámetro y el largo escritos en cada barra o en su tipo; si faltan, los del dibujo ──
-  const unidades = lista(linea(valor(linea(ids(IFCPROJECT)[0])?.UnitsInContext))?.Units).map(linea), unidad = (cual) => metrosDe(unidades.find((u) => valor(u?.UnitType) === cual));
-  const mm = 1000 * unidad('LENGTHUNIT'), medirBarras = medidorDeBarras(api, modelo, unidad('PLANEANGLEUNIT'));
+  const mm = 1000 * metro, medirBarras = medidorDeBarras(api, modelo, unidad('PLANEANGLEUNIT'));
   const grupos = new Map();
   let sinLargo = 0;
   for (const id of ids(IFCREINFORCINGBAR)) {
@@ -228,6 +247,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   const sinForma = [...ficha.keys()].filter((id) => !dibujados.has(id) && !conPartes.has(id) && linea(id)?.Representation).length;
   acercar(elementos);
   for (const e of elementos) if (ES_TABLERO.test(e.nombre) && !pareceConcreto(e.material)) e.categoria = '';
+  for (const e of elementos) if (e.categoria && porCapas.has(e.id)) { const ajeno = parteAjena(e, porCapas.get(e.id)); if (ajeno) e.ajeno = ajeno; }
   const enSuelo = sobreElTerreno(elementos);
   for (const e of elementos) if (enSuelo.has(e.id) || (e.categoria === 'vigas' && VIGA_DE_CIMENTACION.test(e.nombre))) { e.suelo = e.categoria; e.categoria = 'cimentacion'; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { familia, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { medirModelo } from '../app-v2/src/cuenta/ifc/envio.js';
+import { parteAjena } from '../app-v2/src/cuenta/ifc/solido.js';
 import { sobreElTerreno } from '../app-v2/src/cuenta/ifc/terreno.js';
 import { aligeradas } from '../app-v2/src/cuenta/ifc/aligerada.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
@@ -59,6 +60,8 @@ test('lee el IFC: metros, Z hacia arriba, material, planta y categoría', { skip
     ['muros', 'Hormigón armado C25/30', 1],
   ]);
   assert.equal(elementos.filter((e) => e.categoria).length, 5);   // la puerta solo se dibuja
+  // Del muro de 25 cm solo son concreto 22: lo demás es tarrajeo.
+  cerca(de('Placa').ajeno, 0.12); assert.equal(de('Columna').ajeno, undefined);
   // En milímetros en el archivo; la columna va de (0.6, 0.6, 0.5) a (0.9, 0.9, 3.5).
   caja(de('Columna')).forEach(([a, b], k) => { cerca(a, [0.6, 0.6, 0.5][k]); cerca(b, [0.9, 0.9, 3.5][k]); });
   caja(de('Muro')).forEach(([a, b], k) => { cerca(a, [7.85, 0, 0.5][k]); cerca(b, [8, 3, 3][k]); });   // girado 90°
@@ -119,26 +122,47 @@ END-ISO`);
   assert.equal(sinForma, 0);
 });
 
+/** Una caja; con `sube`, inclinada esa altura por metro. */
+const bloque = (x0, y0, z0, x1, y1, z1, sube = 0) => {
+  const v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  return { v: Float32Array.from([z0, z1].flatMap((z) => v.flatMap(([x, y]) => [x, y, z + sube * x]))),
+    t: Uint32Array.of(0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7) };
+};
+
 test('distingue la losa aligerada dibujada maciza de la que trae sus viguetas', () => {
-  /** Una caja; con `sube`, inclinada esa altura por metro. */
-  const caja = (x0, y0, z0, x1, y1, z1, sube = 0) => {
-    const v = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    return { v: Float32Array.from([z0, z1].flatMap((z) => v.flatMap(([x, y]) => [x, y, z + sube * x]))),
-      t: Uint32Array.of(0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7) };
-  };
   const losa = (nombre, ...cuerpos) => ({ nombre, cuerpos }), redondo = (r) => ({ ...r, volumen: +r.volumen.toFixed(2), real: +r.real.toFixed(2) });
-  const maciza = losa('Suelo:Losa aligerada 20 cm:1234', caja(0, 0, 3, 10, 10, 3.2));
+  const maciza = losa('Suelo:Losa aligerada 20 cm:1234', bloque(0, 0, 3, 10, 10, 3.2));
   assert.deepEqual(redondo(aligeradas([maciza])), { macizas: 1, nervadas: 0, volumen: 20, real: 8.75 });   // 0,0875 m³ por m²
-  assert.deepEqual(redondo(aligeradas([maciza, losa('Losa maciza', caja(0, 0, 3, 10, 10, 3.2))])), { macizas: 1, nervadas: 0, volumen: 20, real: 8.75 });
+  assert.deepEqual(redondo(aligeradas([maciza, losa('Losa maciza', bloque(0, 0, 3, 10, 10, 3.2))])), { macizas: 1, nervadas: 0, volumen: 20, real: 8.75 });
   // Inclinada: el espesor es el suyo, no lo que sube.
-  const techo = aligeradas([losa('Aligerado inclinado', caja(0, 0, 3, 10, 10, 3.2, 0.5))]);
+  const techo = aligeradas([losa('Aligerado inclinado', bloque(0, 0, 3, 10, 10, 3.2, 0.5))]);
   assert.equal(techo.macizas, 1); cerca(techo.volumen, 20, 0.01);
   // Con sus viguetas cada 40 cm.
-  const viguetas = Array.from({ length: 25 }, (_, i) => caja(0.4 * i, 0, 3, 0.4 * i + 0.1, 10, 3.15));
-  assert.deepEqual(redondo(aligeradas([losa('Losa aligerada', caja(0, 0, 3.15, 10, 10, 3.2), ...viguetas)])), { macizas: 0, nervadas: 1, volumen: 0, real: 0 });
+  const viguetas = Array.from({ length: 25 }, (_, i) => bloque(0.4 * i, 0, 3, 0.4 * i + 0.1, 10, 3.15));
+  assert.deepEqual(redondo(aligeradas([losa('Losa aligerada', bloque(0, 0, 3.15, 10, 10, 3.2), ...viguetas)])), { macizas: 0, nervadas: 1, volumen: 0, real: 0 });
   // De otro tipo: se avisa sin dar una cifra que no le toca.
-  assert.deepEqual(redondo(aligeradas([maciza, losa('Losa reticular', caja(0, 0, 0, 10, 10, 0.4))])), { macizas: 2, nervadas: 0, volumen: 60, real: 0 });
-  assert.equal(aligeradas([losa('Ribbed slab', caja(0, 0, 0, 1, 1, 0.2)), losa('Laje nervurada', caja(0, 0, 0, 1, 1, 0.2)), losa('Losa nervada', caja(0, 0, 0, 1, 1, 0.2))]).macizas, 3);
+  assert.deepEqual(redondo(aligeradas([maciza, losa('Losa reticular', bloque(0, 0, 0, 10, 10, 0.4))])), { macizas: 2, nervadas: 0, volumen: 60, real: 0 });
+  assert.equal(aligeradas([losa('Ribbed slab', bloque(0, 0, 0, 1, 1, 0.2)), losa('Laje nervurada', bloque(0, 0, 0, 1, 1, 0.2)), losa('Losa nervada', bloque(0, 0, 0, 1, 1, 0.2))]).macizas, 3);
+});
+
+test('las capas que no son concreto se descuentan, si están dibujadas', async () => {
+  const capas = { concreto: 0.15, total: 0.25 }, de = (categoria, ...m) => parteAjena({ categoria, cuerpos: [bloque(...m)] }, capas);
+  cerca(de('muros', 0, 0, 0, 5, 0.25, 3), 0.4); cerca(de('muros', 0, 0, 0, 0.4, 0.25, 3), 0.4);   // largo o corto
+  assert.equal(de('muros', 0, 0, 0, 5, 0.15, 3), 0);                                            // solo viene el núcleo
+  cerca(de('losas', 0, 0, 0, 5, 5, 0.25), 0.4); cerca(de('cimentacion', 0, 0, 0, 5, 5, 0.25, 0.1), 0.4);
+  assert.equal(de('losas', 0, 0, 0, 5, 5, 0.15), 0);
+  assert.equal(de('columnas', 0, 0, 0, 0.25, 0.25, 3), 0);                                       // sus capas la rodean: no hay un espesor
+
+  const elementos = [{ nombre: 'con capas', categoria: 'muros', ajeno: 0.4, cuerpos: [bloque(0, 0, 0, 5, 0.25, 4)] }, { nombre: 'sin', categoria: 'muros', cuerpos: [bloque(0, 9, 0, 5, 9.25, 4)] }];
+  const servidor = (completo) => async () => ({
+    completo, categorias: [{ categoria: 'muros', elementos: 2, costadosM2: 84, fondosM2: 0, volumenM3: 10 }], areaM2: 84, volumenM3: 10, volumenCompartidoM3: 0, abiertos: [], panos: [],
+    elementos: completo ? [5, 5].map((volumenM3) => ({ costadosM2: 42, fondosM2: 0, volumenM3 })) : null,
+  });
+  for (const completo of [true, false]) {   // con licencia de pago y en la prueba, que no recibe cada elemento
+    const r = await medirModelo(elementos, () => true, () => true, servidor(completo));
+    cerca(r.volumenM3, 8); cerca(r.categorias[0].volumenM3, 8); cerca(r.ajenoM3, 2); assert.equal(r.ajenos, 1); assert.equal(r.areaM2, 84);
+    if (completo) assert.deepEqual(r.elementos.map((e) => +e.volumenM3.toFixed(3)), [3, 5]);
+  }
 });
 
 test('una viga de cimentación se reconoce por su nombre, y se puede deshacer', { skip }, async () => {
