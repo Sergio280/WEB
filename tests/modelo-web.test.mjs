@@ -118,6 +118,18 @@ END-ISO`);
   assert.equal(sinForma, 0);
 });
 
+test('los tableros de encofrado que ya trae el modelo no se miden como muros', { skip }, async () => {
+  const W = await import(new URL('node_modules/web-ifc/web-ifc-api-node.js', deApp));
+  const { AJUSTES, leerIfc } = await import('../app-v2/src/cuenta/ifc/leerIfc.js');
+  const api = new W.IfcAPI(); await api.Init();
+  const ifc = fs.readFileSync(new URL('datos/estructura.ifc', import.meta.url), 'latin1')
+    .replace("'Muro de ladrillo'", "'Muro b\\X\\E1sico:Encofrado 18mm:345678'").replace("'Placa PL-1'", "'Placa encofrada a dos caras'");
+  const { elementos } = leerIfc(api, api.OpenModel(new Uint8Array(Buffer.from(ifc, 'latin1')), AJUSTES));
+  const de = (n) => elementos.find((e) => e.nombre.startsWith(n));
+  assert.equal(de('Muro básico:Encofrado 18mm').categoria, '');
+  assert.equal(de('Placa encofrada').categoria, 'muros');   // es de concreto: el nombre habla de cómo se hizo
+});
+
 test('reconoce la losa apoyada en el terreno, y solo esa', () => {
   let id = 0;
   const pieza = (categoria, x0, y0, z0, x1, y1, z1) => ({ id: ++id, categoria, cuerpos: [{ v: Float32Array.of(x0, y0, z0, x1, y1, z1) }] });

@@ -22,6 +22,9 @@ const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE
 // Apoyadas en el terreno: solo llevan encofrado en el borde, como un falso piso en BIMS.
 const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|footing|solera|on grade|bodenplatte|blinding|solado|falso\s?piso|contrapiso/i;
 
+/** Los tableros que dibuja BIMS en Revit («Encofrado 18mm») salen al IFC como muros y suelos: no son estructura. */
+const ES_TABLERO = /encofrad|cimbra|formwork|shuttering|cof+rage|schalung|f[oô]rma de madeira/i;
+
 const valor = (x) => (x && typeof x === 'object' && 'value' in x ? x.value : x);
 /** web-ifc deja los textos como están en el archivo: \X2\00F3\X0\ → ó, \X\F3 → ó, \S\s → ó. */
 export function texto(x) {
@@ -221,6 +224,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   for (const { id } of elementos) for (let n = 0, x = padre.get(id); x !== undefined && n < 8; n++, x = padre.get(x)) conPartes.add(x);
   const sinForma = [...ficha.keys()].filter((id) => !dibujados.has(id) && !conPartes.has(id) && linea(id)?.Representation).length;
   acercar(elementos);
+  for (const e of elementos) if (ES_TABLERO.test(e.nombre) && !pareceConcreto(e.material)) e.categoria = '';
   const enSuelo = sobreElTerreno(elementos);
   for (const e of elementos) if (enSuelo.has(e.id)) { e.categoria = 'cimentacion'; e.suelo = true; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
