@@ -7,7 +7,7 @@ import { Aviso, Boton, Campo, MOVIL, Tarjeta, claseCampo } from './piezas.jsx';
 import { guardar, leerGuardado, useBorrador } from './recordar.js';
 
 const MAX_ERRORES = 5;
-const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 'GT', 'SV', 'PA'];
+const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 'GT', 'SV', 'PA', 'BO', 'VE', 'DO', 'HN', 'NI'];
 
 // Los precios y porcentajes se quedan en este navegador, por país: nunca en el servidor.
 // No son parte del proyecto: siguen ahí al empezar otro y al cerrar sesión.
