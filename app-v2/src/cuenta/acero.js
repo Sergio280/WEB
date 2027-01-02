@@ -8,6 +8,12 @@ export const aceroDe = (plan) => ({
   desperdicio: Math.round(plan.diametros.reduce((s, x) => s + x.chatarraM * x.kgPorMetro, 0) / plan.kg * 1e4) / 100,
 });
 
+/** Diámetros que no estaban en la tabla de pesos: van con el teórico y hay que decirlo, como hace BIMS. */
+export const sinPeso = (planes) => [...new Set(planes.flatMap((p) => p.diametros.filter((x) => x.fuentePeso === 'teorico').map((x) => x.diametroMm)))].sort((a, b) => a - b);
+
+/** De dónde salen los pesos, en una frase. @param mm cómo se escribe un diámetro */
+export const pesosUsados = (salida, d, mm) => `${d.catalogoUsado}: ${salida.catalogo}.${salida.sinPeso?.length ? ` ${d.sinPeso.replace('{lista}', salida.sinPeso.map((x) => `Ø ${mm(x)}`).join(', '))}` : ''}`;
+
 /** Lo que pesan las varillas enteras: es como cotiza el proveedor. */
 export const kgCompra = (x, barraM) => x.barras * barraM * x.kgPorMetro;
 

@@ -210,25 +210,27 @@ const formatoFecha = (iso, lang) => {
 
 function Licencia({ t, lang, datos }) {
   const l = t.licencia;
-  const { plan, estado, vence } = datos.licencia;
+  const { tipo, plan, estado, vence } = datos.licencia;
   const activa = estado === 'activa';
   const dias = Math.floor((Date.parse(vence) - Date.now()) / 86400000);
   const quedan = dias < 1 ? l.hoy : dias === 1 ? l.dia : poner(l.dias, { n: dias });
   const sub = datos.suscripcion;
   return (
     <Tarjeta titulo={l.titulo}>
-      {estado !== 'sin_licencia' && <p className="font-display text-2xl font-bold text-white">{l.planes[plan] || plan}</p>}
+      {estado !== 'sin_licencia' && <p className="font-display text-2xl font-bold text-white">{l.planes[plan] || l.tipos[tipo] || tipo}</p>}
       <p className={`mt-1 font-semibold ${activa ? 'text-accent-green' : 'text-accent-amber'}`}>{l.estados[estado]}</p>
+      {tipo === 'Lifetime' && activa && <p className="mt-3 text-sm">{l.noVence}</p>}
       {vence && estado !== 'desactivada' && (
         <p className="mt-3 text-sm">{activa ? l.vence : l.vencio} {formatoFecha(vence, lang)}{activa && ` · ${quedan}`}</p>
       )}
       {sub?.estado === 'active' && activa && sub.proximoCobro && <p className="mt-1 text-sm text-slate-400">{l.cobro}: {formatoFecha(sub.proximoCobro, lang)}</p>}
       {sub?.estado === 'canceled' && activa && <p className="mt-2 text-sm text-slate-400">{l.suscripcionCancelada}</p>}
       {sub?.estado === 'past_due' && <Aviso className="mt-3">{l.pagoFallido}</Aviso>}
-      <a href={`${t.inicio}#precios`} className="mt-5 inline-block rounded-full bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+      {!(tipo === 'Lifetime' && activa) && <a href={`${t.inicio}#precios`} className="mt-5 inline-block rounded-full bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
         {plan === 'prueba' || estado === 'sin_licencia' ? l.comprar : activa ? l.ampliar : l.renovar}
-      </a>
+      </a>}
       {sub && <p className="mt-4 text-sm text-slate-400">{l.ayuda} <Correo />.</p>}
+      {datos.corporativa && plan !== 'empresa' && <p className="mt-4 text-sm text-slate-400">{l.equipo} <a href={t.empresa} className="font-semibold text-brand-400 hover:underline">{l.verEmpresa}</a></p>}
     </Tarjeta>
   );
 }
@@ -262,6 +264,7 @@ function Equipos({ t, lang, datos, alCambiar, alFallar }) {
             {pendiente === e.id && (
               <div className="mt-3 rounded-xl border border-white/10 bg-ink-900 p-4" role="group">
                 <p className="text-sm">{poner(q.confirmar, { equipo: e.nombre || q.sinNombre })}</p>
+                <p className="mt-2 text-sm text-slate-400">{q.aMano}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Boton type="button" disabled={ocupado} onClick={() => liberar(e.id)}>{ocupado ? q.liberando : q.si}</Boton>
                   <Boton tono="suave" type="button" disabled={ocupado} onClick={() => setPendiente(null)}>{q.no}</Boton>

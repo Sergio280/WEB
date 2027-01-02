@@ -1,6 +1,6 @@
 import { fuerte, hoja, num, txt } from './libro.js';
 import { marcasDe, nombreBarra } from './leerTabla.js';
-import { cortesTexto, faltanEn, kgCompra } from './acero.js';
+import { cortesTexto, faltanEn, kgCompra, pesosUsados } from './acero.js';
 import { poner } from './textos.js';
 
 const fijo = (v, dec) => v.toFixed(dec);
@@ -40,7 +40,7 @@ export function hojasDespiece(salida, d, titulo = []) {
   return [
     hoja(d.hojas.resumen, [d.titulo, ...titulo],
       [[d.largo, 11], ...colBarra, [c.diametro, 10], [c.piezas, 10], [c.metros, 12], [c.kgm, 10], [c.kg, 12], [c.varillas, 11], [c.compra, 13], [`${d.chatarra} (m)`, 13], [c.chatarra, 11], [`${d.retazos} (m)`, 15]],
-      resumen, [...salida.planes.flatMap(faltan), [`${d.catalogoUsado}: ${salida.catalogo}. ${d.aviso}`]]),
+      resumen, [...salida.planes.flatMap(faltan), [`${pesosUsados(salida, d, (v) => `${v} mm`)} ${d.aviso}`]]),
     ...cortes,
     ...(noCaben.length ? [hoja(d.hojas.noCaben, [d.hojas.noCaben, ...titulo], [[d.largo, 12], [d.marca, 30], ...colBarra, [c.diametro, 10], [d.longitud, 14], [d.cantidad, 12]], noCaben)] : []),
   ];

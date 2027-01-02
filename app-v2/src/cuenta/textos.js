@@ -3,7 +3,7 @@ const FILAS = '\n1/2"\t3.20\t24\tV-101\n1/2"\t1.85\t48\tV-101\n5/8"\t5.40\t16\tC
 
 export const TEXTOS = {
   es: {
-    titulo: 'Mi cuenta', otroIdioma: 'English', inicio: '/', salir: 'Cerrar sesión', cargando: 'Cargando…', reintentar: 'Reintentar',
+    titulo: 'Mi cuenta', otroIdioma: 'English', inicio: '/', empresa: '/empresa/', salir: 'Cerrar sesión', cargando: 'Cargando…', reintentar: 'Reintentar',
     navegacion: 'Secciones de la cuenta', secciones: { cuenta: 'Cuenta', modelo: 'Modelo IFC', despiece: 'Acero', presupuesto: 'Presupuesto' },
     cupo: { varios: 'Te quedan {n} de {limite} cálculos hoy.', uno: 'Te queda 1 cálculo hoy.' },
     privacidad: { texto: 'Política de privacidad', href: '/privacy-policy.html' },
@@ -19,6 +19,8 @@ export const TEXTOS = {
     licencia: {
       titulo: 'Licencia',
       planes: { prueba: 'Prueba gratuita', individual: 'Individual', profesional: 'Profesional', empresa: 'Empresa' },
+      tipos: { Monthly: 'Licencia mensual', Annual: 'Licencia anual', Lifetime: 'Licencia vitalicia' }, noVence: 'No vence.',
+      equipo: '¿Licencias para tu equipo?', verEmpresa: 'Ver el plan Empresa',
       estados: { activa: 'Activa', vencida: 'Vencida', desactivada: 'Desactivada', sin_licencia: 'Sin licencia' },
       vence: 'Vence el', vencio: 'Venció el', dias: 'quedan {n} días', dia: 'queda 1 día', hoy: 'vence hoy',
       cobro: 'Próximo cobro', suscripcionCancelada: 'Suscripción cancelada: conservas el acceso hasta la fecha de vencimiento.',
@@ -29,7 +31,8 @@ export const TEXTOS = {
     equipos: {
       titulo: 'Equipos', uso: '{n} de {max} en uso', vacio: 'Aún no has activado BIMS en ningún equipo. Se activa solo al iniciar sesión en Revit.',
       sinNombre: 'Equipo sin nombre', ultimo: 'Último uso:', liberar: 'Liberar', liberando: 'Liberando…',
-      confirmar: '¿Liberar «{equipo}»? BIMS dejará de funcionar en ese equipo hasta que vuelvas a iniciar sesión en él.',
+      confirmar: '¿Liberar «{equipo}»? En ese equipo, BIMS avisará de que la licencia se desactivó y pedirá iniciar sesión otra vez.',
+      aMano: 'Si tienes ese equipo a mano, usa mejor «Cerrar Sesión» en BIMS, panel Sistema: también lo libera.',
       si: 'Sí, liberar', no: 'Cancelar',
     },
     pagos: {
@@ -46,7 +49,9 @@ export const TEXTOS = {
       ejemplo: 'Usar un ejemplo', textoEjemplo: EJEMPLO.es + FILAS, unidad: 'Longitudes en',
       barras: 'Largo de las varillas (m)', barrasAyuda: 'Hasta 4, separadas por espacios. Ejemplo: 9 12',
       retazo: 'Retazo que guardas desde (m)', retazoAyuda: 'Lo que sobra por debajo de este largo cuenta como chatarra.',
-      pesos: 'Pesos', catalogos: { peru: 'Tabla de Perú (NTP 341.031 / ASTM A615)', teorico: 'Teóricos (7850 kg/m³)' },
+      pesos: 'Pesos', catalogos: { peru: 'Tabla de Perú (NTP 341.031 / ASTM A615)', teorico: 'Teóricos (7850 kg/m³)', propios: 'Los de mi proveedor' },
+      misPesos: 'Pesos de mi proveedor (kg/m)', misPesosAyuda: 'Un diámetro por línea. Si ya los tienes en BIMS, pega aquí el contenido de %APPDATA%\\BIMS\\pesos-acero.txt.',
+      sinPeso: 'Sin peso en esa tabla, van con el teórico: {lista}.',
       calcular: 'Calcular', calculando: 'Calculando…',
       envio: 'Se envían la lista y estos ajustes a nuestro servidor para calcular. No guardamos la lista.',
       resultado: 'Resultado', varilla: 'Varillas de {m} m', menos: 'Menos metros comprados',
@@ -65,6 +70,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Presupuesto de estructura', desc: 'Pon tus metrados y tus precios: BIMS arma los análisis de precios unitarios y el presupuesto con las reglas de tu país.',
       pais: 'País', moneda: 'Moneda', nombre: 'Nombre del proyecto (opcional)', pie: 'Porcentajes',
+      usos: 'Usos de cada tablero', vez: 'veces', usosAyuda: 'Si modulaste el encofrado con BIMS, son las «Puestas» de Ciclos de Vaciado.',
       desperdicio: 'Desperdicio', desperdicioAyuda: 'Si calculas antes el despiece, puedes traer de ahí el peso y el desperdicio.',
       precios: 'Precios de los insumos ({moneda})', preciosAyuda: 'El costo por hora incluye las cargas sociales. Lo que escribes se recuerda solo en este navegador.',
       cuantia: 'Por m³ de concreto:', cuantias: { acero: 'de acero', encofrado: 'de encofrado' }, cuantiaAyuda: 'Si no te cuadra, revisa las unidades de los metrados.',
@@ -134,11 +140,13 @@ export const TEXTOS = {
       demasiadas_piezas: 'Hay demasiadas piezas: el máximo son 50 000 por cálculo.',
       barra_invalida: 'Escribe largos de varilla entre 1 y 30 m.', demasiadas_barras: 'Puedes comparar hasta 4 largos de varilla.',
       retazo_invalido: 'Revisa el largo mínimo del retazo.',
+      pesos_linea: 'Revisa los pesos de tu proveedor, línea {n}: diámetro y kg por metro, como 1/2" = 0.994.', sin_pesos: 'Escribe los pesos de tu proveedor o elige otra tabla.',
+      peso_invalido: 'Revisa los pesos de tu proveedor: hay un diámetro o un peso fuera de lo normal.',
       diametro_invalido: 'no se entiende el diámetro', longitud_invalida: 'no se entiende la longitud', cantidad_invalida: 'la cantidad tiene que ser un número entero',
       fila: 'Fila {fila}: {error}.', masFilas: 'Hay {n} filas más con errores.',
       dato: 'Revisa el número de «{nombre}».', ambiguo: '«{valor}» en «{nombre}» se puede leer de dos formas. Escribe {a} o {b}.', porcentaje: 'Escribe un porcentaje entre 0 y 100 en «{nombre}».', masDatos: 'Hay {n} datos más por revisar.',
       sin_metrados: 'Escribe al menos un metrado o pega una partida.', moneda_invalida: 'Escribe tu moneda con tres letras, por ejemplo BOB.',
-      desperdicio_invalido: 'El desperdicio de acero va de 0 a 50 %.', demasiadas_partidas: 'Puedes añadir hasta 1000 partidas propias.',
+      desperdicio_invalido: 'El desperdicio de acero va de 0 a 50 %.', usos_invalidos: 'Los usos del tablero van de 1 a 200.', demasiadas_partidas: 'Puedes añadir hasta 1000 partidas propias.',
       metrado_invalido: 'Hay un metrado demasiado grande.', precio_invalido: 'Hay un precio demasiado grande.', partida_invalida: 'Revisa las otras partidas.',
       porcentaje_invalido: 'Revisa los porcentajes.', pais_invalido: 'Ese país no está disponible.', licencia: 'El Excel necesita una licencia de pago activa.',
       sin_concreto: 'No hay ningún elemento que medir.', modelo_invalido: 'El servidor no entendió la geometría de este modelo.',
@@ -151,7 +159,7 @@ export const TEXTOS = {
     },
   },
   en: {
-    titulo: 'My account', otroIdioma: 'Español', inicio: '/en/', salir: 'Sign out', cargando: 'Loading…', reintentar: 'Try again',
+    titulo: 'My account', otroIdioma: 'Español', inicio: '/en/', empresa: '/en/enterprise/', salir: 'Sign out', cargando: 'Loading…', reintentar: 'Try again',
     navegacion: 'Account sections', secciones: { cuenta: 'Account', modelo: 'IFC model', despiece: 'Rebar', presupuesto: 'Budget' },
     cupo: { varios: 'You have {n} of {limite} calculations left today.', uno: 'You have 1 calculation left today.' },
     privacidad: { texto: 'Privacy policy', href: '/privacy-policy-en.html' },
@@ -167,6 +175,8 @@ export const TEXTOS = {
     licencia: {
       titulo: 'License',
       planes: { prueba: 'Free trial', individual: 'Individual', profesional: 'Professional', empresa: 'Enterprise' },
+      tipos: { Monthly: 'Monthly license', Annual: 'Annual license', Lifetime: 'Lifetime license' }, noVence: 'It does not expire.',
+      equipo: 'Licenses for your team?', verEmpresa: 'See the Enterprise plan',
       estados: { activa: 'Active', vencida: 'Expired', desactivada: 'Disabled', sin_licencia: 'No license' },
       vence: 'Expires on', vencio: 'Expired on', dias: '{n} days left', dia: '1 day left', hoy: 'expires today',
       cobro: 'Next payment', suscripcionCancelada: 'Subscription canceled: you keep access until the expiry date.',
@@ -177,7 +187,8 @@ export const TEXTOS = {
     equipos: {
       titulo: 'Computers', uso: '{n} of {max} in use', vacio: 'You have not activated BIMS on any computer yet. It activates when you sign in from Revit.',
       sinNombre: 'Unnamed computer', ultimo: 'Last used:', liberar: 'Release', liberando: 'Releasing…',
-      confirmar: 'Release “{equipo}”? BIMS will stop working on that computer until you sign in on it again.',
+      confirmar: 'Release “{equipo}”? On that computer, BIMS will say that the license was deactivated and ask you to sign in again.',
+      aMano: 'If you have that computer at hand, use “Sign Out” in BIMS instead, in the System panel: it releases it too.',
       si: 'Yes, release', no: 'Cancel',
     },
     pagos: {
@@ -194,7 +205,9 @@ export const TEXTOS = {
       ejemplo: 'Use an example', textoEjemplo: EJEMPLO.en + FILAS, unidad: 'Lengths in',
       barras: 'Stock bar lengths (m)', barrasAyuda: 'Up to 4, separated by spaces. Example: 6 12',
       retazo: 'Offcuts you keep, from (m)', retazoAyuda: 'Anything shorter than this counts as scrap.',
-      pesos: 'Weights', catalogos: { peru: 'ASTM A615 table', teorico: 'Theoretical (7850 kg/m³)' },
+      pesos: 'Weights', catalogos: { peru: 'ASTM A615 table', teorico: 'Theoretical (7850 kg/m³)', propios: 'My supplier’s' },
+      misPesos: 'My supplier’s weights (kg/m)', misPesosAyuda: 'One diameter per line. If you already have them in BIMS, paste the contents of %APPDATA%\\BIMS\\pesos-acero.txt here.',
+      sinPeso: 'Not in that table, so the theoretical weight is used: {lista}.',
       calcular: 'Calculate', calculando: 'Calculating…',
       envio: 'The list and these settings are sent to our server for the calculation. We do not store the list.',
       resultado: 'Result', varilla: '{m} m stock bars', menos: 'Fewest meters bought',
@@ -213,6 +226,7 @@ export const TEXTOS = {
     presupuesto: {
       titulo: 'Structural budget', desc: 'Enter your quantities and prices: BIMS builds the unit price analyses and the budget with your country’s rules.',
       pais: 'Country', moneda: 'Currency', nombre: 'Project name (optional)', pie: 'Percentages',
+      usos: 'Uses of each panel', vez: 'times', usosAyuda: 'If you modulated the formwork with BIMS, this is the “Uses” figure from Pour Cycles.',
       desperdicio: 'Waste', desperdicioAyuda: 'If you run the cutting list first, you can bring the weight and waste from there.',
       precios: 'Resource prices ({moneda})', preciosAyuda: 'Hourly costs include social charges. What you type is remembered only in this browser.',
       cuantia: 'Per m³ of concrete:', cuantias: { acero: 'of steel', encofrado: 'of formwork' }, cuantiaAyuda: 'If that looks wrong, check the units of your quantities.',
@@ -282,11 +296,13 @@ export const TEXTOS = {
       demasiadas_piezas: 'Too many pieces: the maximum is 50,000 per calculation.',
       barra_invalida: 'Enter stock bar lengths between 1 and 30 m.', demasiadas_barras: 'You can compare up to 4 stock bar lengths.',
       retazo_invalido: 'Check the minimum offcut length.',
+      pesos_linea: 'Check your supplier’s weights, line {n}: diameter and kg per meter, such as 1/2" = 0.994.', sin_pesos: 'Enter your supplier’s weights or choose another table.',
+      peso_invalido: 'Check your supplier’s weights: a diameter or a weight is out of the normal range.',
       diametro_invalido: 'we cannot read the diameter', longitud_invalida: 'we cannot read the length', cantidad_invalida: 'the quantity must be a whole number',
       fila: 'Row {fila}: {error}.', masFilas: '{n} more rows have errors.',
       dato: 'Check the number for “{nombre}”.', ambiguo: '“{valor}” in “{nombre}” can be read two ways. Enter {a} or {b}.', porcentaje: 'Enter a percentage from 0 to 100 for “{nombre}”.', masDatos: '{n} more fields need checking.',
       sin_metrados: 'Enter at least one quantity or paste an item.', moneda_invalida: 'Enter your three-letter currency, for example BOB.',
-      desperdicio_invalido: 'Steel waste goes from 0 to 50%.', demasiadas_partidas: 'You can add up to 1,000 items of your own.',
+      desperdicio_invalido: 'Steel waste goes from 0 to 50%.', usos_invalidos: 'Panel uses go from 1 to 200.', demasiadas_partidas: 'You can add up to 1,000 items of your own.',
       metrado_invalido: 'One quantity is too large.', precio_invalido: 'One price is too large.', partida_invalida: 'Check the other items.',
       porcentaje_invalido: 'Check the percentages.', pais_invalido: 'That country is not available.', licencia: 'The Excel file needs an active paid license.',
       sin_concreto: 'There are no elements to measure.', modelo_invalido: 'The server could not understand this model’s geometry.',

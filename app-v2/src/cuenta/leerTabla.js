@@ -49,7 +49,7 @@ export function marcasDe(piezas, diametroMm, cortesM) {
 }
 
 // Excel y Word cambian solos «1/2» por «½»: «1¼"» → «1 1/4"».
-const sinFracciones = (s) => s.replace(/(\d?)[ ]?([¼½¾⅛⅜⅝⅞])/g, (_, entero, f) => (entero ? `${entero} ` : _[0] === ' ' ? ' ' : '') + f.normalize('NFKC').replace('⁄', '/'));
+export const sinFracciones = (s) => s.replace(/(\d?)[ ]?([¼½¾⅛⅜⅝⅞])/g, (_, entero, f) => (entero ? `${entero} ` : _[0] === ' ' ? ' ' : '') + f.normalize('NFKC').replace('⁄', '/'));
 
 const METROS = { m: 1, cm: 0.01, mm: 0.001, ft: 0.3048 };
 export const UNIDADES = Object.keys(METROS);
@@ -133,6 +133,18 @@ function ordenDe(titulos) {
   return enSuSitio && !cuales(ES.veces).length ? null : 'dudoso';
 }
 
+// Hasta dónde se busca el encabezado: por encima van el título, el proyecto, la fecha…
+const MAX_TITULOS = 40;
+
+/**
+ * Los títulos de las columnas de una fila: lo que devuelve ordenDe(), o undefined si la fila no es un encabezado.
+ * Una sola celda es el título de la hoja («PIEZAS REQUERIDAS»), no sus columnas.
+ */
+function encabezado(celdas) {
+  if (celdas.filter((x) => x).length < 2 || celdas.some((x) => !Number.isNaN(numero(x)) || !Number.isNaN(diametro(x)))) return undefined;
+  return ordenDe(celdas);
+}
+
 /**
  * Las columnas van en el orden que diga el encabezado; sin él: diámetro, longitud, cantidad y marca.
  * @returns {{ piezas: {diametroMm, longitudM, cantidad, marca}[], filas: number[], errores: {fila, codigo, unidad?}[], rotulos: Object }}
@@ -143,22 +155,30 @@ export function leerTabla(texto, unidad = 'm') {
   const lineas = lineasDe(sinFracciones(String(texto || '')));
   // «1,500» barras son mil quinientas: no las hay de una y media. «1,000» podría ser 1 con tres decimales,
   // salvo que otra fila lleve una cantidad sin ellos («350»).
-  let sinDecimales, orden = null, empezo = false;
-  for (const [i, linea] of lineas.entries()) {
-    if (!linea.trim()) continue;
-    const celdas = separar(linea).map(sinComillas);
-    // Títulos y encabezado: las primeras líneas, mientras ninguna celda sea un dato.
-    if (!empezo && celdas.every((x) => Number.isNaN(numero(x)) && Number.isNaN(diametro(x)))) {
-      const suyo = ordenDe(celdas), enTitulo = suyo && celdas[suyo[1]]?.match(/\b(mm|cm|m|ft)\b/i)?.[1].toLowerCase();
+  let sinDecimales, orden = null;
+  const tabla = lineas.map((l) => (l.trim() ? separar(l).map(sinComillas) : null));
+  const esPieza = (c) => c && !Number.isNaN(diametro(c[0])) && enMetros(c[1], unidad) > 0 && numero(c[2]) > 0;
+  // Lo que hay encima del encabezado no son barras, aunque lleve números («Losa 1», «Proyecto: 2024»).
+  // Sin encabezado, se saltan las primeras filas mientras ninguna celda sea un dato.
+  const arriba = tabla.slice(0, MAX_TITULOS).map((c) => c && encabezado(c));
+  let inicio = arriba.findIndex((x) => Array.isArray(x));
+  if (inicio < 0) inicio = arriba.findIndex((x) => x);
+  if (inicio < 0 || tabla.slice(0, inicio).some(esPieza)) inicio = tabla.findIndex((c) => c?.some((x) => !Number.isNaN(numero(x)) || !Number.isNaN(diametro(x))));
+  if (inicio < 0) inicio = tabla.length;
+  for (const [i, celdas] of tabla.entries()) {
+    if (!celdas || i < inicio) continue;
+    // Al pegar varias hojas seguidas, cada encabezado manda sobre las filas que lleva debajo.
+    const suyo = encabezado(celdas);
+    if (suyo) {
+      const enTitulo = celdas[suyo[1]]?.match(/\b(mm|cm|m|ft)\b/i)?.[1].toLowerCase();
       const codigo = suyo === 'dudoso' ? 'orden_columnas' : enTitulo && enTitulo !== unidad ? 'unidad_columna' : null;
       if (codigo) return { piezas: [], filas: [], errores: [{ fila: i + 1, codigo, ...(codigo === 'unidad_columna' && { unidad: enTitulo }) }], rotulos };
-      orden = suyo ?? orden;
+      orden = suyo;
       continue;
     }
-    empezo = true;
     const [d, l, n, ...resto] = orden ? orden.map((k) => celdas[k] ?? '') : celdas;
-    if (orden && !d && !l && !n) continue;   // un total o un subtítulo
-    sinDecimales ??= lineas.some((x) => /^\d{1,3}$/.test(separar(x).map(sinComillas)[orden ? orden[2] : 2] ?? ''));
+    if (orden && !d && !l) continue;   // un total o un subtítulo: no dice ni barra ni largo
+    sinDecimales ??= tabla.some((x) => /^\d{1,3}$/.test(x?.[orden ? orden[2] : 2] ?? ''));
 
     const diametroMm = diametro(d);
     const longitudM = Math.round(enMetros(l, unidad) * 1e4) / 1e4;

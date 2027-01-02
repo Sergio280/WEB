@@ -13,7 +13,7 @@ const POR_REGION = ['PE', 'CO', 'MX', 'CL', 'EC', 'AR', 'ES', 'UY', 'PY', 'CR', 
 // No son parte del proyecto: siguen ahí al empezar otro y al cerrar sesión.
 const clave = (pais) => `bims_presupuesto_${pais}`;
 const deSerie = (l) => (l.porcentaje == null ? '' : String(l.porcentaje));
-const VACIO = { nombre: '', delModelo: '', metrados: {}, desperdicio: '5', otras: '' };
+const VACIO = { nombre: '', delModelo: '', metrados: {}, desperdicio: '5', usos: '5.5', otras: '' };
 
 const paisInicial = (lang) => {
   const r = (navigator.languages || []).map((l) => l.split('-')[1]?.toUpperCase()).find((x) => POR_REGION.includes(x));
@@ -36,7 +36,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
   const [pais, setPais] = useBorrador('pais', paisInicial(lang));
   const [cat, setCat] = useState(null);             // el catálogo, con `pais`: el país al que corresponde
   const [proyecto, setProyecto] = useBorrador('presupuesto', VACIO);
-  const { nombre, metrados, desperdicio, otras } = proyecto;
+  const { nombre, metrados, desperdicio, usos, otras } = proyecto;
   const [moneda, setMoneda] = useState('');
   const [precios, setPrecios] = useState({});
   const [pct, setPct] = useState({});
@@ -137,6 +137,8 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
     }
     const merma = numero(desperdicio);
     if (usados.has('acero') && !(merma >= 0 && merma <= 50)) falla(t.errores.desperdicio_invalido, 'd');
+    const vecesTablero = numero(usos);
+    if (usados.has('tablero') && !(vecesTablero >= 1 && vecesTablero <= 200)) falla(t.errores.usos_invalidos, 'u');
     if (!cat.moneda && !/^[A-Za-z]{3}$/.test(moneda.trim())) falla(t.errores.moneda_invalida, 'moneda');
     const o = leerPartidas(otras, sinDecimales);
     for (const e of o.errores) falla(poner(t.errores.fila, { fila: e.fila, error: t.errores[e.codigo] }), 'otras');
@@ -146,7 +148,7 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
       setErrores([...fallos.slice(0, MAX_ERRORES), ...(fallos.length > MAX_ERRORES ? [{ texto: poner(t.errores.masDatos, { n: fallos.length - MAX_ERRORES }) }] : [])]);
       return null;
     }
-    return { pais, idioma: lang, nombre, moneda, metrados: m, precios: p, porcentajes: pcts, desperdicioAcero: usados.has('acero') ? merma : null, adicionales: o.partidas };
+    return { pais, idioma: lang, nombre, moneda, metrados: m, precios: p, porcentajes: pcts, desperdicioAcero: usados.has('acero') ? merma : null, usosTablero: usados.has('tablero') ? vecesTablero : null, adicionales: o.partidas };
   }
 
   async function enviar(tipo, alLlegar) {
@@ -206,6 +208,12 @@ export default function Presupuesto({ t, lang, pedir, alFallar, traido, activa }
               <fieldset key={c.nombre} className={grupo}>
                 <legend className={leyenda}>{c.nombre}</legend>
                 {c.partidas.map((p) => dato(p.codigo, p.nombre, p.unidad, metrados, setMetrado))}
+                {c.partidas.some((p) => p.insumos.includes('tablero')) && (
+                  <>
+                    {dato('u', d.usos, d.vez, { u: usos }, (_, v) => delProyecto('usos')(v))}
+                    <p className="mt-1 text-xs text-slate-400">{d.usosAyuda}</p>
+                  </>
+                )}
                 {c.partidas.some((p) => p.codigo === 'ace_refuerzo') && (
                   <>
                     {dato('d', d.desperdicio, '%', { d: desperdicio }, (_, v) => delProyecto('desperdicio')(v))}

@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { leerTabla, marcasDe, nombreBarra, UNIDADES } from './leerTabla.js';
 import { numero } from './numero.js';
-import { aceroDe, cortesTexto, faltanEn, kgCompra, nombreTras } from './acero.js';
+import { leerPesos } from './leerPesos.js';
+import { aceroDe, cortesTexto, faltanEn, kgCompra, nombreTras, pesosUsados, sinPeso } from './acero.js';
 import { hoyEn, poner, region } from './textos.js';
 import { Aviso, Boton, Campo, Tarjeta, claseCampo } from './piezas.jsx';
 import { useBorrador } from './recordar.js';
@@ -16,8 +17,8 @@ const masCorto = (planes) => planes.filter((p) => !p.noCaben.length)
 export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupuestar }) {
   const d = t.despiece;
   const id = useId();
-  const [datos, setDatos] = useBorrador('despiece', { nombre: '', delModelo: '', lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru' });
-  const { nombre, lista, unidad, barras, retazo, catalogo } = datos;
+  const [datos, setDatos] = useBorrador('despiece', { nombre: '', delModelo: '', lista: '', unidad: 'm', barras: '9 12', retazo: '1', catalogo: 'peru', pesos: '' });
+  const { nombre, lista, unidad, barras, retazo, catalogo, pesos } = datos;
   const [errores, setErrores] = useState([]);
   const [ocupado, setOcupado] = useState(false);
   const [salida, setSalida] = useState(null);
@@ -51,13 +52,16 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
     if (!tabla.piezas.length && !fallos.length) fallos.push(t.errores.sin_piezas);
     if (barrasM.some((b) => !(b >= 1 && b <= 30))) fallos.push(t.errores.barra_invalida);
     if (!(retazoUtilM >= 0)) fallos.push(t.errores.retazo_invalido);
+    const suyos = catalogo === 'propios' ? leerPesos(pesos) : null;
+    if (suyos && (suyos.errores.length || !suyos.pesos.length)) fallos.push(suyos.errores.length ? poner(t.errores.pesos_linea, { n: suyos.errores.slice(0, MAX_ERRORES).join(', ') }) : t.errores.sin_pesos);
     if (fallos.length) return setErrores(fallos);
 
     setOcupado(true);
     try {
-      const r = await pedir('despiece', { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo });
+      // Con pesos propios, lo que no esté en su tabla va con el teórico: igual que en BIMS.
+      const r = await pedir('despiece', { piezas: tabla.piezas, barrasM, retazoUtilM, catalogo: suyos ? 'teorico' : catalogo, pesos: suyos?.pesos });
       // Con el nombre de los pesos en el idioma de la página, y las barras y marcas como las escribió.
-      setSalida({ ...r, catalogo: d.catalogos[catalogo], rotulos: tabla.rotulos, piezas: tabla.piezas });
+      setSalida({ ...r, catalogo: suyos?.nombre || d.catalogos[catalogo], sinPeso: catalogo === 'teorico' ? [] : sinPeso(r.planes), rotulos: tabla.rotulos, piezas: tabla.piezas });
       setElegida((masCorto(r.planes) || r.planes[0]).barraM);
       requestAnimationFrame(() => refResultado.current?.focus());
     } catch (e) {
@@ -98,6 +102,14 @@ export default function Despiece({ t, lang, pedir, alFallar, traido, alPresupues
               {Object.entries(d.catalogos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
+          {catalogo === 'propios' && (
+            <div>
+              <label htmlFor={`${id}-pp`} className="mb-1.5 block text-sm font-semibold text-slate-200">{d.misPesos}</label>
+              <textarea id={`${id}-pp`} aria-describedby={`${id}-ppa`} rows={5} spellCheck={false} value={pesos} placeholder={'3/8" = 0.560\n1/2" = 0.994'}
+                onChange={(e) => poner1({ pesos: e.target.value })} className={`${claseCampo} font-mono sm:text-sm`} />
+              <p id={`${id}-ppa`} className="mt-1 text-xs text-slate-400">{d.misPesosAyuda}</p>
+            </div>
+          )}
         </div>
         <div className="lg:col-span-2">
           <div className="flex flex-wrap items-center gap-4">
@@ -207,7 +219,7 @@ function Resultado({ t, lang, salida, nombre, elegida, setElegida, alPresupuesta
           ? <Boton type="button" onClick={excel}>{d.excel}</Boton>
           : <Aviso>{d.muestra} <a className="font-semibold underline hover:text-white" href={`${t.inicio}#precios`}>{t.licencia.comprar}</a></Aviso>}
         {error && <Aviso tipo="error" className="mt-3">{error}</Aviso>}
-        <p className="mt-4 text-xs text-slate-400">{d.catalogoUsado}: {salida.catalogo}. {d.aviso}</p>
+        <p className="mt-4 text-xs text-slate-400">{pesosUsados(salida, d, mm)} {d.aviso}</p>
       </div>
     </div>
   );

@@ -7,7 +7,8 @@ const campo = (u, k) => u?.[k] ?? u?.[k[0].toUpperCase() + k.slice(1)] ?? null;
 function leerLicencia(u, ahora = Date.now()) {
     const tipo    = campo(u, 'licenseType');
     const vence   = campo(u, 'expirationDate');
-    const equipos = Number(campo(u, 'maxActivations') ?? campo(u, 'maxDevices')) || 1;
+    // Sin el dato, el plugin y el panel permiten 2 equipos: aquí se cuenta lo mismo.
+    const equipos = Number(campo(u, 'maxActivations') ?? campo(u, 'maxDevices')) || 2;
     const esPrueba = tipo === 'Trial';
 
     let estado = 'activa';
@@ -15,9 +16,11 @@ function leerLicencia(u, ahora = Date.now()) {
     else if (campo(u, 'isActive') === false) estado = 'desactivada';
     else if (vence && Date.parse(vence) <= ahora) estado = 'vencida';
 
-    // Las licencias creadas a mano no guardan el plan: se deduce de los equipos.
+    // El plan es lo que los equipos permiten (ver PLAN_MAX_DEVICES en _lib/pricing.js).
+    // Una licencia hecha a mano en el panel puede no ser de ningún plan de la web:
+    // entonces va null y la página enseña el tipo (anual, mensual o vitalicia).
     const plan = esPrueba ? 'prueba'
-        : u?.subscription?.plan || (equipos > 3 ? 'empresa' : equipos > 1 ? 'profesional' : 'individual');
+        : equipos > 3 ? 'empresa' : { 1: 'individual', 3: 'profesional' }[equipos] || null;
 
     return { tipo, plan, estado, vence, equipos, dePago: !esPrueba && estado === 'activa' };
 }

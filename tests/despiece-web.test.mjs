@@ -5,6 +5,8 @@ import { inflateRawSync } from 'node:zlib';
 import { diametro, leerTabla, marcasDe, nombreBarra } from '../app-v2/src/cuenta/leerTabla.js';
 import { ambiguo, decimalDe, numero, opciones } from '../app-v2/src/cuenta/numero.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
+import { leerPesos } from '../app-v2/src/cuenta/leerPesos.js';
+import { pesosUsados, sinPeso } from '../app-v2/src/cuenta/acero.js';
 
 test('números con coma o punto decimal', () => {
   for (const [s, v] of [['1,25', 1.25], ['1.25', 1.25], ['1.234,5', 1234.5], ['1,234.5', 1234.5], [' 3 ', 3], ['.5', 0.5], ['1 234,5', 1234.5], ['1.234.567', 1234567], ['1,234,567', 1234567], ['1.234.567,8', 1234567.8]]) assert.equal(numero(s), v, s);
@@ -110,6 +112,45 @@ test('lee la planilla de acero que exporta BIMS, entera y en los dos idiomas', (
   }
   // Un «Total» sin «Por grupo» al lado pueden ser metros: no se toma como cantidad.
   assert.equal(leerTabla('Ø\tN° elementos\tCant.\tLongitud\tTotal\n12\t3\t4\t3\t36').errores[0].codigo, 'orden_columnas');
+});
+
+test('lee las demás listas de acero de BIMS, con el título y el proyecto encima', () => {
+  const lee = (t, u = 'm') => { const r = leerTabla(t, u); return [r.errores, r.piezas.map((p) => Object.values(p).join())]; };
+  // Hoja «Piezas» del despiece: su título, «PIEZAS REQUERIDAS», parecía un encabezado.
+  const piezas = '\n\n{c}\nV-101\t12.7\t3.2\t4\tL\t12.8\t12.7\t123456\nC-1\t9.5\t1.85\t12\tU\t22.2\t12.4\t123457';
+  for (const [t, c] of [['PIEZAS REQUERIDAS', 'Elemento\tØ (mm)\tLongitud (m)\tCantidad\tForma\tMetros\tPeso (kg)\tId Revit'], ['REQUIRED PIECES', 'Element\tØ (mm)\tLength (m)\tQuantity\tShape\tMeters\tWeight (kg)\tRevit Id']]) {
+    assert.deepEqual(lee(t + piezas.replace('{c}', c)), [[], ['12.7,3.2,4,V-101', '9.5,1.85,12,C-1']], t);
+  }
+  // Planilla de doblado: el nombre del proyecto puede ser o acabar en un número, y el total va al final.
+  const doblado = (proyecto, c) => `PLANILLA DE DOBLADO DE ACERO (E.060)\nProyecto\t\t${proyecto}\nGenerado\t\t02/01/2027 10:30\n\n${c}\n1\tØ1/2"\t\tA · Recta\tA = 320\t\t\t3.20\t12\t38.40\t0.994\t38.17\tCumple\tColumna 1, Columna 2\n2\tØ16 mm\t\tB · L\tA = 30   B = 300\t45°\t96\t3.25\t1,200\t3,900.00\t1.552\t6,052.80\tCumple\tViga\n\t\t\t\t\t\t\t\t\t\tTOTAL\t6,090.97`;
+  for (const c of ['Marca\tDiámetro\tCroquis\tForma\tCotas (cm)\tÁngulos ≠ 90°\tMandril (mm)\tLong. de corte (m)\tCantidad\tLong. total (m)\tkg/m\tPeso (kg)\tE.060\tElementos', 'Mark\tDiameter\tSketch\tShape\tDimensions (cm)\tAngles ≠ 90°\tBend diameter (mm)\tCut length (m)\tQuantity\tTotal length (m)\tkg/m\tWeight (kg)\tE.060\tElements']) {
+    for (const p of ['Torre Norte', '2024', '12']) assert.deepEqual(lee(doblado(p, c)), [[], ['12.7,3.2,12,1', '16,3.25,1200,2']], p);
+  }
+  // Tablas que BIMS crea dentro de Revit. «Losa 1» es un título, no una barra de una fila.
+  assert.deepEqual(lee('BIMS - Tabla de doblado\nMarca\tCroquis (cm)\tDiámetro\tCantidad\tLong. de corte\tLong. total\n1\tb1.png\t12.70 mm\t12\t3200 mm\t38400 mm\nTotal general: 12\t\t\t12\t\t38400 mm'), [[], ['12.7,3.2,12,1']]);
+  assert.deepEqual(lee('Acero - Losa 1\nMarca\tØ\tCantidad\tLong. de corte\tLong. total\tForma\tCroquis\n7\t12 mm\t12\t3.20 m\t38.40 m\t00\tx.png'), [[], ['12,3.2,12,7']]);
+  // Dos hojas seguidas: cada encabezado manda sobre sus filas.
+  assert.deepEqual(lee('Ø\tLongitud\tCantidad\n12\t3\t4\nMarca\tØ\tCantidad\tLongitud\nV-2\t16\t5\t2'), [[], ['12,3,4,', '16,2,5,V-2']]);
+  // Un encabezado más abajo no borra las barras que había encima.
+  assert.deepEqual(lee('12\t3\t4\n16\t2\t5\nØ\tLongitud\tCantidad\n20\t6\t1'), [[], ['12,3,4,', '16,2,5,', '20,6,1,']]);
+});
+
+test('pesos propios: una línea por diámetro o el archivo de pesos de BIMS', () => {
+  const archivo = '# Catálogo de pesos lineales de BIMS.\r\n# Una línea por calibre: diametroMm = kgPorMetro\r\n# Editable a mano. Las líneas que empiezan por # se ignoran.\r\nnombre = Perú (NTP 341.031 / ASTM A615)\r\n6 = 0.222\r\n9.53 = 0.56\r\n12.7 = 0.994\r\n';
+  assert.deepEqual(leerPesos(archivo), { nombre: 'Perú (NTP 341.031 / ASTM A615)', errores: [], pesos: [{ diametroMm: 6, kgPorMetro: 0.222 }, { diametroMm: 9.53, kgPorMetro: 0.56 }, { diametroMm: 12.7, kgPorMetro: 0.994 }] });
+  for (const l of ['1/2" = 0.994', '1/2"\t0,994', '1/2" 0.994', 'Ø1/2": 0.994 kg/m', '#4 = 0.994', '12.7 = 0.994', '½" = 0.994']) {
+    assert.deepEqual(leerPesos(l).pesos, [{ diametroMm: 12.7, kgPorMetro: 0.994 }], l);
+  }
+  assert.deepEqual(leerPesos('1 3/8" = 7.907').pesos, [{ diametroMm: 35.81, kgPorMetro: 7.907 }]);
+  assert.deepEqual(leerPesos('Ø (mm)\tkg/m\n12\t0.888\n\nxx = 1\n16 = 0\n20 = 2470').errores, [4, 5, 6]);
+  assert.deepEqual(leerPesos('').pesos, []);
+});
+
+test('avisa de los diámetros que van con el peso teórico', () => {
+  const planes = [9, 12].map((barraM) => ({ barraM, diametros: [{ diametroMm: 12.7, fuentePeso: 'catalogo' }, { diametroMm: 10, fuentePeso: 'teorico' }] }));
+  assert.deepEqual(sinPeso(planes), [10]);
+  for (const l of ['es', 'en']) assert.match(pesosUsados({ catalogo: 'X', sinPeso: [10] }, TEXTOS[l].despiece, (v) => `${v} mm`), /: X\. .*Ø 10 mm\.$/);
+  assert.equal(pesosUsados({ catalogo: 'X', sinPeso: [] }, TEXTOS.es.despiece, String), 'Pesos: X.');
 });
 
 test('lee las tablas de planificación de Revit, con la unidad en cada celda', () => {

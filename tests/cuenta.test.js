@@ -178,6 +178,19 @@ test('estado de la licencia: prueba, vencida, desactivada, antigua y Empresa', a
     assert.equal((await con({})).estado, 'sin_licencia');
 });
 
+test('licencias hechas a mano en el panel: se cuentan y se nombran como en el plugin', async () => {
+    const con = async (c) => { DB.users_v2.u1 = { email: 'ana@obra.pe', isActive: true, ...c }; return (await llamar(cuenta, { accion: 'ver' })).json; };
+    // El panel ofrece 2 equipos por defecto, que no son ningún plan de la web.
+    const dos = (await con({ licenseType: 'Annual', expirationDate: en(9), maxActivations: 2 })).licencia;
+    assert.deepEqual([dos.plan, dos.tipo, dos.equipos], [null, 'Annual', 2]);
+    // Sin el dato, LicenseInfo.cs permite 2.
+    assert.equal((await con({ licenseType: 'Annual', expirationDate: en(9) })).licencia.equipos, 2);
+    // Vitalicia: el panel le pone 100 años.
+    const v = (await con({ licenseType: 'Lifetime', expirationDate: en(36500), maxActivations: 1 })).licencia;
+    assert.deepEqual([v.estado, v.vence, v.tipo], ['activa', null, 'Lifetime']);
+    assert.equal((await con({ licenseType: 'Annual', expirationDate: en(9), accountType: 'corporate' })).corporativa, true);
+});
+
 test('perfil: se limpia, se guarda y se devuelve', async () => {
     const { json } = await llamar(cuenta, { accion: 'perfil', nombre: '  Ana <i>Ruiz</i>\n', empresa: 'x'.repeat(500) });
     assert.equal(json.perfil.nombre, 'Ana i Ruiz /i');

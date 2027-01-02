@@ -45,7 +45,9 @@ function vista(u) {
             nombre:  u.perfil?.nombre  ?? u.trialMeta?.name ?? u.displayName ?? '',
             empresa: u.perfil?.empresa ?? u.trialMeta?.company ?? u.company ?? '',
         },
-        licencia: { tipo, plan, estado, vence, equipos },
+        // El panel da a las vitalicias 100 años: enseñar esa fecha solo confundiría.
+        licencia: { tipo, plan, estado, vence: tipo === 'Lifetime' ? null : vence, equipos },
+        corporativa: u.accountType === 'corporate',
         suscripcion: sub ? { estado: sub.status || null, proximoCobro: sub.nextBilling || null } : null,
         equipos: Object.entries(u.activations || {}).map(([hw, a]) => ({
             id: refEquipo(hw), nombre: texto(a?.machineName, 60) || null,
