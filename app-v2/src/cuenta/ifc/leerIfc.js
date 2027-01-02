@@ -7,6 +7,7 @@ import {
 } from 'web-ifc';
 import { A_LA_VISTA, pareceConcreto } from './concreto.js';
 import { medidorDeBarras, largosDe } from './barras.js';
+import { sobreElTerreno } from './terreno.js';
 
 // De serie, web-ifc hace los círculos con 12 lados: una columna redonda perdía el 4,5 % del concreto.
 export const AJUSTES = { COORDINATE_TO_ORIGIN: true, CIRCLE_SEGMENTS: 40 };
@@ -67,7 +68,7 @@ function acercar(elementos) {
  * @param alEmpezar (id) => void antes de dibujar cada pieza, para saber cuál se atasca
  * @returns {{ elementos, sinForma (columnas, muros… que no se pudieron dibujar), plantas: {nombre, cota}[], acero: {barras: {diametroMm, largoMm, planta, cantidad}[], sinLargo, mallas} }} Cada elemento:
  *   { id, nombre, tipo, material, planta (índice o -1), categoria ('' = solo se dibuja), cuerpos: [{v: Float32Array, t: Uint32Array}], color }
- *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra.
+ *   en metros y con Z hacia arriba. `lejos`: pieza suelta, a kilómetros de la obra. `suelo`: losa que parece apoyada en el terreno.
  */
 export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar = () => {} } = {}) {
   const ids = (tipo) => { const v = api.GetLineIDsWithType(modelo, tipo, true); return Array.from({ length: v.size() }, (_, i) => v.get(i)); };
@@ -220,5 +221,7 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   for (const { id } of elementos) for (let n = 0, x = padre.get(id); x !== undefined && n < 8; n++, x = padre.get(x)) conPartes.add(x);
   const sinForma = [...ficha.keys()].filter((id) => !dibujados.has(id) && !conPartes.has(id) && linea(id)?.Representation).length;
   acercar(elementos);
+  const enSuelo = sobreElTerreno(elementos);
+  for (const e of elementos) if (enSuelo.has(e.id)) { e.categoria = 'cimentacion'; e.suelo = true; }
   return { elementos, sinForma, plantas: plantas.map(({ nombre, cota }) => ({ nombre, cota })), acero: { barras: [...grupos.values()], sinLargo, mallas: ids(IFCREINFORCINGMESH).length } };
 }

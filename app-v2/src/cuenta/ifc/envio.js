@@ -1,17 +1,13 @@
 // Prepara lo que viaja al servidor: solo la geometría del concreto que se mide, la de sus
 // vecinos de otras plantas y la de lo ya puesto que toca. Ni el archivo, ni nombres, ni materiales.
 import { CATEGORIAS } from './concreto.js';
+import { cajaDe } from './terreno.js';
 
 /** La función de Netlify no admite más de 6 MB por petición. */
 const MAX_BYTES = 5_500_000;
 const UNIDADES = 1e4;      // 0,1 mm
 const TOQUE = 0.02;        // m
 
-const caja = (e) => {
-  const c = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-  for (const { v } of e.cuerpos) for (let i = 0; i < v.length; i++) { const k = i % 3; if (v[i] < c[k]) c[k] = v[i]; if (v[i] > c[k + 3]) c[k + 3] = v[i]; }
-  return c;
-};
 const tocan = (a, b) => [0, 1, 2].every((k) => a[k] <= b[k + 3] + TOQUE && b[k] <= a[k + 3] + TOQUE);
 
 /** Une vértices repetidos y guarda enteros: el primero entero y los demás, relativos a él. */
@@ -45,7 +41,7 @@ const grande = () => Object.assign(new Error('modelo_grande'), { codigo: 'modelo
 const preparar = (elementos, esConcreto, medir, yaPuesto) => elementos.filter((e) => CATEGORIAS.includes(e.categoria) && (esConcreto(e) || yaPuesto(e))).map((e, orden) => {
   let malla;
   const concreto = esConcreto(e);
-  return { e, orden, clase: concreto ? e.categoria : 'previo', mide: concreto && medir(e), caja: caja(e), malla: () => (malla ??= e.cuerpos.map(compactar)) };
+  return { e, orden, clase: concreto ? e.categoria : 'previo', mide: concreto && medir(e), caja: cajaDe(e), malla: () => (malla ??= e.cuerpos.map(compactar)) };
 });
 
 /** Corta por alturas y, dentro de cada una, de izquierda a derecha: así cada trozo toca a pocos vecinos. */

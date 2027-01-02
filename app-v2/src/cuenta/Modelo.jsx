@@ -177,6 +177,8 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
   const gruposAparte = ['otros', 'pilotes'].map((g) => [g, aparte.filter((e) => sinMedir(e, materiales) === g).length]).filter(([, n]) => n);
   const revisar = (cuales) => { elegirDeLista(elementos.indexOf(cuales[0])); refElegido.current?.focus(); };
   const dejar = (cuales) => setCambios((s) => ({ ...s, ...Object.fromEntries(cuales.map((e) => [e.id, ''])) }));
+  const enSuelo = aMedir.filter((e) => e.suelo && !(e.id in cambios));
+  const contarFondo = al(() => setCambios((s) => ({ ...s, ...Object.fromEntries(enSuelo.map((e) => [e.id, 'losas'])) })));
   const lejanos = aMedir.filter((e) => e.lejos && !(e.id in cambios));   // engordan el total sin que se vean
   const acero = useMemo(() => modelo && listaDeBarras(modelo.acero.barras, planta, t.despiece.textoEjemplo.split('\n')[0]), [modelo, planta]);
   const porCategoria = CATEGORIAS.map((c) => [c, aMedir.filter((e) => categoriaDe(e) === c).length]).filter(([, n]) => n);
@@ -356,6 +358,15 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
                   </div>
                 </Aviso>
               )}
+              {enSuelo.length > 0 && (
+                <Aviso className="mb-4">
+                  <p>{poner(m.suelo, { n: n(enSuelo.length, 0) })}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-semibold">
+                    <button type="button" className="underline hover:text-white" onClick={() => { revisar(enSuelo); setIguales(false); }}>{m.revisarSuelo}</button>
+                    <button type="button" className="underline hover:text-white" onClick={contarFondo}>{m.contarFondo}</button>
+                  </div>
+                </Aviso>
+              )}
               <Boton type="button" disabled={ocupado || !aMedir.length} onClick={calcular}>{ocupado ? avance || m.calculando : m.calcular}</Boton>
               <p className="mt-3 text-xs text-slate-400">{m.envio}</p>
             </div>
@@ -364,13 +375,13 @@ export default function Modelo({ t, lang, pedir, alFallar, alPresupuestar, alDes
         </div>
       )}
 
-      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} puestos={yaPuestos.length ? poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }) : ''} lang={lang} alPresupuestar={alPresupuestar} /></div>}
+      {salida && <div ref={refResultado} tabIndex={-1} className="outline-none"><Resultado t={t} n={n} salida={salida} modelo={modelo} planta={planta} notas={[yaPuestos.length > 0 && poner(m.puestosResultado, { lista: yaPuestos.map((x) => x || m.sinMaterial).join(', ') }), enSuelo.length > 0 && poner(m.sueloResultado, { n: n(enSuelo.length, 0) })].filter(Boolean)} lang={lang} alPresupuestar={alPresupuestar} /></div>}
       <p className="mt-6 text-xs text-slate-500">{m.creditos} <a className="underline hover:text-white" href="/licencias-terceros.txt">web-ifc (MPL-2.0), three.js (MIT)</a></p>
     </Tarjeta>
   );
 }
 
-function Resultado({ t, n, salida, modelo, planta, puestos, lang, alPresupuestar }) {
+function Resultado({ t, n, salida, modelo, planta, notas, lang, alPresupuestar }) {
   const m = t.modelo, c = m.cols;
   const [error, setError] = useState('');
   const suma = (f) => salida.categorias.reduce((s, x) => s + f(x), 0);
@@ -381,7 +392,7 @@ function Resultado({ t, n, salida, modelo, planta, puestos, lang, alPresupuestar
       const [{ descargar }, { hojasEncofrado }] = await Promise.all([import('./libro.js'), import('./excelEncofrado.js')]);
       // Un Excel de una sola planta tiene que decirlo: si no, parece el edificio entero.
       const piso = modelo.plantas[planta]?.nombre;
-      await descargar(hojasEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, puestos, hoyEn(lang)].filter(Boolean)), [m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - '));
+      await descargar(hojasEncofrado(salida, salida.medidos, modelo.plantas, m, [modelo.nombre, piso ? `${m.planta}: ${piso}` : m.todo, ...notas, hoyEn(lang)].filter(Boolean)), [m.excelNombre, modelo.nombre, piso].filter(Boolean).join(' - '));
     } catch (e) { console.error(e); setError(t.despiece.excelError); }
   }
   const fila = (nombre, x, total) => (
@@ -411,7 +422,7 @@ function Resultado({ t, n, salida, modelo, planta, puestos, lang, alPresupuestar
       {salida.abiertos.length > 0 && (
         <Aviso className="mt-4">{poner(m.abiertos, { n: salida.abiertos.length })} {salida.abiertos.slice(0, 5).map((i) => salida.medidos[i].nombre || salida.medidos[i].tipo).join('; ')}{salida.abiertos.length > 5 && '…'}</Aviso>
       )}
-      {puestos && <p className="mt-4 break-words text-sm text-slate-300">{puestos}</p>}
+      {notas.map((x) => <p key={x} className="mt-4 break-words text-sm text-slate-300">{x}</p>)}
       {salida.volumenCompartidoM3 >= 0.01 && <p className="mt-4 text-sm text-slate-300">{poner(m.compartido, { n: n(salida.volumenCompartidoM3) })}</p>}
       <div className="mt-6 flex flex-wrap gap-3">
         <Boton type="button" onClick={() => alPresupuestar(metradosDe(salida.categorias), modelo.nombre)}>{m.presupuestar}</Boton>

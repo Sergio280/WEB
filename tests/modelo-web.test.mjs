@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { familia, materialesIniciales, pareceConcreto, sinMedir } from '../app-v2/src/cuenta/ifc/concreto.js';
 import { medirModelo } from '../app-v2/src/cuenta/ifc/envio.js';
+import { sobreElTerreno } from '../app-v2/src/cuenta/ifc/terreno.js';
 import { TEXTOS } from '../app-v2/src/cuenta/textos.js';
 
 const deApp = new URL('../app-v2/', import.meta.url);
@@ -115,6 +116,28 @@ END-ISO`);
   assert.equal(de('Zapata').categoria, 'cimentacion');
   assert.equal(de('Falso piso').categoria, 'cimentacion');   // solo el borde, como en el plugin
   assert.equal(sinForma, 0);
+});
+
+test('reconoce la losa apoyada en el terreno, y solo esa', () => {
+  let id = 0;
+  const pieza = (categoria, x0, y0, z0, x1, y1, z1) => ({ id: ++id, categoria, cuerpos: [{ v: Float32Array.of(x0, y0, z0, x1, y1, z1) }] });
+  const columnas = (z0, z1) => [[0, 0], [10, 0], [0, 10], [10, 10]].map(([x, y]) => pieza('columnas', x, y, z0, x + 0.3, y + 0.3, z1));
+  const suelos = (...grupos) => { const e = grupos.flat(), s = sobreElTerreno(e); return e.filter((x) => s.has(x.id)).map((x) => x.cuerpos[0].v[2]); };
+  const solera = () => pieza('losas', 0, 0, -0.2, 10.3, 10.3, 0), piso = (z) => pieza('losas', 0, 0, z, 10.3, 10.3, z + 0.2);
+  // Zapatas a 1,5 m, solera, dos plantas y azotea.
+  const casa = () => [pieza('cimentacion', -0.5, -0.5, -2, 0.8, 0.8, -1.5), columnas(-1.5, 2.8), solera(), piso(2.8), columnas(3, 5.8), piso(5.8)].flat();
+  const cerca0 = (v) => v.map((z) => Math.round(z * 10) / 10);
+  assert.deepEqual(cerca0(suelos(casa())), [-0.2]);
+  // Un foso de ascensor: también está en el suelo, y no cambia lo que se piensa de la solera.
+  const foso = [pieza('losas', 4, 4, -3.2, 6, 6, -3), pieza('muros', 4, 4, -3, 4.2, 6, -0.2)];
+  assert.ok(cerca0(suelos(casa(), columnas(-1.5, 2.8), columnas(-1.5, 2.8), foso)).includes(-0.2));
+  // Un balcón sin nada debajo, pegado a un muro que sigue hacia arriba y hacia abajo.
+  assert.deepEqual(suelos([pieza('muros', 0, 0, 0, 10, 0.2, 2.8), pieza('muros', 0, 0, 3, 10, 0.2, 5.8), pieza('losas', 0, -1.5, 2.8, 10, 0, 3)]), []);
+  // Una azotea con muchos parapetos sobre cuatro columnas.
+  assert.deepEqual(suelos(columnas(0, 2.8), piso(2.8), Array.from({ length: 50 }, (_, i) => pieza('muros', i / 5, 0, 3, i / 5 + 0.2, 0.2, 4.2))), []);
+  // Una losa suelta, o la tapa de unas columnas: nada sigue por encima.
+  assert.deepEqual(suelos([piso(0)]), []);
+  assert.deepEqual(suelos(columnas(0, 1), piso(1)), []);
 });
 
 test('un modelo grande va por trozos y se suma como uno solo', async () => {
