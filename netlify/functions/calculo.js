@@ -79,7 +79,8 @@ exports.handler = async (event) => {
             completo, ...(uso && { cupo: vistaCupo(uso.n, limite) }),
             ...(completo || !tipo.recortar ? salida : tipo.recortar(salida)),
         });
-        if (Buffer.byteLength(respuesta.body) > MAX_NETLIFY) {   // la web lo parte en dos y repite
+        // El límite es para la respuesta entera, con el cuerpo como texto: cada comilla viaja doble.
+        if (Buffer.byteLength(JSON.stringify(respuesta)) > MAX_NETLIFY) {   // la web lo parte en dos y repite
             await uso?.devolver();
             return responder(413, { error: 'modelo_grande' });
         }

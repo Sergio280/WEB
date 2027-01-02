@@ -318,6 +318,9 @@ test('encofrado: en prueba no llega la medida de cada elemento, y admite modelos
     servidor = () => ({ ok: true, status: 200, json: async () => ({ panos: ['ñ'.repeat(3_000_000)] }) });
     const g = await con();
     assert.deepEqual([g.statusCode, g.json.error, DB.calculo_uso.u1.n], [413, 'modelo_grande', antes]);
+    // Netlify cuenta la respuesta con el cuerpo ya metido en otro JSON: 5 MB casi todo comillas no caben.
+    servidor = () => ({ ok: true, status: 200, json: async () => ({ panos: Array(1_200_000).fill('') }) });
+    assert.equal((await con()).json.error, 'modelo_grande');
 });
 
 test('presupuesto: el resumen es para todos y el Excel, solo con licencia de pago', async () => {

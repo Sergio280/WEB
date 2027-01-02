@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EMAIL } from '../data/nav.js';
 import { RUTA_CUENTA } from '../data/cuenta.js';
-import { cuenta, llamar } from './api.js';
+import { calcular, cuenta, llamar } from './api.js';
 import { TEXTOS, poner, region } from './textos.js';
 import Despiece from './Despiece.jsx';
 import Modelo from './Modelo.jsx';
@@ -66,7 +66,7 @@ export default function Cuenta({ lang }) {
   async function pedir(tipo, entrada, sigue) {
     const conCupo = (cupo) => setDatos((d) => d && { ...d, cupo });
     try {
-      const r = await llamar('/api/calculo', { tipo, datos: entrada, ...(sigue && { sigue }) });
+      const r = await calcular(tipo, entrada, sigue);
       if (r.cupo) conCupo(r.cupo);
       return r;
     } catch (e) {
