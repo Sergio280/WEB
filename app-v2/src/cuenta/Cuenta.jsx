@@ -134,7 +134,7 @@ export default function Cuenta({ lang }) {
           </div>
         )}
       </main>
-      <footer className="mt-12 text-sm text-slate-500"><a className="underline hover:text-white" href={t.privacidad.href}>{t.privacidad.texto}</a></footer>
+      <footer className="mt-12 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-500">{[t.privacidad, t.terminos].map((x) => <a key={x.href} className="underline hover:text-white" href={x.href}>{x.texto}</a>)}</footer>
     </div>
   );
 }
@@ -182,6 +182,7 @@ function Entrar({ t, lang, alEntrar, aviso, correoInicial = '' }) {
           <Campo etiqueta={e.codigo} required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}"
             value={codigo} onChange={(v) => setCodigo(v.replace(/\D/g, '').slice(0, 6))} className="text-center text-2xl tracking-[0.4em]" />
           <Boton disabled={ocupado || codigo.length !== 6} className="w-full">{ocupado ? e.entrando : e.boton}</Boton>
+          <p className="text-xs text-slate-400">{t.terminos.alEntrar} <a className="underline hover:text-white" href={t.terminos.href} target="_blank" rel="noopener">{t.terminos.texto.toLowerCase()}</a>.</p>
           <div className="flex flex-wrap justify-between gap-2 text-sm">
             <button type="button" className="text-slate-300 underline hover:text-white" onClick={() => { setPaso('correo'); setError(''); }}>{e.otro}</button>
             <button type="button" disabled={ocupado} className="text-slate-300 underline hover:text-white" onClick={() => hacer(null, pedir)}>{e.reenviar}</button>

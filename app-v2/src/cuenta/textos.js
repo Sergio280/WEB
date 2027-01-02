@@ -6,7 +6,7 @@ export const TEXTOS = {
     titulo: 'Mi cuenta', otroIdioma: 'English', inicio: '/', empresa: '/empresa/', salir: 'Cerrar sesión', cargando: 'Cargando…', reintentar: 'Reintentar',
     navegacion: 'Secciones de la cuenta', secciones: { cuenta: 'Cuenta', modelo: 'Modelo IFC', despiece: 'Acero', presupuesto: 'Presupuesto' },
     cupo: { varios: 'Te quedan {n} de {limite} cálculos hoy.', uno: 'Te queda 1 cálculo hoy.' },
-    privacidad: { texto: 'Política de privacidad', href: '/privacy-policy.html' },
+    privacidad: { texto: 'Política de privacidad', href: '/privacy-policy.html' }, terminos: { texto: 'Términos y condiciones', href: '/terminos.html', alEntrar: 'Al entrar aceptas los' },
     entrar: {
       titulo: 'Entra en tu cuenta', desc: 'Te enviamos un código al correo con el que usas BIMS. No necesitas contraseña.',
       correo: 'Correo', enviar: 'Enviar código', enviando: 'Enviando…',
@@ -164,7 +164,7 @@ export const TEXTOS = {
     titulo: 'My account', otroIdioma: 'Español', inicio: '/en/', empresa: '/en/enterprise/', salir: 'Sign out', cargando: 'Loading…', reintentar: 'Try again',
     navegacion: 'Account sections', secciones: { cuenta: 'Account', modelo: 'IFC model', despiece: 'Rebar', presupuesto: 'Budget' },
     cupo: { varios: 'You have {n} of {limite} calculations left today.', uno: 'You have 1 calculation left today.' },
-    privacidad: { texto: 'Privacy policy', href: '/privacy-policy-en.html' },
+    privacidad: { texto: 'Privacy policy', href: '/privacy-policy-en.html' }, terminos: { texto: 'Terms and conditions', href: '/terminos-en.html', alEntrar: 'By signing in you accept the' },
     entrar: {
       titulo: 'Sign in to your account', desc: 'We send a code to the email you use with BIMS. No password needed.',
       correo: 'Email', enviar: 'Send code', enviando: 'Sending…',
