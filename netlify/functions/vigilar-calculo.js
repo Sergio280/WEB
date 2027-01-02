@@ -18,6 +18,8 @@ async function probar() {
     try {
         const { r, salida } = await pedirCalculo('/v1/despiece', PRUEBA);
         if (r.status === 401) return 'Rechaza la firma: CALCULO_SECRETO de Netlify no es el mismo que el del servidor.';
+        if (r.status === 403) return 'Google no deja entrar desde fuera (error 403): vuelve a publicarlo con <code>desplegar.ps1</code>.';
+        if (r.status === 404) return 'En esa dirección no hay ningún servidor (error 404): revisa CALCULO_URL en Netlify.';
         if (!r.ok) return `Responde con un error ${r.status}.`;
         return salida.planes?.[0]?.barras === 1 ? '' : 'Responde, pero el cálculo de prueba sale mal.';
     } catch (e) {

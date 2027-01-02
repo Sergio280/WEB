@@ -386,6 +386,13 @@ test('si el servidor de cálculo se cae se avisa una vez, y otra cuando vuelve',
     assert.match((await pasa(() => ({ ok: false, status: 401, json: async () => ({}) })))[0], /CALCULO_SECRETO/);
     await pasa(bien);
     assert.match((await pasa(() => ({ ok: true, status: 200, json: async () => ({ planes: [{ barras: 2 }] }) })))[0], /sale mal/);
+    await pasa(bien);
+    // Los errores de Google son páginas, no JSON: el aviso dice cuál es y qué hacer.
+    const pagina = (status) => () => ({ ok: status < 400, status, json: async () => { throw new SyntaxError('<html>'); } });
+    for (const [estado, dice] of [[403, /desplegar\.ps1/], [404, /CALCULO_URL/], [429, /error 429/], [200, /no se entiende/]]) {
+        assert.match((await pasa(pagina(estado)))[0], dice);
+        await pasa(bien);
+    }
 
     const url = process.env.CALCULO_URL; process.env.CALCULO_URL = '';
     assert.deepEqual(await pasa(caido), ['sin configurar', []]);

@@ -18,7 +18,7 @@ function firmar(secreto, fecha, ruta, cuerpo) {
     return crypto.createHmac('sha256', secreto).update(`${fecha}\n${ruta}\n`).update(cuerpo).digest('hex');
 }
 
-/** @returns {{ r: Response, salida: Object }}. Lanza si el servidor no contesta a tiempo. */
+/** @returns {{ r: Response, salida: Object }}. Lanza si no contesta a tiempo o no se entiende. */
 async function pedirCalculo(ruta, datos) {
     const { url, secreto } = ajustes();
     const cuerpo = JSON.stringify(datos), fecha = String(Math.floor(Date.now() / 1000));
@@ -28,7 +28,10 @@ async function pedirCalculo(ruta, datos) {
         body:    cuerpo,
         signal:  AbortSignal.timeout(PLAZO_MS),
     });
-    return { r, salida: await r.json() };
+    // Los errores de Google (sin permiso, sin instancias libres) llegan como página, no como
+    // JSON: lo que dice qué pasa es el estado.
+    const salida = await r.json().catch((e) => { if (r.ok) throw e; return {}; });
+    return { r, salida };
 }
 
 module.exports = { configurado, firmar, pedirCalculo };
