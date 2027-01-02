@@ -79,3 +79,21 @@ test('una descripción en dos líneas no corre las columnas', () => {
   const r = leerPartidas('Item\tDescripción\tUnd.\tMetrado\t"Precio\nS/"\t"Parcial\nS/"\n01.01\t"Excavación\nen roca ""dura"""\tm3\t10\t5\t50\n01.02\tRelleno\tm3\tx\t5\t50');
   assert.deepEqual([r.partidas, r.filas, r.errores], [[{ descripcion: 'Excavación en roca "dura"', unidad: 'm3', cantidad: 10, precio: 5 }], [4], [{ fila: 6, codigo: 'cantidad_partida' }]]);
 });
+
+test('una hoja de S10 o Presto entera: código del presupuesto encima y encabezado en cada página', () => {
+  const T = (...f) => f.map((x) => x.join('\t')).join('\n');
+  const enc = ['Item', 'Descripción', 'Und.', 'Metrado', 'Precio S/', 'Parcial S/'];
+  const pagina = (n) => [['S10', '', '', '', 'Página', n], ['', 'Presupuesto'], ['Presupuesto', '0201001', 'EDIFICIO 2024'], ['Cliente', 'INMOBILIARIA SAC', '', 'Costo al', '', '15/03/2024'], enc];
+  const a = [['01', 'ESTRUCTURAS', '', '', '', '25,362.10'], ['01.01', 'CONCRETO EN ZAPATAS', 'm3', '45.20', '385.50', '17,424.60']], b = [['01.02', 'ACERO FY=4200', 'kg', '1,250.00', '6.35', '7,937.50'], ['', 'COSTO DIRECTO', '', '', '', '25,362.10']];
+  const r = leerPartidas(T(...pagina('1'), ...a, ...pagina('2'), ...b));
+  assert.deepEqual(r.partidas, [{ descripcion: 'CONCRETO EN ZAPATAS', unidad: 'm3', cantidad: 45.2, precio: 385.5 }, { descripcion: 'ACERO FY=4200', unidad: 'kg', cantidad: 1250, precio: 6.35 }]);
+  assert.deepEqual([r.filas, r.errores], [[7, 13], []]);
+  // Una partida a medio llenar al final de la página no desaparece sin avisar.
+  const sin = (c, p) => leerPartidas(T(...pagina('1'), ...a, ['01.03', 'ENCOFRADO', 'm2', c, p, ''], ...pagina('2'), ...b)).errores;
+  for (const [c, p] of [['', ''], ['', '45.20'], ['12', '']]) assert.deepEqual(sin(c, p).map((e) => e.fila), [8], `${c}|${p}`);
+  // Lo que ya era una partida no se pierde porque más abajo haya un encabezado.
+  assert.equal(leerPartidas(T(['Excavación', 'm3', '10', '35.5'], enc, ...a)).partidas.length, 2);
+  // Otro orden y otros nombres: Presto y una hoja en portugués.
+  assert.deepEqual(leerPartidas(T(['Obra 27'], ['Código', 'Nat', 'Ud', 'Resumen', 'CanPres', 'PrPres', 'ImpPres'], ['01.01', 'Partida', 'm³', 'Hormigón HA-25', '45,20', '120,50', '5.446,60'])).partidas, [{ descripcion: 'Hormigón HA-25', unidad: 'm³', cantidad: 45.2, precio: 120.5 }]);
+  assert.deepEqual(leerPartidas(T(['Item', 'Descrição', 'Un', 'Quant.', 'Preço unitário', 'Preço total'], ['1.1', 'Concreto fck 25', 'm³', '45,20', '512,30', '23.155,96'])).partidas, [{ descripcion: 'Concreto fck 25', unidad: 'm³', cantidad: 45.2, precio: 512.3 }]);
+});

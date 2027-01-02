@@ -44,7 +44,7 @@ export const TEXTOS = {
     perfil: { titulo: 'Perfil', nombre: 'Nombre', empresa: 'Empresa', correo: 'Correo', guardar: 'Guardar', guardando: 'Guardando…', guardado: 'Guardado' },
     despiece: {
       titulo: 'Despiece de acero', desc: 'Pega tu lista de barras y calcula cuántas varillas comprar y cómo cortarlas.',
-      lista: 'Lista de barras', ayuda: 'Cuatro columnas: diámetro, longitud, cantidad y marca (opcional). Puedes copiarlas desde Excel; con su encabezado, en cualquier orden. Acepta mm, pulgadas (1/2") y número de barra (#4).',
+      lista: 'Lista de barras', ayuda: 'Cuatro columnas: diámetro, longitud, cantidad y marca (opcional). Puedes copiarlas desde Excel; con su encabezado, en cualquier orden. Acepta mm, pulgadas (1/2") y número de barra (#4). Las hojas que exporta BIMS (Piezas del despiece y planilla de doblado) se pegan tal cual.',
       traido: 'Trajimos las barras de tu modelo, con los largos en mm. Revisa el largo de las varillas que vas a comprar y calcula.',
       ejemplo: 'Usar un ejemplo', textoEjemplo: EJEMPLO.es + FILAS, unidad: 'Longitudes en',
       barras: 'Largo de las varillas (m)', barrasAyuda: 'Hasta 4, separadas por espacios. Ejemplo: 9 12',
@@ -200,7 +200,7 @@ export const TEXTOS = {
     perfil: { titulo: 'Profile', nombre: 'Name', empresa: 'Company', correo: 'Email', guardar: 'Save', guardando: 'Saving…', guardado: 'Saved' },
     despiece: {
       titulo: 'Rebar cutting list', desc: 'Paste your bar list and get how many stock bars to buy and how to cut them.',
-      lista: 'Bar list', ayuda: 'Four columns: diameter, length, quantity and mark (optional). You can copy them from Excel; with their headings, in any order. Accepts mm, inches (1/2") and bar numbers (#4).',
+      lista: 'Bar list', ayuda: 'Four columns: diameter, length, quantity and mark (optional). You can copy them from Excel; with their headings, in any order. Accepts mm, inches (1/2") and bar numbers (#4). The sheets BIMS exports (cutting list pieces and bending schedule) can be pasted as they are.',
       traido: 'We brought in the bars from your model, with lengths in mm. Check the length of the stock bars you will buy, then calculate.',
       ejemplo: 'Use an example', textoEjemplo: EJEMPLO.en + FILAS, unidad: 'Lengths in',
       barras: 'Stock bar lengths (m)', barrasAyuda: 'Up to 4, separated by spaces. Example: 6 12',

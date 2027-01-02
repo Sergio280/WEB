@@ -93,6 +93,30 @@ function respuesta({ elementos }) {
   };
 }
 
+test('un saliente va con su pieza y el descanso con su escalera', { skip }, async () => {
+  const W = await import(new URL('node_modules/web-ifc/web-ifc-api-node.js', deApp));
+  const { AJUSTES, leerIfc } = await import('../app-v2/src/cuenta/ifc/leerIfc.js');
+  const api = new W.IfcAPI(); await api.Init();
+  const base = fs.readFileSync(new URL('datos/estructura.ifc', import.meta.url), 'latin1');
+  // Las mismas formas de la columna y la zapata, en otro sitio.
+  const ifc = base.replace(/ENDSEC;\s*END-ISO/, `#200=IFCPROJECTIONELEMENT('0aaaaaaaaaaaaaaaaaaaaa',$,'M\\X2\\00E9\\X0\\nsula',$,$,#157,#54,$,$);
+#201=IFCRELPROJECTSELEMENT('0aaaaaaaaaaaaaaaaaaaab',$,$,$,#45,#200);
+#202=IFCSTAIR('0aaaaaaaaaaaaaaaaaaaac',$,'Escalera',$,$,$,$,$,$);
+#203=IFCSLAB('0aaaaaaaaaaaaaaaaaaaad',$,'Descanso',$,$,#157,#32,$,.FLOOR.);
+#205=IFCSLAB('0aaaaaaaaaaaaaaaaaaaaf',$,'Suelo:Falso piso 10 cm:1234',$,$,#157,#32,$,.FLOOR.);
+#204=IFCRELAGGREGATES('0aaaaaaaaaaaaaaaaaaaae',$,$,$,#202,(#203));
+ENDSEC;
+END-ISO`);
+  const { elementos, sinForma } = leerIfc(api, api.OpenModel(new Uint8Array(Buffer.from(ifc, 'latin1')), { ...AJUSTES, COORDINATE_TO_ORIGIN: false }));
+  const de = (n) => elementos.find((e) => e.nombre.includes(n));
+  assert.deepEqual([de('Ménsula').categoria, de('Ménsula').material, de('Ménsula').planta, de('Ménsula').nombre], ['columnas', "Concreto f'c=210 kg/cm²", 1, 'Columna C-1 · Ménsula']);
+  assert.equal(elementos.filter((e) => e.categoria === 'columnas').length, 2);   // la columna sigue estando
+  assert.equal(de('Descanso').categoria, 'escaleras');
+  assert.equal(de('Zapata').categoria, 'cimentacion');
+  assert.equal(de('Falso piso').categoria, 'cimentacion');   // solo el borde, como en el plugin
+  assert.equal(sinForma, 0);
+});
+
 test('un modelo grande va por trozos y se suma como uno solo', async () => {
   const cubo = (x, z) => ({ v: Float32Array.from([x, 0, z, x + 1, 0, z, x, 1, z, x, 0, z + 1]), t: Uint32Array.from([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3]) });
   const elementos = Array.from({ length: 30 }, (_, i) => ({ nombre: `e${i}`, categoria: i % 3 ? 'vigas' : 'losas', cuerpos: [cubo((i * 7) % 10, Math.floor(i / 10) * 3)] }));

@@ -3,7 +3,7 @@
 import {
   IFCCOLUMN, IFCBEAM, IFCWALL, IFCSLAB, IFCFOOTING, IFCPILE, IFCSTAIR, IFCSTAIRFLIGHT, IFCBUILDINGSTOREY,
   IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON, IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCPROJECT,
-  IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES,
+  IFCRELASSOCIATESMATERIAL, IFCRELDEFINESBYTYPE, IFCRELCONTAINEDINSPATIALSTRUCTURE, IFCRELAGGREGATES, IFCRELPROJECTSELEMENT,
 } from 'web-ifc';
 import { A_LA_VISTA, pareceConcreto } from './concreto.js';
 import { medidorDeBarras, largosDe } from './barras.js';
@@ -18,7 +18,8 @@ const TIPOS = [[IFCCOLUMN, 'columnas'], [IFCBEAM, 'vigas'], [IFCWALL, 'muros'], 
 // Los huecos ya están descontados. El acero no se dibuja: cada estribo son miles de triángulos y el navegador se queda sin memoria.
 const SIN_DIBUJAR = new Set([IFCOPENINGELEMENT, IFCOPENINGSTANDARDCASE, IFCSPACE, IFCREINFORCINGBAR, IFCREINFORCINGMESH, IFCTENDON]);
 
-const DE_CIMENTACION = /ciment|zapata|platea|fundaci|foundation|footing|solera|slab on grade|on grade|bodenplatte|blinding|solado/i;
+// Apoyadas en el terreno: solo llevan encofrado en el borde, como un falso piso en BIMS.
+const DE_CIMENTACION = /cimi?ent|zapata|platea|radier|funda[cçm]|foundation|footing|solera|on grade|bodenplatte|blinding|solado|falso\s?piso|contrapiso/i;
 
 const valor = (x) => (x && typeof x === 'object' && 'value' in x ? x.value : x);
 /** web-ifc deja los textos como están en el archivo: \X2\00F3\X0\ → ó, \X\F3 → ó, \S\s → ó. */
@@ -135,6 +136,10 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   // ── Planta: directa o la del conjunto al que pertenece ──
   const padre = new Map(), plantaDe = new Map();
   for (const id of ids(IFCRELAGGREGATES)) { const l = linea(id); for (const o of lista(l?.RelatedObjects)) padre.set(o, valor(l.RelatingObject)); }
+  // Un saliente (ménsula, diente) es geometría que se suma a su pieza: va en la planta, el material y la categoría de ella.
+  for (const id of ids(IFCRELPROJECTSELEMENT)) { const l = linea(id); if (l) padre.set(valor(l.RelatedFeatureElement), valor(l.RelatingElement)); }
+  // El descanso de una escalera es una losa dentro de ella, lo diga o no su tipo.
+  for (const [id, f] of ficha) if (f.categoria === 'losas' && linea(padre.get(id))?.type === IFCSTAIR) f.categoria = 'escaleras';
   for (const id of ids(IFCRELCONTAINEDINSPATIALSTRUCTURE)) { const l = linea(id); for (const o of lista(l?.RelatedElements)) plantaDe.set(o, valor(l.RelatingStructure)); }
   const plantas = ids(IFCBUILDINGSTOREY).map((id) => ({ id, nombre: texto(linea(id)?.Name) || `#${id}`, cota: valor(linea(id)?.Elevation) || 0 })).sort((a, b) => a.cota - b.cota);
   const numero = new Map(plantas.map((p, i) => [p.id, i]));
@@ -203,9 +208,10 @@ export function leerIfc(api, modelo, avance = () => {}, { saltar = [], alEmpezar
   // Un muro o una losa exportados por partes: se miden las partes, salvo que el conjunto también esté dibujado.
   const dibujados = new Set(elementos.map((e) => e.id));
   for (const e of elementos) {
-    if (!/^IfcBuildingElementPart$/i.test(e.tipo)) continue;
+    const saliente = /^IfcProjectionElement$/i.test(e.tipo);
+    if (!saliente && !/^IfcBuildingElementPart$/i.test(e.tipo)) continue;
     const de = subir(padre.get(e.id), (x) => (ficha.has(x) ? x : undefined));
-    if (de === undefined || dibujados.has(de)) continue;
+    if (de === undefined || (!saliente && dibujados.has(de))) continue;
     e.categoria = ficha.get(de).categoria;
     e.nombre = [ficha.get(de).nombre, e.nombre].filter(Boolean).join(' · ');
   }
